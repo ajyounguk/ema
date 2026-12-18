@@ -5,9 +5,10 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 passwords, automations, live updates → M4 real boards + first clients.
 
-- **Next: finish M1.** The board app is built on branch `m1-board-app` (see the changelog).
-  Left: try it in the demo, merge, then create the GitHub repo, tag `v0.2.0` (the image workflow builds it to GHCR) and
-  the first deploy. A local `docker build` check first.
+- **Next: finish M1.** Merged to `main` (18 Dec). Left: create the GitHub repo, tag `v0.2.0` (the image workflow runs
+  the tests, then builds and pushes to GHCR), first deploy. The image contents were checked without Docker (prod install
+  of exactly what the Dockerfile copies, then `/health`, the page and the API); the first real build is the workflow's.
+
 - **M2: MCP server + named, scoped tokens.** The core already takes an actor and accepts column, row and field names.
 - **Small, from M1 (18 Dec):** dragging works with a mouse only (on a phone, move a card with the column/row pickers in
   its panel); no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
