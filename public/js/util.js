@@ -1,0 +1,121 @@
+// Shared helpers: API calls, escaping, icons, dates, a small Markdown renderer, dialogs and toasts.
+
+export async function api(method, url, body) {
+  const res = await fetch(`api/${url}`, {
+    method,
+    headers: body !== undefined ? { 'content-type': 'application/json' } : {},
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.message || `${res.status} ${res.statusText}`), { status: res.status, data });
+  return data;
+}
+
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const svg = (d, size = 14) => `<svg viewBox="0 0 16 16" width="${size}" height="${size}" aria-hidden="true">${d}</svg>`;
+const st = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
+export const I = {
+  plus: svg(`<path d="M8 3v10M3 8h10" ${st}/>`),
+  caret: svg(`<path d="M4 6l4 4 4-4" ${st}/>`),
+  close: svg(`<path d="M4 4l8 8M12 4l-8 8" ${st}/>`, 16),
+  search: svg(`<circle cx="7" cy="7" r="4.5" ${st}/><path d="M10.5 10.5 14 14" ${st}/>`),
+  comment: svg(`<path d="M2 3h12v8H6l-3 3v-3H2z" ${st}/>`, 13),
+  moon: svg(`<path d="M13 10A6 6 0 0 1 6 3a5.5 5.5 0 1 0 7 7z" ${st}/>`),
+  link: svg(`<path d="M7 9l2-2M6 5l1-1a2.8 2.8 0 0 1 4 4l-1 1M10 11l-1 1a2.8 2.8 0 0 1-4-4l1-1" ${st}/>`, 12),
+  up: svg(`<path d="M4 10l4-4 4 4" ${st}/>`),
+  down: svg(`<path d="M4 6l4 4 4-4" ${st}/>`),
+  trash: svg(`<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" ${st}/>`),
+  gear: svg(`<circle cx="8" cy="8" r="2.2" ${st}/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" ${st}/>`),
+  box: svg(`<path d="M2.5 5.5h11v8h-11zM1.5 2.5h13v3h-13zM6.5 8h3" ${st}/>`),
+};
+
+// ---------- dates (shown dd/mm, local time) ----------
+const pad = (n) => String(n).padStart(2, '0');
+export function when(iso) {
+  const d = new Date(iso);
+  const thisYear = d.getFullYear() === new Date().getFullYear();
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}${thisYear ? '' : `/${d.getFullYear()}`} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+export function day(ymd) { // a date field value: 2026-12-18 → 18/12 (this year) or 18/12/2025
+  const [y, m, d] = ymd.split('-');
+  return Number(y) === new Date().getFullYear() ? `${d}/${m}` : `${d}/${m}/${y}`;
+}
+
+// ---------- Markdown: paragraphs, lists, **bold**, *italic*, `code`, [links](https://…). Escaped first. ----------
+export function md(src) {
+  const inline = (s) => esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  return String(src ?? '').trim().split(/\n{2,}/).map((block) => {
+    const lines = block.split('\n');
+    if (lines.every((l) => /^\s*[-*] /.test(l))) return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^\s*[-*] /, ''))}</li>`).join('')}</ul>`;
+    return `<p>${lines.map(inline).join('<br>')}</p>`;
+  }).join('');
+}
+
+// ---------- activity lines ----------
+export function actorHtml(a) {
+  return a === 'ui' ? '<span class="actor">you</span>' : `<span class="actor token" title="MCP token">${esc(a)}</span>`;
+}
+const place = (p) => (p ? esc(p.row ? `${p.column} · ${p.row}` : p.column) : '');
+export function activityText(a, { withTitle = false } = {}) {
+  const d = a.detail || {};
+  const t = withTitle && d.title ? ` <b>${esc(d.title)}</b>` : '';
+  switch (a.action) {
+    case 'card.created': return `created${t} in <b>${place({ column: d.column, row: d.row })}</b>`;
+    case 'card.updated': return `changed${t} ${esc((d.changed || []).join(', '))}${d.by ? ' (re-sent by external id)' : ''}`;
+    case 'card.moved': return `moved${t} <b>${place(d.from)} → ${place(d.to)}</b>`;
+    case 'card.commented': return `commented${t ? ` on${t}` : ''}`;
+    case 'card.archived': return `archived${t}${d.olderThanDays != null ? ` (older than ${d.olderThanDays} days)` : ''}`;
+    case 'card.restored': return `restored${t}`;
+    case 'card.deleted': return `deleted${t}`;
+    case 'board.config': return `changed the board setup: ${esc(String(d.change || '').replace('.', ' '))}${d.name ? ` ${esc(d.name)}` : ''}`;
+    default: return esc(a.action);
+  }
+}
+
+// ---------- toasts ----------
+let toastTimer;
+export function toast(msg, { error = false } = {}) {
+  document.querySelector('.toast')?.remove();
+  const el = document.createElement('div');
+  el.className = `toast${error ? ' error' : ''}`;
+  el.textContent = msg;
+  el.setAttribute('role', error ? 'alert' : 'status');
+  document.body.append(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), error ? 6000 : 2500);
+}
+export const fail = (e) => toast(e.message || String(e), { error: true });
+
+// ---------- dialogs ----------
+// Resolves to the form's values (an object), or null when cancelled. `body` is extra HTML with named inputs.
+export function dialog({ title, text = '', body = '', ok = 'OK', danger = false, cancel = 'Cancel' }) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.innerHTML = `<form method="dialog" class="form">
+      <h3>${esc(title)}</h3>${text ? `<p>${text}</p>` : ''}${body}
+      <div class="actions"><button type="button" class="btn" value="cancel">${esc(cancel)}</button>
+      <button class="btn ${danger ? 'danger' : 'primary'}" value="ok">${esc(ok)}</button></div></form>`;
+    document.body.append(dlg);
+    const form = dlg.querySelector('form');
+    let result = null;
+    form.querySelector('[value=cancel]').onclick = () => dlg.close();
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      result = {};
+      for (const el of form.elements) {
+        if (!el.name) continue;
+        result[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+      }
+      dlg.close();
+    };
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(result); });
+    dlg.showModal();
+    (form.querySelector('input, select, textarea') || form.querySelector('.primary, .danger'))?.focus();
+  });
+}
+export const confirmDialog = (title, text, ok = 'Delete') => dialog({ title, text, ok, danger: true }).then(Boolean);

@@ -21,7 +21,7 @@ test('createBoard stores the setup, snapshots the config and logs the actor', ()
   assert.equal(b.name, 'Films');
   assert.deepEqual(b.columns.map((c) => c.name), ['Suggested', 'Watched']);
   assert.deepEqual(b.rows, []);
-  const [entry] = core.getActivity('ui', { boardId: b.id });
+  const entry = core.getActivity('ui', { boardId: b.id }).find((a) => a.action === 'board.created');
   assert.equal(entry.actor, 'films');
   assert.equal(entry.action, 'board.created');
   assert.equal(entry.at, clock.toISOString());

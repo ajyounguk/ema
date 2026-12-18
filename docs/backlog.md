@@ -5,9 +5,13 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 passwords, automations, live updates → M4 real boards + first clients.
 
-- **Next: M1, the board app by hand.** Columns/rows/fields editing, cards (create, edit, move, drag and drop, external
-  id upsert, versions), comments, pagination (25 + show more), archive view, activity in the card panel, board config
-  rollback. Build the UI from the picked mockup (look B). Then the GitHub repo + GHCR action and the first deploy.
+- **Next: finish M1.** The board app is built on branch `m1-board-app` (see the changelog).
+  Left: try it in the demo, merge, then create the GitHub repo, tag `v0.2.0` (the image workflow builds it to GHCR) and
+  the first deploy. A local `docker build` check first.
+- **M2: MCP server + named, scoped tokens.** The core already takes an actor and accepts column, row and field names.
+- **Small, from M1 (18 Dec):** dragging works with a mouse only (on a phone, move a card with the column/row pickers in
+  its panel); no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
+
 - **Later (18 Dec): email action.** A third automation next to webhook and instruction (card enters a column → fixed
   message to a fixed address). Own SMTP credentials in the container environment, revocable on their own.
 

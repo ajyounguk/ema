@@ -1,0 +1,254 @@
+// The card panel: edit, move, comment, archive, delete. Every save sends the card's version; if someone else changed
+// the card since it was opened, the save is refused and the panel offers a reload.
+import { api, esc, I, md, when, day, actorHtml, activityText, toast, fail, confirmDialog } from './util.js';
+import { state, go, boardHash, loadBoard } from './app.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+let card = null; // the card as last loaded or saved
+let board = null;
+let editingDesc = false;
+
+export async function openCard(id) {
+  try {
+    card = await api('GET', `cards/${id}`);
+    board = state.view?.board?.id === card.boardId ? state.view.board : await api('GET', `boards/${card.boardId}`);
+    editingDesc = false;
+    render();
+  } catch (e) {
+    fail(e);
+    go(boardHash(state.route.board));
+  }
+}
+function removePanel() {
+  document.querySelector('.scrim')?.remove();
+  document.querySelector('.drawer')?.remove();
+}
+export function closeCard() {
+  removePanel();
+  card = null;
+}
+async function close() {
+  if (dirty() && !(await confirmDialog('Discard changes?', 'Your edits to this card haven’t been saved.', 'Discard'))) return;
+  const back = card?.archived ? `#/b/${card.boardId}/archive` : boardHash(card?.boardId ?? state.route.board);
+  closeCard();
+  go(back);
+}
+
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && card && document.querySelector('.drawer') && !document.querySelector('dialog[open]')) close();
+});
+
+// ---------- field inputs ----------
+function input(f, v) {
+  const name = `f${f.id}`;
+  const val = v ?? '';
+  switch (f.type) {
+    case 'longtext': return `<textarea class="textarea" name="${name}" rows="3">${esc(val)}</textarea>`;
+    case 'number': return `<input class="input" type="number" step="any" name="${name}" value="${esc(val)}">`;
+    case 'date': return `<input class="input" type="date" name="${name}" value="${esc(val)}">`;
+    case 'url': return `<input class="input" type="url" name="${name}" value="${esc(val)}" placeholder="https://">`;
+    case 'checkbox': return `<label class="check"><input type="checkbox" name="${name}"${v ? ' checked' : ''}> Yes</label>`;
+    case 'select': {
+      const opts = [...f.options, ...(v != null && !f.options.includes(v) ? [v] : [])];
+      return `<select class="select" name="${name}"><option value="">–</option>${opts.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    }
+    case 'multiselect': return `<div class="ms" data-ms="${f.id}">${f.options.map((o) => `<label class="check"><input type="checkbox" value="${esc(o)}"${(v || []).includes(o) ? ' checked' : ''}> ${esc(o)}</label>`).join('')}</div>`;
+    default: return `<input class="input" name="${name}" value="${esc(val)}" maxlength="1000">`;
+  }
+}
+function readField(f) {
+  const d = $('.drawer');
+  if (f.type === 'multiselect') return [...d.querySelectorAll(`[data-ms="${f.id}"] input:checked`)].map((x) => x.value);
+  const el = d.querySelector(`[name="f${f.id}"]`);
+  if (f.type === 'checkbox') return el.checked;
+  if (f.type === 'number') return el.value === '' ? null : Number(el.value);
+  return el.value === '' ? null : el.value;
+}
+const live = () => board.fields.filter((f) => !f.retired);
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null) || ((a == null || (Array.isArray(a) && !a.length)) && (b == null || b === false || (Array.isArray(b) && !b.length)));
+
+// What's changed in the form compared with the card as loaded.
+function changes() {
+  const d = $('.drawer');
+  if (!d || !card) return {};
+  const out = {};
+  const title = $('.dtitle', d).value.trim();
+  if (title !== card.title) out.title = title;
+  const desc = $('[name=description]', d);
+  if (desc && desc.value.trim() !== card.description) out.description = desc.value;
+  const xid = $('[name=externalId]', d).value.trim();
+  if (xid !== (card.externalId ?? '')) out.externalId = xid || null;
+  const fields = {};
+  for (const f of live()) {
+    const v = readField(f);
+    if (!same(card.fields[f.id], v)) fields[f.id] = f.type === 'checkbox' && !v ? null : v;
+  }
+  if (Object.keys(fields).length) out.fields = fields;
+  return out;
+}
+const dirty = () => Object.keys(changes()).length > 0;
+
+// ---------- render ----------
+function render() {
+  removePanel();
+  const c = card;
+  const opt = (list, sel) => list.map((x) => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+  const retiredWithValues = board.fields.filter((f) => f.retired && c.fields[f.id] != null);
+  const show = (f, v) => (f.type === 'date' ? day(v) : Array.isArray(v) ? v.join(', ') : String(v));
+  document.body.insertAdjacentHTML('beforeend', `<div class="scrim"></div>
+  <aside class="drawer" aria-label="Card">
+    <div class="dscroll">
+      <div class="dhead"><span>${esc(board.name)}${c.archived ? ' · <b>archived</b>' : ''}</span>
+        <button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
+      <div class="conflict"></div>
+      <textarea class="dtitle" rows="1" maxlength="300" aria-label="Title">${esc(c.title)}</textarea>
+      <div class="dplace">
+        <label>Column <select class="select" name="column"${c.archived ? ' disabled' : ''}>${opt(board.columns, c.columnId)}</select></label>
+        ${board.rows.length ? `<label>Row <select class="select" name="row"${c.archived ? ' disabled' : ''}>${opt(board.rows, c.rowId)}</select></label>` : ''}
+      </div>
+      <div class="dfields">
+        ${live().map((f) => `<label class="${f.required ? 'req' : ''}" for="f${f.id}">${esc(f.name)}</label><div>${input(f, c.fields[f.id])}</div>`).join('')}
+        <label>External id</label><div><input class="input" name="externalId" value="${esc(c.externalId ?? '')}" placeholder="optional: a client's own key" style="font-family:var(--mono)"></div>
+        ${retiredWithValues.map((f) => `<label class="muted">${esc(f.name)} (retired)</label><div class="muted">${esc(show(f, c.fields[f.id]))}</div>`).join('')}
+      </div>
+      <h4>Description ${editingDesc ? '' : '<button class="btn small" data-act="edit-desc">Edit</button>'}</h4>
+      ${editingDesc
+        ? `<textarea class="textarea" name="description" rows="6" placeholder="Markdown: **bold**, *italic*, - lists, [links](https://…)">${esc(c.description)}</textarea>`
+        : `<div class="md">${c.description ? md(c.description) : '<p class="muted">No description.</p>'}</div>`}
+      <h4>Comments</h4>
+      <ul class="list comments">${c.commentList.map((m) => `<li>${actorHtml(m.actor)} <span class="when">${when(m.at)}</span><p>${esc(m.body)}</p></li>`).join('')}</ul>
+      <textarea class="textarea" name="comment" rows="2" placeholder="Add a comment"></textarea>
+      <div style="margin-top:6px"><button class="btn small" data-act="comment">Comment</button></div>
+      <h4>Activity</h4>
+      <ul class="list activity">${c.activity.map((a) => `<li><span class="when">${when(a.at)}</span> ${actorHtml(a.actor)} ${activityText(a)}</li>`).join('')}</ul>
+      <p class="dmeta">Version ${c.version} · created ${when(c.createdAt)} · updated ${when(c.updatedAt)}</p>
+    </div>
+    <div class="dfoot">
+      <button class="btn primary" data-act="save" disabled>Save</button>
+      <button class="btn" data-act="revert" disabled>Undo changes</button>
+      <span class="spacer"></span>
+      ${c.archived ? '<button class="btn" data-act="restore">Restore</button>' : '<button class="btn" data-act="archive">Archive</button>'}
+      <button class="iconbtn" data-act="delete" title="Delete card" aria-label="Delete card">${I.trash}</button>
+    </div>
+  </aside>`);
+  wire();
+}
+
+function wire() {
+  const d = $('.drawer');
+  const title = $('.dtitle', d);
+  const fit = () => { title.style.height = 'auto'; title.style.height = `${title.scrollHeight}px`; };
+  fit();
+  title.addEventListener('input', fit);
+  title.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+  const update = () => {
+    const on = dirty();
+    $('[data-act=save]', d).disabled = !on;
+    $('[data-act=revert]', d).disabled = !on;
+  };
+  d.addEventListener('input', (e) => { if (e.target.name !== 'comment') update(); });
+  d.addEventListener('change', update);
+  $('.scrim').onclick = close;
+
+  d.addEventListener('click', async (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (!act) return;
+    if (act === 'close') return close();
+    if (act === 'save') return save();
+    if (act === 'revert') return render();
+    if (act === 'edit-desc') {
+      const keep = changes();
+      editingDesc = true;
+      render();
+      restore(keep);
+      return $('[name=description]').focus();
+    }
+    if (act === 'comment') return comment();
+    try {
+      if (act === 'archive') {
+        await api('POST', `cards/${card.id}/archive`, { version: card.version });
+        toast('Card archived');
+        const back = boardHash(card.boardId);
+        closeCard();
+        go(back);
+        return loadBoard().catch(() => {});
+      }
+      if (act === 'restore') {
+        card = await api('POST', `cards/${card.id}/restore`);
+        toast('Card restored to the board');
+        return openCard(card.id);
+      }
+      if (act === 'delete') {
+        if (!(await confirmDialog('Delete this card?', `<b>${esc(card.title)}</b> and its comments go for good. Archive it instead to keep it.`))) return;
+        await api('DELETE', `cards/${card.id}?confirm=1`);
+        toast('Card deleted');
+        const back = card.archived ? `#/b/${card.boardId}/archive` : boardHash(card.boardId);
+        closeCard();
+        go(back);
+      }
+    } catch (err) { handle(err); }
+  });
+
+  for (const sel of ['column', 'row']) {
+    const el = $(`[name=${sel}]`, d);
+    if (!el) continue;
+    el.onchange = async () => {
+      const keep = changes();
+      try {
+        const moved = await api('POST', `cards/${card.id}/move`, { [sel]: Number(el.value), version: card.version });
+        card = await api('GET', `cards/${moved.id}`);
+        render();
+        restore(keep);
+        loadBoard().catch(() => {});
+      } catch (err) { handle(err); }
+    };
+  }
+}
+
+// Put unsaved edits back after a re-render (e.g. after a move or opening the description editor).
+function restore(keep) {
+  const d = $('.drawer');
+  if (keep.title !== undefined) $('.dtitle', d).value = keep.title;
+  if (keep.externalId !== undefined) $('[name=externalId]', d).value = keep.externalId ?? '';
+  if (keep.description !== undefined && $('[name=description]', d)) $('[name=description]', d).value = keep.description;
+  for (const [fid, v] of Object.entries(keep.fields ?? {})) {
+    const f = board.fields.find((x) => x.id === Number(fid));
+    if (f.type === 'multiselect') d.querySelectorAll(`[data-ms="${f.id}"] input`).forEach((x) => { x.checked = (v || []).includes(x.value); });
+    else if (f.type === 'checkbox') d.querySelector(`[name="f${f.id}"]`).checked = !!v;
+    else d.querySelector(`[name="f${f.id}"]`).value = v ?? '';
+  }
+  d.dispatchEvent(new Event('change'));
+}
+
+async function save() {
+  const body = changes();
+  if (!Object.keys(body).length) return;
+  try {
+    await api('PATCH', `cards/${card.id}`, { ...body, version: card.version });
+    card = await api('GET', `cards/${card.id}`);
+    editingDesc = false;
+    render();
+    toast('Saved');
+    if (!card.archived) loadBoard().catch(() => {});
+  } catch (err) { handle(err); }
+}
+
+async function comment() {
+  const el = $('.drawer [name=comment]');
+  const text = el.value.trim();
+  if (!text) return el.focus();
+  const keep = changes();
+  try {
+    card = await api('POST', `cards/${card.id}/comments`, { body: text });
+    render();
+    restore(keep);
+    if (!card.archived) loadBoard().catch(() => {});
+  } catch (err) { handle(err); }
+}
+
+function handle(err) {
+  if (err.status !== 409) return fail(err);
+  $('.drawer .conflict').innerHTML = `<div class="banner" role="alert">This card changed since you opened it.
+    <button class="btn small" data-act="reload">Reload it</button></div>`;
+  $('.drawer [data-act=reload]').onclick = () => openCard(card.id);
+}

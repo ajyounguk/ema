@@ -1,0 +1,333 @@
+// Ema web UI: routing, the board header and the board view. Card panel: card.js. Settings and archive pages: pages.js.
+import { api, esc, I, day, toast, fail, dialog } from './util.js';
+import { openCard, closeCard } from './card.js';
+import { renderSettings, renderArchive, renderArchivedBoards } from './pages.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const app = $('#app');
+export const state = { boards: [], view: null, route: {}, filter: '', quick: null, extra: {} };
+
+// ---------- theme ----------
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+document.documentElement.dataset.theme = store.get('ema-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+// ---------- routes: #/b/3, #/b/3/card/7, #/b/3/settings, #/b/3/archive, #/archived ----------
+function parse() {
+  const p = location.hash.replace(/^#\/?/, '').split('/');
+  if (p[0] === 'archived') return { page: 'archived' };
+  if (p[0] === 'b' && /^\d+$/.test(p[1])) {
+    const r = { page: 'board', board: Number(p[1]) };
+    if (p[2] === 'card' && /^\d+$/.test(p[3])) r.card = Number(p[3]);
+    if (p[2] === 'settings' || p[2] === 'archive') r.page = p[2];
+    return r;
+  }
+  return { page: 'home' };
+}
+export const go = (hash) => { if (location.hash !== hash) location.hash = hash; else route(); };
+export const boardHash = (id) => `#/b/${id}`;
+
+let lastKey = '';
+async function route() {
+  const r = parse();
+  state.route = r;
+  try {
+    state.boards = await api('GET', 'boards');
+    if (r.page === 'home') {
+      const last = Number(store.get('ema-board'));
+      const pick = state.boards.find((b) => b.id === last) ?? state.boards[0];
+      if (pick) return go(boardHash(pick.id));
+      return renderEmpty();
+    }
+    if (r.page === 'archived') return renderArchivedBoards(shell('Archived boards'));
+    store.set('ema-board', String(r.board));
+    const key = `${r.page}:${r.board}`;
+    if (r.page === 'board' && key === lastKey && state.view && r.card) return openCard(r.card); // keep the board, just open the card
+    if (key !== lastKey) { state.extra = {}; state.quick = null; }
+    lastKey = key;
+    if (r.page !== 'board') { closeCard(); state.view = null; }
+    if (r.page === 'settings') return renderSettings(r.board);
+    if (r.page === 'archive') return renderArchive(r.board);
+    await loadBoard(r.board);
+    if (r.card) openCard(r.card); else closeCard();
+  } catch (e) {
+    if (e.status === 404) { toast('That board or card no longer exists'); store.set('ema-board', ''); return go('#/'); }
+    fail(e);
+  }
+}
+addEventListener('hashchange', route);
+
+// ---------- frame ----------
+function topBar() {
+  return `<header class="top">
+    <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span>Ema</a>
+    <button class="toplink" id="theme" title="Light / dark">${I.moon}<span class="label">Light / dark</span></button>
+  </header>`;
+}
+// The page frame for non-board pages: top bar, a title row, and an empty main area returned to the caller.
+export function shell(title, boardId) {
+  app.innerHTML = `<div class="app">${topBar()}
+    <div class="bhead"><div class="btitle">${switcher(boardId, title)}</div>
+      ${boardId ? `<div class="bactions"><a class="btn" href="${boardHash(boardId)}">Back to the board</a></div>` : ''}</div>
+    <main class="main"></main></div>`;
+  wireFrame();
+  return $('.main');
+}
+function switcher(activeId, label) {
+  const items = state.boards.map((b) => `<li><a href="${boardHash(b.id)}" class="${b.id === activeId ? 'active' : ''}">
+    <span>${esc(b.name)}</span><span class="n">${b.cards}</span></a></li>`).join('');
+  return `<div class="bswitch"><h1><button class="bsbtn" aria-haspopup="true" aria-expanded="false" title="Switch board">${esc(label)}${I.caret}</button></h1>
+    <ul class="menu" hidden>${items || '<li><span class="dim small" style="padding:7px 10px;display:block">No boards yet</span></li>'}
+      <li class="sep"><button data-act="new-board">${I.plus}<span>New board</span></button></li>
+      <li><a href="#/archived">${I.box}<span>Archived boards</span></a></li></ul></div>`;
+}
+function wireFrame() {
+  $('#theme').onclick = () => {
+    const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+    store.set('ema-theme', t);
+  };
+  const btn = $('.bsbtn');
+  const menu = $('.bswitch .menu');
+  if (btn) {
+    const set = (o) => { menu.hidden = !o; btn.setAttribute('aria-expanded', String(o)); };
+    btn.onclick = (e) => { e.stopPropagation(); set(menu.hidden); };
+    document.onclick = (e) => { if (!menu.contains(e.target)) set(false); };
+    menu.onclick = (e) => { if (e.target.closest('a')) set(false); };
+    $('[data-act=new-board]', menu).onclick = () => { set(false); newBoard(); };
+  }
+}
+function renderEmpty() {
+  app.innerHTML = `<div class="app">${topBar()}<div></div><main class="main"><div class="empty-state">
+    <h2>No boards yet</h2><p>A board holds one kind of ticket: films to watch, jobs around the house, findings to look at.</p>
+    <button class="btn primary" id="first">${I.plus} New board</button></div></main></div>`;
+  wireFrame();
+  $('#first').onclick = newBoard;
+}
+
+export async function newBoard() {
+  const v = await dialog({
+    title: 'New board', ok: 'Create',
+    body: `<label>Name<input class="input" name="name" required maxlength="80"></label>
+      <label>Purpose <span class="muted">(one line: what it's for)</span><input class="input" name="purpose" maxlength="500"></label>
+      <label>Columns <span class="muted">(one per line)</span><textarea class="textarea" name="columns" rows="3">To do\nDoing\nDone</textarea></label>
+      <label>Rows <span class="muted">(optional, one per line)</span><textarea class="textarea" name="rows" rows="2"></textarea></label>`,
+  });
+  if (!v) return;
+  const lines = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
+  try {
+    const cols = lines(v.columns);
+    const b = await api('POST', 'boards', {
+      name: v.name, purpose: v.purpose, rows: lines(v.rows),
+      columns: cols.map((name, i) => ({ name, done: i === cols.length - 1 && cols.length > 1 && /^done$/i.test(name) })),
+    });
+    go(boardHash(b.id));
+  } catch (e) { fail(e); }
+}
+
+// ---------- board view ----------
+export async function loadBoard(id = state.route.board) {
+  state.view = await api('GET', `boards/${id}/view`);
+  for (const [key, cards] of Object.entries(state.extra)) { // keep "show more" pages that were open
+    const cell = state.view.cells.find((c) => cellKey(c.columnId, c.rowId) === key);
+    if (cell) cell.cards.push(...cards.filter((x) => !cell.cards.some((y) => y.id === x.id)));
+  }
+  renderBoard();
+}
+const cellKey = (col, row) => `${col}:${row ?? ''}`;
+const COLOURS = 7;
+const colour = (i) => `var(--c${(i % COLOURS) + 1})`;
+
+function stripeFor(board) {
+  if (board.rows.length) return { lane: (rowId) => colour(board.rows.findIndex((r) => r.id === rowId)) };
+  const f = board.fields.find((x) => x.onFace && !x.retired && x.type === 'select');
+  return f ? { field: f, of: (card) => (card.fields[f.id] != null ? colour(f.options.indexOf(card.fields[f.id])) : null) } : {};
+}
+
+function faceHtml(board, card, stripe) {
+  return board.fields.filter((f) => f.onFace && !f.retired && card.fields[f.id] != null).map((f) => {
+    const v = card.fields[f.id];
+    switch (f.type) {
+      case 'select': return `<span class="chip${stripe.field?.id === f.id ? ' lead' : ''}">${esc(v)}</span>`;
+      case 'multiselect': return v.map((x) => `<span class="chip">${esc(x)}</span>`).join('');
+      case 'number': return `<span class="meta">${esc(f.name)} <b>${esc(v)}</b></span>`;
+      case 'date': return `<span class="meta">${esc(f.name)} <b>${day(v)}</b></span>`;
+      case 'checkbox': return v ? `<span class="meta">✓ ${esc(f.name)}</span>` : '';
+      case 'url': { let host = v; try { host = new URL(v).hostname; } catch { /* keep */ } return `<span class="meta">${I.link} ${esc(host)}</span>`; }
+      default: return `<span class="meta">${esc(String(v).length > 60 ? `${String(v).slice(0, 60)}…` : v)}</span>`;
+    }
+  }).join('');
+}
+
+function cardHtml(board, card, stripe) {
+  const c = stripe.lane ? stripe.lane(card.rowId) : stripe.of?.(card);
+  return `<article class="card" draggable="true" tabindex="0" data-id="${card.id}" data-version="${card.version}"${c ? ` style="--stripe:${c}"` : ''}>
+    <h3 class="title">${esc(card.title)}</h3>
+    ${card.externalId ? `<code class="xid">${esc(card.externalId)}</code>` : ''}
+    <div class="face">${faceHtml(board, card, stripe)}</div>
+    ${card.comments ? `<div class="foot"><span>${I.comment} ${card.comments}</span></div>` : ''}
+  </article>`;
+}
+
+function renderBoard() {
+  const { board, cells, archivedCards } = state.view;
+  const stripe = stripeFor(board);
+  const cols = board.columns;
+  const lanes = board.rows.length ? board.rows : [null];
+  const byKey = new Map(cells.map((c) => [cellKey(c.columnId, c.rowId), c]));
+  const colTotal = (colId) => cells.filter((c) => c.columnId === colId).reduce((n, c) => n + c.total, 0);
+  const head = (col, rowId, n) => `<div class="colhead${col.done ? ' done' : ''}"><span class="cname" title="${esc(col.name)}">${esc(col.name)}</span><span class="n">${n}</span>
+    <button class="iconbtn qadd" data-col="${col.id}" data-row="${rowId ?? ''}" data-at="top" title="Add a card">${I.plus}</button></div>`;
+
+  const lanesHtml = lanes.map((lane, li) => {
+    const rowId = lane?.id ?? null;
+    const cellsHtml = cols.map((col) => {
+      const cell = byKey.get(cellKey(col.id, rowId)) ?? { cards: [], total: 0 };
+      const left = cell.total - cell.cards.length;
+      const quick = state.quick && state.quick.col === col.id && (state.quick.row ?? null) === rowId;
+      const form = quick ? `<form class="quick"><input class="input" name="title" placeholder="Card title" maxlength="300" autocomplete="off">
+        <span class="hint">Enter to add, Esc to close</span></form>` : '';
+      return `<div class="cell${col.done ? ' done' : ''}" data-col="${col.id}" data-row="${rowId ?? ''}">
+        ${quick && state.quick.at === 'top' ? form : ''}
+        ${cell.cards.map((c) => cardHtml(board, c, stripe)).join('')}
+        ${left > 0 ? `<button class="cellbtn more" data-col="${col.id}" data-row="${rowId ?? ''}" data-offset="${cell.cards.length}">Show ${Math.min(25, left)} more (${left} left)</button>` : ''}
+        ${quick && state.quick.at === 'end' ? form : ''}
+        ${!col.done && li === 0 && !quick ? `<button class="cellbtn qadd" data-col="${col.id}" data-row="${rowId ?? ''}" data-at="end">${I.plus} Add a card</button>` : ''}
+      </div>`;
+    }).join('');
+    if (!lane) return `<section class="lane"><div class="cells">${cellsHtml}</div></section>`;
+    const laneTotal = cells.filter((c) => c.rowId === rowId).reduce((n, c) => n + c.total, 0);
+    const counts = (colId) => byKey.get(cellKey(colId, rowId))?.total ?? 0;
+    return `<section class="lane" style="--lane:${colour(li)}"><div class="lanetop">
+        <header class="lanehead"><span>${esc(lane.name)}</span><span class="n">${laneTotal}</span></header>
+        <div class="colheads">${cols.map((c) => head(c, rowId, counts(c.id))).join('')}</div></div>
+      <div class="cells">${cellsHtml}</div></section>`;
+  }).join('');
+
+  app.innerHTML = `<div class="app">${topBar()}
+    <div class="bhead">
+      <div class="btitle">${switcher(board.id, board.name)}${board.purpose ? `<p class="purpose">${esc(board.purpose)}</p>` : ''}
+        ${board.rules ? `<details class="rules"><summary>Rules for clients</summary><p>${esc(board.rules)}</p></details>` : ''}</div>
+      <div class="bactions">
+        <label class="filter">${I.search}<input type="search" placeholder="Filter" aria-label="Filter cards" value="${esc(state.filter)}"></label>
+        <a class="btn" href="#/b/${board.id}/archive">Archive${archivedCards ? ` <span class="muted">${archivedCards}</span>` : ''}</a>
+        <a class="btn" href="#/b/${board.id}/settings">Settings</a>
+      </div>
+    </div>
+    <main class="main"><div class="board${board.rows.length ? ' has-rows' : ''}" style="--ncols:${cols.length}">
+      ${board.rows.length ? '' : `<div class="colheads">${cols.map((c) => head(c, null, colTotal(c.id))).join('')}</div>`}
+      ${lanesHtml}
+    </div></main></div>`;
+  wireFrame();
+  wireBoard();
+}
+
+function wireBoard() {
+  const board = $('.board');
+  const filter = $('.filter input');
+  const applyFilter = () => {
+    const q = state.filter.toLowerCase();
+    board.querySelectorAll('.card').forEach((el) => { el.hidden = !!q && !el.textContent.toLowerCase().includes(q); });
+  };
+  filter.oninput = () => { state.filter = filter.value; applyFilter(); };
+  applyFilter();
+
+  board.addEventListener('click', async (e) => {
+    const t = e.target.closest('button, .card');
+    if (!t) return;
+    if (t.classList.contains('card')) return go(`#/b/${state.view.board.id}/card/${t.dataset.id}`);
+    const col = Number(t.dataset.col);
+    const row = t.dataset.row ? Number(t.dataset.row) : null;
+    if (t.classList.contains('qadd')) {
+      state.quick = { col, row, at: t.dataset.at };
+      renderBoard();
+      return $('.quick input')?.focus();
+    }
+    if (t.classList.contains('more')) {
+      try {
+        const page = await api('GET', `boards/${state.view.board.id}/cards?column=${col}&row=${row ?? 'none'}&offset=${t.dataset.offset}&limit=25`);
+        const key = cellKey(col, row);
+        const cell = state.view.cells.find((c) => cellKey(c.columnId, c.rowId) === key);
+        cell.cards.push(...page.cards);
+        (state.extra[key] ??= []).push(...page.cards);
+        renderBoard();
+      } catch (err) { fail(err); }
+    }
+  });
+  board.addEventListener('keydown', (e) => {
+    const card = e.target.closest('.card');
+    if (card && e.key === 'Enter') go(`#/b/${state.view.board.id}/card/${card.dataset.id}`);
+  });
+
+  const quick = $('.quick');
+  if (quick) {
+    const input = $('input', quick);
+    quick.onsubmit = async (e) => {
+      e.preventDefault();
+      const title = input.value.trim();
+      if (!title) return;
+      const { col, row, at } = state.quick;
+      const cell = state.view.cells.find((c) => c.columnId === col && (c.rowId ?? null) === row);
+      try {
+        await api('POST', `boards/${state.view.board.id}/cards`, { title, column: col, row: row ?? undefined, index: at === 'end' ? (cell?.total ?? 0) : 0 });
+        await loadBoard();
+        $('.quick input')?.focus();
+      } catch (err) { fail(err); }
+    };
+    input.onkeydown = (e) => { if (e.key === 'Escape') { state.quick = null; renderBoard(); } };
+    input.onblur = () => setTimeout(() => { if (state.quick && !input.value.trim() && document.activeElement !== input) { state.quick = null; renderBoard(); } }, 150);
+  }
+  wireDrag(board);
+}
+
+// ---------- drag and drop (mouse; on a phone, move a card from its panel) ----------
+function wireDrag(board) {
+  let dragged = null;
+  const line = document.createElement('div');
+  line.className = 'dropline';
+  const slot = (cell, y) => {
+    const cards = [...cell.querySelectorAll('.card:not(.dragging)')].filter((c) => !c.hidden);
+    const i = cards.findIndex((c) => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; });
+    return { cards, index: i === -1 ? cards.length : i };
+  };
+  board.addEventListener('dragstart', (e) => {
+    const card = e.target.closest('.card');
+    if (!card) return;
+    dragged = card;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', card.dataset.id);
+    requestAnimationFrame(() => card.classList.add('dragging'));
+  });
+  board.addEventListener('dragend', () => {
+    dragged?.classList.remove('dragging');
+    dragged = null;
+    line.remove();
+    board.querySelectorAll('.cell.drop').forEach((c) => c.classList.remove('drop'));
+  });
+  board.addEventListener('dragover', (e) => {
+    const cell = e.target.closest('.cell');
+    if (!dragged || !cell) return;
+    e.preventDefault();
+    board.querySelectorAll('.cell.drop').forEach((c) => c !== cell && c.classList.remove('drop'));
+    cell.classList.add('drop');
+    const { cards, index } = slot(cell, e.clientY);
+    if (cards[index]) cell.insertBefore(line, cards[index]);
+    else cell.insertBefore(line, cell.querySelector('.cellbtn') ?? null);
+  });
+  board.addEventListener('drop', async (e) => {
+    const cell = e.target.closest('.cell');
+    if (!dragged || !cell) return;
+    e.preventDefault();
+    const { index } = slot(cell, e.clientY);
+    const id = dragged.dataset.id;
+    const version = Number(dragged.dataset.version);
+    line.remove();
+    try {
+      await api('POST', `cards/${id}/move`, { column: Number(cell.dataset.col), row: cell.dataset.row ? Number(cell.dataset.row) : null, index, version });
+    } catch (err) {
+      fail(err.status === 409 ? new Error('That card changed since the board loaded: reloaded it') : err);
+    }
+    loadBoard().catch(fail);
+  });
+}
+
+route();

@@ -1,0 +1,298 @@
+// Board settings, the board's archive, and the archived boards list.
+import { api, esc, I, when, actorHtml, toast, fail, dialog, confirmDialog } from './util.js';
+import { state, shell, go, boardHash } from './app.js';
+import { openCard } from './card.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const TYPES = { text: 'Text', longtext: 'Long text', number: 'Number', date: 'Date', select: 'Select', multiselect: 'Multi-select', url: 'Link', checkbox: 'Checkbox' };
+const splitOpts = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
+
+// ================= settings =================
+export async function renderSettings(boardId, keepScroll = false) {
+  const scroll = keepScroll ? $('.main')?.scrollTop : 0;
+  const [b, history] = await Promise.all([api('GET', `boards/${boardId}`), api('GET', `boards/${boardId}/config`)]);
+  const main = shell(b.name, b.id);
+  const updown = (i, n) => `<button class="iconbtn" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Move up">${I.up}</button>
+    <button class="iconbtn" data-act="down" ${i === n - 1 ? 'disabled' : ''} aria-label="Move down">${I.down}</button>`;
+  const latest = history[0]?.version;
+
+  main.innerHTML = `<div class="page">
+    <section>
+      <h2>Board</h2>
+      <p class="hint">The purpose and rules are what an AI client reads first, before it adds or changes cards.</p>
+      <form class="form" id="board-form">
+        <label>Name<input class="input" name="name" value="${esc(b.name)}" maxlength="80" required></label>
+        <label>Purpose<input class="input" name="purpose" value="${esc(b.purpose)}" maxlength="500" placeholder="One or two lines: what this board is for"></label>
+        <label>Rules<textarea class="textarea" name="rules" rows="4" placeholder="How to use it: what a good card looks like, what not to add, how to name things">${esc(b.rules)}</textarea></label>
+        <div class="actions"><button class="btn primary">Save</button></div>
+      </form>
+    </section>
+
+    <section data-kind="columns">
+      <h2>Columns</h2>
+      <p class="hint">The stages, left to right. Mark the finishing ones as done (they're shown muted).</p>
+      <ul class="items">${b.columns.map((c, i) => `<li data-id="${c.id}">
+        <input class="input" value="${esc(c.name)}" maxlength="60" aria-label="Column name">
+        <label class="check small"><input type="checkbox" data-act="done"${c.done ? ' checked' : ''}> Done</label>
+        ${updown(i, b.columns.length)}
+        <button class="iconbtn" data-act="remove" aria-label="Remove column"${b.columns.length === 1 ? ' disabled' : ''}>${I.trash}</button></li>`).join('')}</ul>
+      <form class="addrow"><input class="input" name="name" placeholder="New column" maxlength="60" required><button class="btn">${I.plus} Add column</button></form>
+    </section>
+
+    <section data-kind="rows">
+      <h2>Rows</h2>
+      <p class="hint">Optional bands across the board (e.g. Warnings, Info). With no rows the board is one band.</p>
+      ${b.rows.length ? `<ul class="items">${b.rows.map((r, i) => `<li data-id="${r.id}">
+        <input class="input" value="${esc(r.name)}" maxlength="60" aria-label="Row name">
+        ${updown(i, b.rows.length)}
+        <button class="iconbtn" data-act="remove" aria-label="Remove row">${I.trash}</button></li>`).join('')}</ul>` : ''}
+      <form class="addrow"><input class="input" name="name" placeholder="New row" maxlength="60" required><button class="btn">${I.plus} Add row</button></form>
+    </section>
+
+    <section data-kind="fields">
+      <h2>Fields</h2>
+      <p class="hint">What each card holds besides its title and description. A field's type can't change; retire it and add a new one. Retired fields keep their values and can be brought back.</p>
+      ${b.fields.length ? `<ul class="items">${b.fields.map((f, i) => `<li data-id="${f.id}" class="${f.retired ? 'retired' : ''}">
+        <input class="input" value="${esc(f.name)}" maxlength="60" aria-label="Field name"${f.retired ? ' disabled' : ''}>
+        <span class="type">${TYPES[f.type]}</span>
+        ${f.retired ? '' : `<label class="check small"><input type="checkbox" data-act="required"${f.required ? ' checked' : ''}> Required</label>
+        <label class="check small"><input type="checkbox" data-act="face"${f.onFace ? ' checked' : ''}> On card</label>`}
+        ${updown(i, b.fields.length)}
+        ${f.retired
+          ? `<button class="btn small" data-act="unretire">Bring back</button><button class="btn small danger" data-act="delete">Delete</button>`
+          : '<button class="btn small" data-act="retire">Retire</button>'}
+        ${f.options && !f.retired ? `<div class="opts"><span class="small muted">Options</span><input class="input" data-act="options" value="${esc(f.options.join(', '))}" aria-label="Options, comma separated"></div>` : ''}
+      </li>`).join('')}</ul>` : ''}
+      <form class="addrow" id="add-field">
+        <input class="input" name="name" placeholder="New field" maxlength="60" required>
+        <select class="select" name="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+        <input class="input" name="options" placeholder="Options, comma separated" hidden>
+        <button class="btn">${I.plus} Add field</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>History</h2>
+      <p class="hint">Every change to the board's setup. Rolling back puts the name, purpose, rules, columns, rows and fields back as they were; cards stay where they are.</p>
+      <ul class="items history">${history.slice(0, 30).map((h) => `<li>
+        <span class="when">${when(h.at)}</span> ${actorHtml(h.actor)} <span>${esc(describe(h.change))}</span>
+        ${h.version !== latest ? `<button class="btn small" data-rollback="${h.version}">Roll back to this</button>` : '<span class="small muted" style="margin-left:auto">current</span>'}</li>`).join('')}</ul>
+    </section>
+
+    <section>
+      <h2>Archive or delete</h2>
+      <p class="hint">An archived board is hidden from the list and kept. Deleting removes the board and all its cards.</p>
+      <div class="form actions"><button class="btn" id="archive-board">Archive board</button><button class="btn danger" id="delete-board">Delete board</button></div>
+    </section>
+  </div>`;
+  main.scrollTop = scroll;
+  wireSettings(b, main);
+}
+
+function describe(c) {
+  const what = (c.what || []).join(', ');
+  switch (c.change) {
+    case 'created': return 'created the board';
+    case 'board.updated': return `changed ${(c.changed || []).join(', ')}`;
+    case 'rollback': return `rolled back to an earlier setup${c.kept?.length ? ` (kept ${c.kept.join(', ')})` : ''}`;
+    default: {
+      const [kind, verb] = String(c.change).split('.');
+      return `${kind} ${c.name ?? ''}: ${verb}${what ? ` (${what})` : ''}${c.movedTo ? `, cards moved to ${c.movedTo}` : ''}`;
+    }
+  }
+}
+
+function wireSettings(b, main) {
+  const redo = () => renderSettings(b.id, true).catch(fail);
+  const run = async (fn, msg) => { try { await fn(); if (msg) toast(msg); redo(); } catch (e) { fail(e); redo(); } };
+
+  $('#board-form', main).onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    run(() => api('PATCH', `boards/${b.id}`, { name: f.name.value, purpose: f.purpose.value, rules: f.rules.value }), 'Saved');
+  };
+
+  for (const kind of ['columns', 'rows', 'fields']) {
+    const sec = $(`[data-kind=${kind}]`, main);
+    const list = kind === 'columns' ? b.columns : kind === 'rows' ? b.rows : b.fields;
+    const url = (id) => `boards/${b.id}/${kind}/${id}`;
+    sec.querySelectorAll('.items li').forEach((li) => {
+      const id = Number(li.dataset.id);
+      const item = list.find((x) => x.id === id);
+      const name = $('.input', li);
+      const rename = () => { if (name.value.trim() && name.value.trim() !== item.name) run(() => api('PATCH', url(id), { name: name.value })); };
+      name.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } };
+      name.onblur = rename;
+      li.addEventListener('change', (e) => {
+        const act = e.target.dataset.act;
+        if (act === 'done') run(() => api('PATCH', url(id), { done: e.target.checked }));
+        if (act === 'required') run(() => api('PATCH', url(id), { required: e.target.checked }));
+        if (act === 'face') run(() => api('PATCH', url(id), { onFace: e.target.checked }));
+        if (act === 'options') run(() => api('PATCH', url(id), { options: splitOpts(e.target.value) }));
+      });
+      li.addEventListener('click', async (e) => {
+        const act = e.target.closest('button')?.dataset.act;
+        const index = list.indexOf(item);
+        if (act === 'up') run(() => api('PATCH', url(id), { position: index - 1 }));
+        if (act === 'down') run(() => api('PATCH', url(id), { position: index + 1 }));
+        if (act === 'retire') run(() => api('PATCH', url(id), { retired: true }), `${item.name} retired`);
+        if (act === 'unretire') run(() => api('PATCH', url(id), { retired: false }));
+        if (act === 'delete') {
+          if (await confirmDialog(`Delete ${item.name}?`, 'Its value is removed from every card. This can’t be undone.')) {
+            run(() => api('DELETE', `${url(id)}?confirm=1`), `${item.name} deleted`);
+          }
+        }
+        if (act === 'remove') removeItem(kind, b, item, run);
+      });
+    });
+    const add = $('.addrow', sec);
+    if (kind === 'fields') {
+      const type = add.elements.type;
+      const opts = add.elements.options;
+      type.onchange = () => { opts.hidden = !['select', 'multiselect'].includes(type.value); opts.required = !opts.hidden; };
+    }
+    add.onsubmit = (e) => {
+      e.preventDefault();
+      const f = add.elements;
+      const body = { name: f.name.value };
+      if (kind === 'fields') { body.type = f.type.value; if (!f.options.hidden) body.options = splitOpts(f.options.value); body.onFace = true; }
+      run(() => api('POST', `boards/${b.id}/${kind}`, body));
+    };
+  }
+
+  main.querySelectorAll('[data-rollback]').forEach((btn) => {
+    btn.onclick = async () => {
+      if (!(await confirmDialog('Roll back the board setup?', 'Name, purpose, rules, columns, rows and fields go back to how they were then. Columns and rows added since are removed if empty; fields added since are retired.', 'Roll back'))) return;
+      run(async () => {
+        const r = await api('POST', `boards/${b.id}/config/${btn.dataset.rollback}/rollback`);
+        if (r.kept.length) toast(`Rolled back; kept ${r.kept.join(', ')} because they hold cards`);
+      }, 'Rolled back');
+    };
+  });
+
+  $('#archive-board', main).onclick = async () => {
+    if (!(await confirmDialog(`Archive ${b.name}?`, 'It leaves the board list and stays under Archived boards, from where you can restore it.', 'Archive'))) return;
+    try { await api('POST', `boards/${b.id}/archive`); toast('Board archived'); go('#/'); } catch (e) { fail(e); }
+  };
+  $('#delete-board', main).onclick = () => deleteBoard(b, () => go('#/'));
+}
+
+async function removeItem(kind, b, item, run) {
+  const url = `boards/${b.id}/${kind}/${item.id}`;
+  try {
+    await api('DELETE', url);
+    toast(`${item.name} removed`);
+    return run(async () => {});
+  } catch (e) {
+    if (!e.data?.cards) return fail(e);
+    const others = (kind === 'columns' ? b.columns : b.rows).filter((x) => x.id !== item.id);
+    const v = await dialog({
+      title: `Remove ${item.name}?`, ok: 'Move and remove', danger: true,
+      text: `It holds ${e.data.cards} card${e.data.cards === 1 ? '' : 's'} (archived ones included). Where should they go?`,
+      body: `<label>Move them to<select class="select" name="to">${others.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>`,
+    });
+    if (v) run(() => api('DELETE', `${url}?moveTo=${v.to}`), `${item.name} removed`);
+  }
+}
+
+async function deleteBoard(b, then) {
+  const v = await dialog({
+    title: `Delete ${b.name}?`, ok: 'Delete board', danger: true,
+    text: 'The board, its cards and their comments go for good. Type the board’s name to confirm.',
+    body: '<label>Board name<input class="input" name="name" autocomplete="off"></label>',
+  });
+  if (!v) return;
+  if (v.name.trim() !== b.name) return toast('The name didn’t match; nothing deleted', { error: true });
+  try { await api('DELETE', `boards/${b.id}?confirm=1`); toast('Board deleted'); then(); } catch (e) { fail(e); }
+}
+
+// ================= a board's archive =================
+export async function renderArchive(boardId) {
+  const b = await api('GET', `boards/${boardId}`);
+  const main = shell(b.name, b.id);
+  const where = (c) => {
+    const col = b.columns.find((x) => x.id === c.columnId)?.name ?? '';
+    const row = b.rows.find((x) => x.id === c.rowId)?.name;
+    return row ? `${col} · ${row}` : col;
+  };
+  main.innerHTML = `<div class="page">
+    <section>
+      <h2>Archived cards</h2>
+      <p class="hint">Archived cards are off the board but kept here. Open one to read it, or restore it to where it was.</p>
+      <label class="filter" style="width:100%;margin-bottom:10px">${I.search}<input type="search" id="q" placeholder="Search title, description, external id" style="width:100%"></label>
+      <ul class="items arch" id="list"></ul>
+      <button class="cellbtn more" id="more" hidden>Show more</button>
+    </section>
+    <section>
+      <h2>Tidy a column</h2>
+      <p class="hint">Archive the cards in a column that haven't changed for a while.</p>
+      <form class="addrow" id="tidy">
+        <select class="select" name="column">${b.columns.map((c) => `<option value="${c.id}"${c.done ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+        <span style="align-self:center">not changed for</span>
+        <input class="input" type="number" name="days" min="0" value="30" style="flex:0 0 80px">
+        <span style="align-self:center">days</span>
+        <button class="btn">Archive them</button>
+      </form>
+    </section>
+  </div>`;
+
+  let offset = 0;
+  const list = $('#list', main);
+  const more = $('#more', main);
+  const q = $('#q', main);
+  async function load(reset) {
+    if (reset) { offset = 0; list.innerHTML = ''; }
+    const page = await api('GET', `boards/${b.id}/cards?archived=1&limit=25&offset=${offset}${q.value ? `&text=${encodeURIComponent(q.value)}` : ''}`);
+    offset += page.cards.length;
+    list.insertAdjacentHTML('beforeend', page.cards.map((c) => `<li data-id="${c.id}"><span class="t">${esc(c.title)}</span>
+      <span class="small muted">${esc(where(c))} · archived ${when(c.updatedAt)}</span>
+      <button class="btn small" data-act="restore">Restore</button></li>`).join(''));
+    if (!offset) list.innerHTML = `<li class="muted">${q.value ? 'Nothing archived matches that.' : 'Nothing archived yet.'}</li>`;
+    more.hidden = offset >= page.total;
+    more.textContent = `Show more (${page.total - offset} left)`;
+  }
+  let timer;
+  q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => load(true).catch(fail), 200); };
+  more.onclick = () => load(false).catch(fail);
+  list.onclick = async (e) => {
+    const li = e.target.closest('li[data-id]');
+    if (!li) return;
+    if (e.target.closest('[data-act=restore]')) {
+      try { await api('POST', `cards/${li.dataset.id}/restore`); toast('Restored to the board'); li.remove(); } catch (err) { fail(err); }
+    } else if (e.target.closest('.t')) openCard(Number(li.dataset.id));
+  };
+  $('#tidy', main).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    const col = b.columns.find((c) => c.id === Number(f.column.value));
+    if (!(await confirmDialog(`Archive old cards in ${col.name}?`, `Every card in ${esc(col.name)} not changed for ${Number(f.days.value)} days moves to the archive.`, 'Archive them'))) return;
+    try {
+      const r = await api('POST', `boards/${b.id}/columns/${col.id}/archive-older`, { days: Number(f.days.value) });
+      toast(`${r.archived} card${r.archived === 1 ? '' : 's'} archived`);
+      load(true);
+    } catch (err) { fail(err); }
+  };
+  await load(true);
+}
+
+// ================= archived boards =================
+export async function renderArchivedBoards(main) {
+  const boards = await api('GET', 'boards?archived=1');
+  main.innerHTML = `<div class="page"><section>
+    <h2>Archived boards</h2>
+    <p class="hint">Hidden from the board list, with their cards kept.</p>
+    <ul class="items arch">${boards.length ? boards.map((b) => `<li data-id="${b.id}"><span><b>${esc(b.name)}</b> <span class="small muted">${b.cards} cards</span></span>
+      <button class="btn small" data-act="restore">Restore</button><button class="btn small danger" data-act="delete">Delete</button></li>`).join('')
+      : '<li class="muted">No archived boards.</li>'}</ul>
+  </section></div>`;
+  main.onclick = async (e) => {
+    const li = e.target.closest('li[data-id]');
+    const act = e.target.closest('button')?.dataset.act;
+    if (!li || !act) return;
+    const b = boards.find((x) => x.id === Number(li.dataset.id));
+    if (act === 'restore') {
+      try { await api('POST', `boards/${b.id}/restore`); toast(`${b.name} restored`); go(boardHash(b.id)); } catch (err) { fail(err); }
+    }
+    if (act === 'delete') deleteBoard(b, () => { state.boards = state.boards.filter((x) => x.id !== b.id); go('#/archived'); });
+  };
+}

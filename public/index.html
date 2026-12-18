@@ -4,37 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ema</title>
-<style>
-  :root { color-scheme: light dark; --bg: #f7f8fa; --text: #16181d; --muted: #6b7280; --line: #e2e5ea; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #0f1115; --text: #e5e7eb; --muted: #8b93a1; --line: #262a33; } }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI Variable Text", system-ui, -apple-system, Roboto, sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
-  h1 { font-size: 20px; margin: 0 0 4px; }
-  p { color: var(--muted); margin: 0 0 16px; }
-  ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
-  li { padding: 10px 0; border-bottom: 1px solid var(--line); }
-  li span { color: var(--muted); }
-</style>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 5 8 0l8 5v11H0z' fill='%232563eb'/%3E%3C/svg%3E">
 </head>
 <body>
-<main>
-  <h1>Ema</h1>
-  <p>The board view arrives in the next release. Boards so far:</p>
-  <ul id="boards"><li><span>Loading…</span></li></ul>
-</main>
-<script>
-{
-  const el = document.getElementById('boards');
-  const li = (main, sub) => {
-    const item = document.createElement('li');
-    item.textContent = main;
-    if (sub) { const s = document.createElement('span'); s.textContent = ` · ${sub}`; item.append(s); }
-    return item;
-  };
-  fetch('api/boards').then((r) => r.json()).then((boards) => {
-    el.replaceChildren(...(boards.length ? boards.map((b) => li(b.name, `${b.cards} cards`)) : [li('', 'No boards yet')]));
-  }).catch(() => el.replaceChildren(li('', 'Could not load the boards')));
-}
-</script>
+<div id="app"></div>
+<noscript>Ema needs JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -7,9 +7,9 @@ from outside, over MCP.
 
 The name: an *ema* (絵馬) is a small wooden plaque people write a wish on and hang on a board at a shrine.
 
-**Status:** early build. The scaffold is in place (database with numbered migrations, the core, a private REST API,
-`/health`, Docker image); the board view comes next. Spec: [docs/design.md](docs/design.md). Plan and open items:
-[docs/backlog.md](docs/backlog.md).
+**Status:** early build. The board app works by hand: boards with columns, rows and fields, cards with drag and drop,
+a card panel, comments, an archive, settings with a history you can roll back. The MCP server comes next.
+Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](docs/backlog.md).
 
 ## Architecture
 
@@ -58,8 +58,10 @@ healthcheck.
 | `src/core.js` | Every rule: validation, activity logging, config snapshots. Takes the actor first on every call |
 | `src/db.js` | Opens the database and applies `migrations/NNN-name.sql` in order; refuses a database from a newer version |
 | `src/app.js` | Express: `/health`, the private `/api`, static files |
+| `public/js/` | `app.js` (routes, board view, drag and drop), `card.js` (card panel), `pages.js` (settings, archive) |
+| `scripts/demo-seed.js` | Made-up example boards for `npm run demo` |
 | `migrations/` | Numbered SQL migrations. Never edit one that has shipped; add the next number |
-| `public/` | The web UI (plain HTML/JS/CSS, no build step) |
+| `public/` | The web UI: plain HTML/JS/CSS, ES modules, no build step |
 
 ## Licence
 

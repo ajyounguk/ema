@@ -18,7 +18,8 @@ CREATE TABLE board_column (
   id       INTEGER PRIMARY KEY,
   board_id INTEGER NOT NULL REFERENCES board(id) ON DELETE CASCADE,
   name     TEXT NOT NULL,
-  position INTEGER NOT NULL
+  position INTEGER NOT NULL,
+  done     INTEGER NOT NULL DEFAULT 0 -- a finishing column (Done, Watched, Won't fix): shown muted
 );
 CREATE INDEX board_column_board ON board_column(board_id, position);
 

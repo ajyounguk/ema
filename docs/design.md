@@ -78,14 +78,20 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
   (what a good card looks like, what not to add, how to name things). MCP returns both first, so the board itself says
   how it should be used; nothing board-specific is hard-coded in the MCP server.
 - **Columns** (the stages, e.g. To do → Doing → Done): add, rename, reorder, remove. At least one. Removing a column
-  that still has cards asks where they go.
+  that still has cards asks where they go. A column can be marked **done** (Done, Watched, Won't fix): shown muted, and
+  it tells clients which columns finish a card.
 - **Rows** (swimlanes, e.g. Warnings / Info / Recommendations): none, one or several; add, rename, reorder, remove.
   A board with no rows is a plain kanban. A row is a property of the card, set by whoever creates or moves it (new
-  cards default to the first row); it is not worked out from a field.
+  cards default to the first row); it is not worked out from a field. Adding the first row puts every card in it;
+  removing the last takes them out again; removing any other row with cards asks where they go.
 - **Fields**: the board's ticket type. One kind of ticket per board; a field list per board rather than shared ticket
   types (a board can be exported as a template to reuse its setup).
 - **Automations**, **password**: see below.
-- Archive a board (hidden, kept) or delete it (asks first). Board config changes are versioned and can be rolled back.
+- Archive a board (hidden, kept) or delete it (asks first). Board config changes are versioned and can be rolled back:
+  the name, purpose, rules, columns, rows and fields go back as they were; columns and rows added since are removed if
+  empty and kept if they hold cards; fields added since are retired; cards stay where they are.
+- Columns, rows and fields can be named by id or by name in calls (names are case-insensitive), so clients needn't
+  look ids up first.
 
 ### Fields
 
@@ -105,6 +111,7 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
 - **Version**: goes up on every change. A change made from an older version is refused ("this card changed since you
   opened it, reload"), for the UI and MCP alike, so nobody overwrites anybody.
 - Comments, created / updated times, archived flag. Links only, no attachments.
+- Delete a card (asks first; over MCP needs an explicit confirm). Archiving is the usual way to put one away.
 
 ### Long columns and the archive
 
