@@ -1,0 +1,16 @@
+# board data: never commit
+data/
+demo-data/
+*.db
+*.db-wal
+*.db-shm
+exports/
+
+node_modules/
+.DS_Store
+Thumbs.db
+
+# local-only notes: Claude rules, deployment specifics
+docs/local/
+CLAUDE.md
+.mcp.json

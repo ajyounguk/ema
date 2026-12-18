@@ -1,0 +1,12 @@
+node_modules
+data
+demo-data
+exports
+test
+scripts
+docs
+.git
+.github
+*.md
+*.db*
+.mcp.json
