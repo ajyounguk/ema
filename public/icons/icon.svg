@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- the cord the plaque hangs from -->
+  <path d="M206 128 L256 84 L306 128" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+  <!-- the ema plaque: a board with a roof -->
+  <path d="M256 112 L404 196 V404 Q404 420 388 420 H124 Q108 420 108 404 V196 Z" fill="#fff"/>
+  <!-- three columns of cards -->
+  <g fill="#2563eb">
+    <rect x="140" y="226" width="64" height="40" rx="9"/>
+    <rect x="140" y="278" width="64" height="40" rx="9"/>
+    <rect x="140" y="330" width="64" height="40" rx="9"/>
+    <rect x="224" y="226" width="64" height="40" rx="9"/>
+    <rect x="224" y="278" width="64" height="40" rx="9"/>
+    <rect x="308" y="226" width="64" height="40" rx="9" opacity=".45"/>
+  </g>
+</svg>

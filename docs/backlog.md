@@ -5,7 +5,6 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 passwords, automations, live updates → M4 real boards + first clients.
 
-- **Next: first deploy** of v0.2.0 (released 18 Dec: image built by the workflow on the tag).
 - **Small (18 Dec):** the image workflow warns that `docker/metadata-action@v5` targets Node 20 (deprecated on GitHub
   runners); move to its next major when there is one.
 
