@@ -137,7 +137,7 @@ function render() {
 function wire() {
   const d = $('.drawer');
   const title = $('.dtitle', d);
-  const fit = () => { title.style.height = 'auto'; title.style.height = `${title.scrollHeight}px`; };
+  const fit = () => { title.style.height = 'auto'; title.style.height = `${title.scrollHeight + title.offsetHeight - title.clientHeight}px`; };
   fit();
   title.addEventListener('input', fit);
   title.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
