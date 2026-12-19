@@ -10,9 +10,9 @@ The name: an *ema* (絵馬) is a small wooden plaque people write a wish on and 
 > **Alpha.** Everything is subject to change, and upgrades won't be backwards compatible until the beta: a new
 > version may need a fresh database. Don't keep anything in it you can't lose.
 
-**Status:** v0.4.0, alpha. The board app (boards with columns, rows and fields, cards with drag and drop, a
-card panel, comments, an archive, settings with a history you can roll back) and the MCP server with named, scoped
-tokens. Automations, live updates and board passwords come next.
+**Status:** v0.5.0, alpha. The board app (boards with columns, rows and fields, cards with drag and drop, a
+card panel, comments, an archive, settings with a history you can roll back), image fields shown as thumbnails,
+board export to JSON, and the MCP server with named, scoped tokens. Automations, live updates and board passwords come next.
 Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](docs/backlog.md).
 
 ![A films board: five columns from Suggested to Not for us, cards showing kind, year, where to watch and rating](docs/screenshots/board.png)
@@ -299,7 +299,7 @@ Images are built by GitHub Actions on each version tag and published to GitHub C
 (ideally with its digest); there is no `latest` tag.
 
 ```sh
-docker run -d --name ema -p 3000:3000 -v ema-data:/data ghcr.io/ajyounguk/ema:0.4.0
+docker run -d --name ema -p 3000:3000 -v ema-data:/data ghcr.io/ajyounguk/ema:0.5.0
 ```
 
 Or build your own: `docker build -t ema .`
