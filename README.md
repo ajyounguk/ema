@@ -46,120 +46,6 @@ shapes:
 The boards stay dumb in all three: Ema keeps the cards, the rules and the history, and the judgement (what to
 propose, what a review says, when something is finished) comes from the assistants and from you.
 
-## Architecture
-
-```mermaid
-flowchart LR
-  browser[Browser UI] -->|REST /api, private| core
-  clients[AI assistants and scripts] -->|MCP /mcp, token| core
-  core[Core: rules, validation, actor on every call] --> db[(SQLite)]
-  core --> log[Activity log]
-  core --> auto[Automations: webhook, instruction, planned]
-  core --> sse[Live updates, planned] --> browser
-```
-
-One container serves the web UI, the REST API (private to the UI) and the MCP server. Both front doors are
-thin adapters over one core, and every core call names its actor (`ui` or an MCP token's name), which ends up in the
-activity log.
-
-## Data model
-
-```mermaid
-erDiagram
-  user ||--o{ board : owns
-  user ||--o{ board_member : "is shared"
-  board ||--o{ board_member : "shared with"
-  user ||--o{ token : owns
-  board ||--|{ board_column : "has (1+)"
-  board ||--o{ board_row : "has (0+)"
-  board ||--o{ field : "defines"
-  board ||--o{ card : holds
-  board ||--o{ board_config : "setup versions"
-  board_column ||--o{ card : "is in"
-  board_row |o--o{ card : "is in"
-  card ||--o{ comment : has
-
-  board {
-    text name
-    text purpose
-    text rules
-    int owner_id
-    time archived_at
-  }
-  board_column {
-    text name
-    int position
-    bool done
-  }
-  board_row {
-    text name
-    int position
-  }
-  field {
-    text name
-    text type
-    bool required
-    json options
-    bool on_face
-    time retired_at
-  }
-  card {
-    text title
-    text description
-    json fields
-    text external_id
-    int version
-    real position
-    time archived_at
-  }
-  comment {
-    text actor
-    text body
-    time created_at
-  }
-  board_config {
-    int version
-    json config
-    text actor
-  }
-  token {
-    text name
-    text hash
-    text access
-    json boards
-    time revoked_at
-  }
-  user {
-    text name
-    text login
-    time disabled_at
-  }
-  board_member {
-    int position
-    int added_by
-  }
-  activity {
-    text actor
-    int board_id
-    int card_id
-    text action
-    json detail
-  }
-```
-
-- **A board is its own ticket type:** its columns (stages), optional rows (swimlanes) and fields. A card sits in one
-  column and, on a board with rows, one row. Its field values are one JSON object keyed by field id, so renaming a
-  field touches no cards; a field's type is fixed once created.
-- **Field types:** text, long text (Markdown), number, date, select, multi-select, link, image (a picture's web
-  address, shown as a thumbnail; Ema stores the address, never the file) and checkbox.
-- **Nothing is overwritten silently:** a card's `version` goes up on every change and a write from an older version
-  is refused. Every setup change saves a `board_config` snapshot (for rollback); every change of any kind goes into
-  `activity` with its actor. The activity log has no foreign keys, so it outlives what it describes, and ids are
-  never reused.
-- **Users:** every board and token belongs to a user. Logins and sharing (`board_member`) aren't built yet, so there is
-  one default user.
-- **Export** (below) is the portable form: names instead of ids, its own `formatVersion`, independent of this schema.
-
 ## Using it
 
 Everything happens on one screen per board. The demo (`npm run demo`) seeds three boards to try it on: Films & TV,
@@ -310,6 +196,121 @@ healthcheck.
 
 There is no login for the web UI yet (board passwords come in a later milestone) and it serves plain HTTP, so run it
 on a trusted network only. MCP clients need a token.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  browser[Browser UI] -->|REST /api, private| core
+  clients[AI assistants and scripts] -->|MCP /mcp, token| core
+  core[Core: rules, validation, actor on every call] --> db[(SQLite)]
+  core --> log[Activity log]
+  core --> auto[Automations: webhook, instruction, planned]
+  core --> sse[Live updates, planned] --> browser
+```
+
+One container serves the web UI, the REST API (private to the UI) and the MCP server. Both front doors are
+thin adapters over one core, and every core call names its actor (`ui` or an MCP token's name), which ends up in the
+activity log.
+
+## Data model
+
+```mermaid
+erDiagram
+  user ||--o{ board : owns
+  user ||--o{ board_member : "is shared"
+  board ||--o{ board_member : "shared with"
+  user ||--o{ token : owns
+  board ||--|{ board_column : "has (1+)"
+  board ||--o{ board_row : "has (0+)"
+  board ||--o{ field : "defines"
+  board ||--o{ card : holds
+  board ||--o{ board_config : "setup versions"
+  board_column ||--o{ card : "is in"
+  board_row |o--o{ card : "is in"
+  card ||--o{ comment : has
+
+  board {
+    text name
+    text purpose
+    text rules
+    int owner_id
+    time archived_at
+  }
+  board_column {
+    text name
+    int position
+    bool done
+  }
+  board_row {
+    text name
+    int position
+  }
+  field {
+    text name
+    text type
+    bool required
+    json options
+    bool on_face
+    time retired_at
+  }
+  card {
+    text title
+    text description
+    json fields
+    text external_id
+    int version
+    real position
+    time archived_at
+  }
+  comment {
+    text actor
+    text body
+    time created_at
+  }
+  board_config {
+    int version
+    json config
+    text actor
+  }
+  token {
+    text name
+    text hash
+    text access
+    json boards
+    time revoked_at
+  }
+  user {
+    text name
+    text login
+    time disabled_at
+  }
+  board_member {
+    int position
+    int added_by
+  }
+  activity {
+    text actor
+    int board_id
+    int card_id
+    text action
+    json detail
+  }
+```
+
+- **A board is its own ticket type:** its columns (stages), optional rows (swimlanes) and fields. A card sits in one
+  column and, on a board with rows, one row. Its field values are one JSON object keyed by field id, so renaming a
+  field touches no cards; a field's type is fixed once created.
+- **Field types:** text, long text (Markdown), number, date, select, multi-select, link, image (a picture's web
+  address, shown as a thumbnail; Ema stores the address, never the file) and checkbox.
+- **Nothing is overwritten silently:** a card's `version` goes up on every change and a write from an older version
+  is refused. Every setup change saves a `board_config` snapshot (for rollback); every change of any kind goes into
+  `activity` with its actor. The activity log has no foreign keys, so it outlives what it describes, and ids are
+  never reused.
+- **Users:** every board and token belongs to a user. Logins and sharing (`board_member`) aren't built yet, so there is
+  one default user.
+- **Export** (Settings, or `export_board` over MCP) is the portable form: names instead of ids, its own
+  `formatVersion`, independent of this schema.
 
 ## Layout
 
