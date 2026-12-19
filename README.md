@@ -7,6 +7,9 @@ from outside, over MCP.
 
 The name: an *ema* (絵馬) is a small wooden plaque people write a wish on and hang on a board at a shrine.
 
+> **Alpha.** Everything is subject to change, and upgrades won't be backwards compatible until the beta: a new
+> version may need a fresh database. Don't keep anything in it you can't lose.
+
 **Status:** v0.3.0, early build. The board app (boards with columns, rows and fields, cards with drag and drop, a
 card panel, comments, an archive, settings with a history you can roll back) and the MCP server with named, scoped
 tokens. Automations, live updates and board passwords come next.

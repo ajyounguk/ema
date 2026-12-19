@@ -62,7 +62,8 @@ addEventListener('hashchange', route);
 // ---------- frame ----------
 function topBar() {
   return `<header class="top">
-    <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span>Ema</a>
+    <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span>Ema<span class="stage"
+      title="Alpha: everything is subject to change, and upgrades won't be backwards compatible until the beta">alpha</span></a>
     <a class="toplink" href="#/tokens" title="MCP tokens">${I.key}<span class="label">Tokens</span></a>
     <button class="toplink" id="theme" title="Light / dark">${I.moon}<span class="label">Light / dark</span></button>
   </header>`;
