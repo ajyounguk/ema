@@ -118,6 +118,18 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .card.withthumb { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 9px; row-gap: 4px; align-content: start; }
 .card.withthumb > :not(.thumb) { grid-column: 2; }
 .thumb { grid-column: 1; grid-row: 1 / span 4; width: 40px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 2px; background: var(--chip-bg); }
+/* card size, a board setting: small is the look above; medium and large widen the columns and grow the picture */
+.board.size-medium { --colw: 280px; }
+.board.size-large { --colw: 320px; }
+.size-medium .card { padding: 9px 11px; }
+.size-medium .card .title { font-size: 14.5px; }
+.size-medium .card.withthumb { grid-template-columns: 72px minmax(0, 1fr); column-gap: 11px; }
+.size-medium .thumb { width: 72px; border-radius: 3px; }
+.size-large .card { padding: 10px 12px; gap: 6px; }
+.size-large .card .title { font-size: 15px; }
+.size-large .face { font-size: 12.5px; }
+.size-large .card.withthumb { display: flex; }
+.size-large .thumb { width: 100%; border-radius: 3px; margin-bottom: 2px; }
 .imgfield { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .dimg { max-width: 160px; max-height: 240px; border-radius: var(--r); background: var(--chip-bg); }
 .dimg:not([src]), .dimg[src=""] { display: none; }

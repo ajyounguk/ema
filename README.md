@@ -94,15 +94,17 @@ icon deletes a card for good, after a confirm.
 
 ![Board settings: name, purpose and rules, then the columns with their done flags](docs/screenshots/settings.png)
 
-- **Board:** name, purpose and rules. The purpose and rules are what an AI client reads first.
+- **Board:** name, purpose, rules and **card size**. The purpose and rules are what an AI client reads first. Card
+  size is small (compact), medium (a bigger picture, wider columns) or large (the picture across the top of each card:
+  a poster wall for a films board), the same for everyone.
 - **Columns:** rename, reorder, add, remove, and mark the finishing ones as **done**. Removing a column that holds
   cards asks where to move them.
 - **Rows:** optional. The first row you add takes the cards already on the board. Removing a row that holds cards
   asks where to move them; removing the last row puts them back on a board without rows.
 - **Fields:** what a card holds besides its title and description: text, long text, number, date, select,
   multi-select, link, image or checkbox. **On card** shows a field on the card face, **Required** makes it mandatory.
-  An **image** field holds a picture's web address (say, a film poster): on the card face it's a small thumbnail at
-  the left, in the card panel a preview. Ema stores only the address; the browser loads the picture from it. A
+  An **image** field holds a picture's web address (say, a film poster): on the card face it's a thumbnail, sized by
+  the board's card size; in the card panel a preview. Ema stores only the address; the browser loads the picture from it. A
   field's type can't change: **Retire** it (it keeps its values and can be brought back) and add a new one. Only a
   retired field can be deleted. Select options are edited as a comma-separated list; if a change drops options that
   cards hold, Ema asks for each one whether to rename it to one of the new options (the cards follow) or clear it.
@@ -145,7 +147,7 @@ web UI's own.
 |---|---|
 | read | List boards; read a board's purpose, rules, columns, rows and fields; list and read cards; read the activity log; export a board |
 | write | Also add, edit, move, comment on, archive, restore and delete cards |
-| config | Also create, change and archive boards, and change their columns, rows and fields (with history and rollback) |
+| config | Also create, change and archive boards (including the card size), and change their columns, rows and fields (with history and rollback) |
 
 A client sees only the boards its token allows (others answer "not found") and only the tools its access allows. Change
 a token's access or boards, or revoke it, on the same page.

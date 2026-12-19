@@ -90,7 +90,7 @@ test('export: the setup by name, and every card in board order with comments, ar
   assert.equal(setup.exportedAt, '2026-12-19T12:00:00.000Z');
   assert.equal(setup.cards, undefined);
   assert.deepEqual(setup.board, {
-    name: 'Films & TV', purpose: 'Things to watch', rules: '', archived: undefined,
+    name: 'Films & TV', purpose: 'Things to watch', rules: '', cardSize: 'small', archived: undefined,
     columns: [{ name: 'Suggested' }, { name: 'Watched', done: true }],
     rows: [],
     fields: [

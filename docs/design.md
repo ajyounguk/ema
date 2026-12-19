@@ -86,6 +86,10 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
   removing the last takes them out again; removing any other row with cards asks where they go.
 - **Fields**: the board's ticket type. One kind of ticket per board; a field list per board rather than shared ticket
   types (a board can be exported as a template to reuse its setup).
+- **Card size** (19 Dec 2026, migration 006): small, medium or large, for everyone who opens the board. Small is the
+  compact look (a 40px thumbnail beside the title); medium has a 72px thumbnail and wider columns (at least 280px);
+  large puts the image across the top of the card (a poster wall) with columns of at least 320px. Part of the setup:
+  versioned, rolled back and exported with it.
 - **Automations**, **password**: see below.
 - Archive a board (hidden, kept) or delete it (asks first). Board config changes are versioned and can be rolled back:
   the name, purpose, rules, columns, rows and fields go back as they were; columns and rows added since are removed if
@@ -98,7 +102,7 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
 - Types: text, long text (Markdown), number, date, select (fixed options), multi-select / tags, URL, image, checkbox.
   Each field: name, type, required or not, options (selects), shown on the card face or only in the card detail.
 - **Image** (19 Dec 2026, migration 005): a picture's web address (http/https), e.g. a film poster. On the card face
-  the first image field with a value is a small portrait thumbnail at the card's left; the card panel shows a preview.
+  the first image field with a value is a portrait thumbnail (its size follows the board's card size); the card panel shows a preview.
   Ema stores the address only, never the file; the browser loads it directly, with no referrer. Getting the address
   (e.g. from a film database) is the client's job.
 - **Changing fields on a board with cards** (same rules as the targets in Tickweek): rename freely (fields have a stable
@@ -217,7 +221,7 @@ and fields too; card fields are read and written **by name** (Ema stores them by
 |---|---|
 | read | `list_boards` (purpose, counts), `get_board` (purpose, rules, columns with done flags and counts, rows, fields), `list_cards` (column, row, text, updated since, archived; paged), `get_card` (with comments and recent activity), `get_activity` (per board or across its boards, since a time), `export_board` (above) |
 | write | `create_card` (with an external id already on the board: updates, and moves if a column or row is given), `update_card` (needs the version), `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (needs `confirm: true`) |
-| config | `create_board`, `update_board` (name, purpose, rules), `archive_board`, `restore_board`, `add_/update_/remove_column`, `add_/update_/remove_row`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`), `get_board_history`, `rollback_board` |
+| config | `create_board`, `update_board` (name, purpose, rules, card size), `archive_board`, `restore_board`, `add_/update_/remove_column`, `add_/update_/remove_row`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`), `get_board_history`, `rollback_board` |
 
 Not over MCP: tokens, passwords, deleting a board. Still to come: `list_instructions` / `ack_instruction` (with
 automations, M3) and `import_board` (backlog).
@@ -230,7 +234,7 @@ automations, M3) and `import_board` (backlog).
   Archived boards. No board tabs or sidebar.
 - Card detail: a side panel with column and row pickers, fields, description, comments, activity (actor on each line)
   and any pending instruction.
-- Board settings: purpose, rules, columns, rows, fields, export, automations, password. Tokens page.
+- Board settings: purpose, card size, rules, columns, rows, fields, export, automations, password. Tokens page.
 - Archive view per board. Works on a phone (one column per screen, swipe between them), light and dark.
 - **Look: compact** (picked from three mockups, 18 Dec 2026). A thin top bar (name, Tokens, light/dark), then the board
   header (title dropdown, purpose, filter, Archive, Settings). Column titles bold and in sentence case with a count;

@@ -23,6 +23,7 @@ export async function renderSettings(boardId, keepScroll = false) {
       <form class="form" id="board-form">
         <label>Name<input class="input" name="name" value="${esc(b.name)}" maxlength="80" required></label>
         <label>Purpose<input class="input" name="purpose" value="${esc(b.purpose)}" maxlength="500" placeholder="One or two lines: what this board is for"></label>
+        <label>Card size<select class="select" name="cardSize">${[['small', 'Small: compact, a small picture beside the title'], ['medium', 'Medium: a bigger picture, wider columns'], ['large', 'Large: the picture across the top of the card']].map(([v, t]) => `<option value="${v}"${b.cardSize === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>Rules<textarea class="textarea" name="rules" rows="4" placeholder="How to use it: what a good card looks like, what not to add, how to name things">${esc(b.rules)}</textarea></label>
         <div class="actions"><button class="btn primary">Save</button></div>
       </form>
@@ -115,7 +116,7 @@ function wireSettings(b, main) {
   $('#board-form', main).onsubmit = (e) => {
     e.preventDefault();
     const f = e.target.elements;
-    run(() => api('PATCH', `boards/${b.id}`, { name: f.name.value, purpose: f.purpose.value, rules: f.rules.value }), 'Saved');
+    run(() => api('PATCH', `boards/${b.id}`, { name: f.name.value, purpose: f.purpose.value, rules: f.rules.value, cardSize: f.cardSize.value }), 'Saved');
   };
 
   for (const kind of ['columns', 'rows', 'fields']) {

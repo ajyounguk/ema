@@ -225,7 +225,7 @@ function renderBoard() {
         <a class="btn" href="#/b/${board.id}/settings">Settings</a>
       </div>
     </div>
-    <main class="main"><div class="board${board.rows.length ? ' has-rows' : ''}" style="--ncols:${cols.length}">
+    <main class="main"><div class="board size-${board.cardSize}${board.rows.length ? ' has-rows' : ''}" style="--ncols:${cols.length}">
       ${board.rows.length ? '' : `<div class="colheads">${cols.map((c) => head(c, null, colTotal(c.id))).join('')}</div>`}
       ${lanesHtml}
     </div></main></div>`;

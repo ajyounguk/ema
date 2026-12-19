@@ -5,7 +5,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { CoreError, ACCESS, FIELD_TYPES, withVersion } from './core.js';
+import { CoreError, ACCESS, FIELD_TYPES, CARD_SIZES, withVersion } from './core.js';
 
 const INSTRUCTIONS = `Ema holds kanban boards: columns (stages), optional rows (swimlanes), fields per board, cards.
 Before adding or changing cards on a board, call get_board and follow its purpose and rules: they say how the board
@@ -94,7 +94,7 @@ export function buildServer({ core, token, version }) {
   }
   function boardView(b, { counts = false } = {}) {
     const out = {
-      id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, archived: b.archived || undefined,
+      id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.cardSize, archived: b.archived || undefined,
       columns: b.columns.map((c) => ({ name: c.name, ...(c.done ? { done: true } : {}) })),
       rows: b.rows.length ? b.rows.map((r) => r.name) : undefined,
       fields: b.fields.filter((f) => !f.retired).map((f) => ({
@@ -198,21 +198,22 @@ export function buildServer({ core, token, version }) {
     required: z.boolean().optional(), on_face: z.boolean().optional().describe('Show on the card face'),
   };
   const fieldIn = ({ on_face, ...f }) => ({ ...f, ...(on_face !== undefined ? { onFace: on_face } : {}) });
+  const sizeArg = z.enum(CARD_SIZES).describe('How big cards are for everyone: small (compact, a small thumbnail beside the title), medium (a bigger thumbnail, wider columns) or large (the image across the top of the card, e.g. a poster wall)');
   tool('create_board', 'config', 'Make a board. Write a purpose (what it is for) and rules (how clients should use it).',
     {
-      name: z.string().min(1), purpose: z.string().optional(), rules: z.string().optional(),
+      name: z.string().min(1), purpose: z.string().optional(), rules: z.string().optional(), card_size: sizeArg.optional(),
       columns: z.array(colInput).min(1).optional().describe('Default: To do, Doing, Done. {name, done: true} marks a finishing column'),
       rows: z.array(z.string()).optional(), fields: z.array(z.object(fieldDef)).optional(),
     },
-    ({ fields, ...input }) => {
-      const b = core.createBoard(actor, { ...input, fields: fields?.map(fieldIn) });
+    ({ fields, card_size, ...input }) => {
+      const b = core.createBoard(actor, { ...input, cardSize: card_size, fields: fields?.map(fieldIn) });
       core.grantBoard(token.id, b.id);
       token.boards?.push(b.id);
       return boardView(b);
     });
-  tool('update_board', 'config', "Change a board's name, purpose or rules.",
-    { board: boardArg, name: z.string().min(1).optional(), purpose: z.string().optional(), rules: z.string().optional() },
-    ({ board, ...input }) => boardView(core.updateBoard(actor, boardId(board), input)));
+  tool('update_board', 'config', "Change a board's name, purpose, rules or card size.",
+    { board: boardArg, name: z.string().min(1).optional(), purpose: z.string().optional(), rules: z.string().optional(), card_size: sizeArg.optional() },
+    ({ board, card_size, ...input }) => boardView(core.updateBoard(actor, boardId(board), { ...input, cardSize: card_size })));
   tool('archive_board', 'config', 'Hide a board (kept, can be restored).', { board: boardArg },
     ({ board }) => boardView(core.archiveBoard(actor, boardId(board))));
   tool('restore_board', 'config', 'Bring an archived board back.', { board: boardArg },

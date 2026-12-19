@@ -13,6 +13,7 @@ export class CoreError extends Error {
 const ACTOR = /^(ui|[a-z0-9][a-z0-9-]{0,39})$/;
 const DEFAULT_COLUMNS = ['To do', 'Doing', 'Done'];
 export const FIELD_TYPES = ['text', 'longtext', 'number', 'date', 'select', 'multiselect', 'url', 'image', 'checkbox'];
+export const CARD_SIZES = ['small', 'medium', 'large']; // board-wide: how big cards and their thumbnails are
 export const EXPORT_FORMAT = 'ema-board';
 export const EXPORT_VERSION = 1; // the export's own format version, independent of the database schema
 export const PAGE = 25;
@@ -63,6 +64,10 @@ export function createCore({ db, now = () => new Date() }) {
     if (value.length > max) throw invalid(`${what} is longer than ${max} characters`);
     return value;
   }
+  function cardSize(value) {
+    if (!CARD_SIZES.includes(value)) throw invalid(`card size must be one of ${CARD_SIZES.join(', ')}`);
+    return value;
+  }
   function names(list, what, { min = 0 } = {}) {
     if (!Array.isArray(list)) throw invalid(`${what} must be a list of names`);
     const out = list.map((n, i) => text(n, `${what} ${i + 1}`, { required: true, max: 60 }));
@@ -108,7 +113,7 @@ export function createCore({ db, now = () => new Date() }) {
   function boardOut(boardId) {
     const b = boardRow(boardId);
     return {
-      id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, archived: !!b.archived_at,
+      id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.card_size, archived: !!b.archived_at,
       createdAt: b.created_at, updatedAt: b.updated_at,
       configVersion: q.lastConfig.get(b.id).v ?? 0,
       columns: q.columns.all(b.id).map((c) => ({ ...c, done: !!c.done })), rows: q.rows.all(b.id), fields: q.fields.all(b.id).map(fieldOut),
@@ -116,9 +121,9 @@ export function createCore({ db, now = () => new Date() }) {
   }
   // A snapshot of the board's setup after every config change, for rollback.
   function configChanged(actor, boardId, change) {
-    const { name, purpose, rules, columns, rows, fields } = boardOut(boardId);
+    const { name, purpose, rules, cardSize, columns, rows, fields } = boardOut(boardId);
     const version = (q.lastConfig.get(boardId).v ?? 0) + 1;
-    q.insertConfig.run(boardId, version, JSON.stringify({ name, purpose, rules, columns, rows, fields }), actor, ts());
+    q.insertConfig.run(boardId, version, JSON.stringify({ name, purpose, rules, cardSize, columns, rows, fields }), actor, ts());
     q.touchBoard.run(ts(), boardId);
     log(actor, 'board.config', { boardId, detail: { version, ...change } });
     return version;
@@ -374,6 +379,7 @@ export function createCore({ db, now = () => new Date() }) {
       const name = text(input.name, 'Name', { required: true, max: 80 });
       const purpose = text(input.purpose, 'Purpose', { max: 500 });
       const rules = text(input.rules, 'Rules', { max: 10000 });
+      const size = input.cardSize === undefined ? 'small' : cardSize(input.cardSize);
       const colInput = input.columns ?? DEFAULT_COLUMNS;
       if (!Array.isArray(colInput)) throw invalid('Columns must be a list of names');
       const columns = names(colInput.map((c) => (c && typeof c === 'object' ? c.name : c)), 'Columns', { min: 1 });
@@ -386,6 +392,8 @@ export function createCore({ db, now = () => new Date() }) {
         const position = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM board').get().p;
         const boardId = Number(db.prepare(`INSERT INTO board (name, purpose, rules, position, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?)`).run(name, purpose, rules, position, at, at).lastInsertRowid);
+        // Small is the column default; set only otherwise, so this insert also works on a pre-006 schema (migration tests).
+        if (size !== 'small') db.prepare('UPDATE board SET card_size = ? WHERE id = ?').run(size, boardId);
         const col = db.prepare('INSERT INTO board_column (board_id, name, position, done) VALUES (?, ?, ?, ?)');
         columns.forEach((n, i) => col.run(boardId, n, i + 1, doneCols[i]));
         const row = db.prepare('INSERT INTO board_row (board_id, name, position) VALUES (?, ?, ?)');
@@ -407,11 +415,12 @@ export function createCore({ db, now = () => new Date() }) {
       if (input.name !== undefined) set.name = text(input.name, 'Name', { required: true, max: 80 });
       if (input.purpose !== undefined) set.purpose = text(input.purpose, 'Purpose', { max: 500 });
       if (input.rules !== undefined) set.rules = text(input.rules, 'Rules', { max: 10000 });
+      if (input.cardSize !== undefined) set.card_size = cardSize(input.cardSize);
       const changed = Object.keys(set).filter((k) => set[k] !== b[k]);
       if (!changed.length) return boardOut(b.id);
       tx(() => {
         for (const k of changed) db.prepare(`UPDATE board SET ${k} = ? WHERE id = ?`).run(set[k], b.id);
-        configChanged(actor, b.id, { change: 'board.updated', changed });
+        configChanged(actor, b.id, { change: 'board.updated', changed: changed.map((k) => k.replace('_', ' ')) });
       })();
       return boardOut(b.id);
     },
@@ -664,7 +673,7 @@ export function createCore({ db, now = () => new Date() }) {
       const cfg = JSON.parse(snap.config);
       const kept = [];
       tx(() => {
-        db.prepare('UPDATE board SET name = ?, purpose = ?, rules = ? WHERE id = ?').run(cfg.name, cfg.purpose, cfg.rules, b.id);
+        db.prepare('UPDATE board SET name = ?, purpose = ?, rules = ?, card_size = ? WHERE id = ?').run(cfg.name, cfg.purpose, cfg.rules, cfg.cardSize ?? 'small', b.id);
         for (const [table, list, what] of [['board_column', cfg.columns, 'column'], ['board_row', cfg.rows, 'row']]) {
           const current = db.prepare(`SELECT id, name FROM ${table} WHERE board_id = ?`).all(b.id);
           const ids = new Set(list.map((x) => x.id));
@@ -936,7 +945,7 @@ export function createCore({ db, now = () => new Date() }) {
       const out = {
         format: EXPORT_FORMAT, formatVersion: EXPORT_VERSION, exportedAt: ts(),
         board: {
-          name: b.name, purpose: b.purpose, rules: b.rules, archived: b.archived || undefined,
+          name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.cardSize, archived: b.archived || undefined,
           columns: b.columns.map((c) => ({ name: c.name, ...(c.done ? { done: true } : {}) })),
           rows: b.rows.map((r) => r.name),
           fields: b.fields.map((f) => ({
