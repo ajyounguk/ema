@@ -1,6 +1,6 @@
 {
   "name": "ema",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "A self-hosted kanban board for any kind of ticket, with a built-in MCP server.",
   "private": true,
   "type": "module",
@@ -16,7 +16,9 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "better-sqlite3": "^13.2.0",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
   }
 }

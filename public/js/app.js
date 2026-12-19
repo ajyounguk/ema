@@ -2,6 +2,7 @@
 import { api, esc, I, day, toast, fail, dialog } from './util.js';
 import { openCard, closeCard } from './card.js';
 import { renderSettings, renderArchive, renderArchivedBoards } from './pages.js';
+import { renderTokens } from './tokens.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
@@ -11,10 +12,11 @@ export const state = { boards: [], view: null, route: {}, filter: '', quick: nul
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 document.documentElement.dataset.theme = store.get('ema-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
-// ---------- routes: #/b/3, #/b/3/card/7, #/b/3/settings, #/b/3/archive, #/archived ----------
+// ---------- routes: #/b/3, #/b/3/card/7, #/b/3/settings, #/b/3/archive, #/archived, #/tokens ----------
 function parse() {
   const p = location.hash.replace(/^#\/?/, '').split('/');
   if (p[0] === 'archived') return { page: 'archived' };
+  if (p[0] === 'tokens') return { page: 'tokens' };
   if (p[0] === 'b' && /^\d+$/.test(p[1])) {
     const r = { page: 'board', board: Number(p[1]) };
     if (p[2] === 'card' && /^\d+$/.test(p[3])) r.card = Number(p[3]);
@@ -39,6 +41,7 @@ async function route() {
       return renderEmpty();
     }
     if (r.page === 'archived') return renderArchivedBoards(shell('Archived boards'));
+    if (r.page === 'tokens') { closeCard(); state.view = null; lastKey = ''; return renderTokens(shell('MCP tokens')); }
     store.set('ema-board', String(r.board));
     const key = `${r.page}:${r.board}`;
     if (r.page === 'board' && key === lastKey && state.view && r.card) return openCard(r.card); // keep the board, just open the card
@@ -60,6 +63,7 @@ addEventListener('hashchange', route);
 function topBar() {
   return `<header class="top">
     <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span>Ema</a>
+    <a class="toplink" href="#/tokens" title="MCP tokens">${I.key}<span class="label">Tokens</span></a>
     <button class="toplink" id="theme" title="Light / dark">${I.moon}<span class="label">Light / dark</span></button>
   </header>`;
 }

@@ -136,11 +136,17 @@ changed; automation fired (with its result). Clients ask "what changed since X".
 
 ## MCP tokens
 
-- **Named tokens, one per client** (e.g. `films`, `monitoring`), created and revoked in the UI. The secret is shown
-  once at creation; Ema stores a hash.
-- Each token is **scoped**: which boards (all or a list) and read or read/write. Board config tools need a token with
-  config rights.
-- The activity log names the token, so it shows which client did what.
+- **Named tokens, one per client** (e.g. `films`, `monitoring`), created, changed and revoked on the Tokens page (UI
+  only; the core refuses any other actor). The secret (`ema_` + 32 random bytes) is shown once at creation, with a
+  ready `.mcp.json` snippet; Ema stores its SHA-256 and the last 4 characters as a hint. One live token per name; a
+  revoked name can be reused (same client, new secret).
+- Each token is **scoped**: which boards (every board, or a list) and an access level: **read** (boards, cards,
+  activity), **write** (also cards: add, edit, move, comment, archive, delete) or **config** (also boards: create,
+  change, archive, columns, rows, fields, history and rollback). A token only gets the tools its level allows, and
+  boards outside its list answer "not found". A board created by a list-scoped config token joins its list.
+- The activity log names the token, so it shows which client did what. "Last used" is noted at most once a minute.
+- Ids are never reused (`AUTOINCREMENT`, migration 002), so a deleted board's id can't pass its history, or a token's
+  scope, to a new board.
 
 ## Automations
 
@@ -162,23 +168,19 @@ within a second. Together with card versions, nothing is silently overwritten.
 
 ## MCP server (`/mcp`, Streamable HTTP, token in `Authorization: Bearer …`)
 
-Draft tool list (names may change in the build):
+Stateless (a fresh server per request, JSON responses, POST only), so nothing to resume or expire. The server's
+instructions tell the client to read `get_board` (purpose and rules) before writing, to use external ids, and to send
+card versions; they end with the token's own name, access and boards. Boards are named by id or name; columns, rows
+and fields too; card fields are read and written **by name** (Ema stores them by field id).
 
-| Tool | Does |
+| Access | Tools |
 |---|---|
-| `list_boards` | Boards the token can see, with purpose, counts, pending instructions |
-| `get_board` | Purpose, rules, columns, rows, fields, automations, pending instructions |
-| `list_cards` | Filter by column, row, field values, text, updated since; archived optional; paged |
-| `get_card` | One card with comments and its recent activity |
-| `create_card` / `update_card` | `create_card` with an existing external id updates instead; `update_card` takes the card version |
-| `move_card` | Column, row, position |
-| `comment_card`, `archive_card`, `restore_card` | |
-| `get_activity` | What changed since a time, per board or overall |
-| `list_instructions` / `ack_instruction` | Pending instructions; acknowledge with a note |
-| `create_board` / `update_board` | Purpose, rules, columns, rows, fields, automations (not passwords) |
-| `export_board` / `import_board` | Board setup as JSON (template), optionally with cards |
+| read | `list_boards` (purpose, counts), `get_board` (purpose, rules, columns with done flags and counts, rows, fields), `list_cards` (column, row, text, updated since, archived; paged), `get_card` (with comments and recent activity), `get_activity` (per board or across its boards, since a time) |
+| write | `create_card` (with an external id already on the board: updates, and moves if a column or row is given), `update_card` (needs the version), `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (needs `confirm: true`) |
+| config | `create_board`, `update_board` (name, purpose, rules), `archive_board`, `restore_board`, `add_/update_/remove_column`, `add_/update_/remove_row`, `add_field`, `update_field` (incl. retire), `delete_field` (retired only, `confirm: true`), `get_board_history`, `rollback_board` |
 
-Tool descriptions tell the client to read `get_board` (purpose and rules) before writing to a board.
+Not over MCP: tokens, passwords, deleting a board. Still to come: `list_instructions` / `ack_instruction` (with
+automations, M3) and `export_board` / `import_board` (setup as a JSON template; backlog).
 
 ## Web UI
 
@@ -221,6 +223,6 @@ UI first, with MCP soon after (the core is built for it from the start):
 |---|---|
 | M0 | Mockups (2–3 looks, a films board and a findings board) → pick one. Scaffold: repo, Express, migrations, core with actors, `/health`, Dockerfile |
 | M1 | The board app by hand: boards, columns, rows, fields, cards, comments, pagination, archive, activity log. GitHub repo + GHCR action; **first deploy** |
-| M2 | MCP server + named, scoped tokens |
+| M2 | MCP server + named, scoped tokens (done 19 Dec 2026, v0.3.0) |
 | M3 | Passwords, automations (webhook, instruction), live updates + card versions in the UI |
 | M4 | Real boards set up; first clients connected |

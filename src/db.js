@@ -50,11 +50,23 @@ function migrate(db, migrations, file) {
     }
   }
   const record = db.prepare('INSERT INTO schema_migration (id, name, applied_at) VALUES (?, ?, ?)');
-  for (const m of migrations.slice(newest)) {
-    db.transaction(() => {
-      db.exec(m.sql);
-      record.run(m.id, m.name, new Date().toISOString());
-    })();
+  const pending = migrations.slice(newest);
+  if (!pending.length) return;
+  // Foreign keys off while migrating, so a migration can rebuild a table (the SQLite way: create, copy, drop,
+  // rename) without the drop cascading. The pragma can't change inside a transaction, hence out here; each migration
+  // must still leave every reference intact, checked before it commits.
+  db.pragma('foreign_keys = OFF');
+  try {
+    for (const m of pending) {
+      db.transaction(() => {
+        db.exec(m.sql);
+        const broken = db.pragma('foreign_key_check');
+        if (broken.length) throw new Error(`migration ${m.name} left ${broken.length} broken references (first: ${broken[0].table} → ${broken[0].parent})`);
+        record.run(m.id, m.name, new Date().toISOString());
+      })();
+    }
+  } finally {
+    db.pragma('foreign_keys = ON');
   }
 }
 

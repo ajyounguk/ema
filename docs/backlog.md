@@ -8,7 +8,10 @@ first deploy → M2 MCP + scoped tokens → M3 passwords, automations, live upda
 - **Small (18 Dec):** the image workflow warns that `docker/metadata-action@v5` targets Node 20 (deprecated on GitHub
   runners); move to its next major when there is one.
 
-- **M2: MCP server + named, scoped tokens.** The core already takes an actor and accepts column, row and field names.
+- **Next: M3:** passwords, automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP),
+  live updates.
+- **Later (19 Dec): `export_board` / `import_board`** over MCP and in the UI: a board's setup as a JSON template,
+  optionally with cards (in the spec's draft tool list; left out of M2).
 - **Small, from M1 (18 Dec):** dragging works with a mouse only (on a phone, move a card with the column/row pickers in
   its panel); no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
 

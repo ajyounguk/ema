@@ -2,11 +2,12 @@ import express from 'express';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CoreError } from './core.js';
+import { createMcpHandler } from './mcp.js';
 
 export const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 
-// The REST API is the UI's private API: not a contract, free to change. Outside clients use MCP (M2).
+// The REST API is the UI's private API: not a contract, free to change. Outside clients use MCP (/mcp).
 // Every call here acts as "ui".
 const ACTOR = 'ui';
 const STATUS = { invalid: 400, not_found: 404, conflict: 409 };
@@ -17,6 +18,10 @@ export function createApp({ core }) {
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/health', (req, res) => res.json({ ok: true, version }));
+
+  // MCP: stateless Streamable HTTP, so only POST; no server-initiated streams or sessions to resume or end.
+  app.post('/mcp', createMcpHandler({ core, version }));
+  app.all('/mcp', (req, res) => res.status(405).set('Allow', 'POST').json({ jsonrpc: '2.0', error: { code: -32000, message: 'use POST' }, id: null }));
 
   const api = express.Router();
   const b = (req) => req.params.board;
@@ -62,6 +67,12 @@ export function createApp({ core }) {
   api.post('/cards/:card/restore', (req, res) => res.json(core.restoreCard(ACTOR, req.params.card)));
   api.delete('/cards/:card', (req, res) => res.json(core.deleteCard(ACTOR, req.params.card, { confirm: confirm(req) })));
   api.post('/cards/:card/comments', (req, res) => res.status(201).json(core.commentCard(ACTOR, req.params.card, req.body?.body)));
+
+  // MCP tokens (the secret is in the create response only)
+  api.get('/tokens', (req, res) => res.json(core.listTokens(ACTOR)));
+  api.post('/tokens', (req, res) => res.status(201).json(core.createToken(ACTOR, req.body)));
+  api.patch('/tokens/:token', (req, res) => res.json(core.updateToken(ACTOR, req.params.token, req.body)));
+  api.delete('/tokens/:token', (req, res) => res.json(core.revokeToken(ACTOR, req.params.token)));
 
   // activity
   api.get('/activity', (req, res) => res.json(core.getActivity(ACTOR, {

@@ -1,5 +1,6 @@
-// The core: every rule lives here. The REST API (for the UI) and, later, the MCP server are thin adapters over it.
+// The core: every rule lives here. The REST API (for the UI) and the MCP server are thin adapters over it.
 // Every call takes the actor first: "ui", or the name of the MCP token making the call. Writes are logged with it.
+import { createHash, randomBytes } from 'node:crypto';
 
 export class CoreError extends Error {
   constructor(code, message, extra) {
@@ -13,6 +14,8 @@ const ACTOR = /^(ui|[a-z0-9][a-z0-9-]{0,39})$/;
 const DEFAULT_COLUMNS = ['To do', 'Doing', 'Done'];
 export const FIELD_TYPES = ['text', 'longtext', 'number', 'date', 'select', 'multiselect', 'url', 'checkbox'];
 export const PAGE = 25;
+export const ACCESS = ['read', 'write', 'config']; // a token's access; each level includes the ones before
+const hashSecret = (secret) => createHash('sha256').update(secret).digest('hex');
 
 const invalid = (msg) => new CoreError('invalid', msg);
 const notFound = (msg) => new CoreError('not_found', msg);
@@ -25,6 +28,28 @@ export function createCore({ db, now = () => new Date() }) {
     if (typeof actor !== 'string' || !ACTOR.test(actor)) {
       throw invalid('every core call needs an actor: "ui" or a token name (a-z, 0-9, -)');
     }
+  }
+  function checkUi(actor) {
+    if (actor !== 'ui') throw invalid('tokens are managed in the web UI only');
+  }
+  function checkScope({ access, boards }) {
+    if (!ACCESS.includes(access)) throw invalid(`access must be one of ${ACCESS.join(', ')}`);
+    if (boards == null) return { access, boards: null };
+    if (!Array.isArray(boards) || !boards.length) throw invalid('boards must be a list of board ids, or null for every board');
+    const ids = [...new Set(boards.map(Number))];
+    for (const b of ids) if (!Number.isInteger(b) || !q.board.get(b)) throw invalid(`no board ${b}`);
+    return { access, boards: ids };
+  }
+  function tokenRow(tokenId) {
+    const t = db.prepare('SELECT * FROM token WHERE id = ? AND revoked_at IS NULL').get(Number(tokenId));
+    if (!t) throw notFound(`no token ${tokenId}`);
+    return t;
+  }
+  function tokenOut(t) {
+    return {
+      id: t.id, name: t.name, hint: t.hint, access: t.access, boards: t.boards ? JSON.parse(t.boards) : null,
+      createdAt: t.created_at, lastUsedAt: t.last_used_at,
+    };
   }
   function text(value, what, { required = false, max = 200 } = {}) {
     if (value == null) value = '';
@@ -41,11 +66,6 @@ export function createCore({ db, now = () => new Date() }) {
     if (new Set(out.map((n) => n.toLowerCase())).size !== out.length) throw invalid(`${what} names must be different`);
     return out;
   }
-  const id = (v, what) => {
-    const n = Number(v);
-    if (!Number.isInteger(n) || n < 1) throw invalid(`${what} must be an id`);
-    return n;
-  };
 
   // ---------- statements ----------
   const q = {
@@ -55,9 +75,6 @@ export function createCore({ db, now = () => new Date() }) {
     columns: db.prepare('SELECT id, name, position, done FROM board_column WHERE board_id = ? ORDER BY position, id'),
     rows: db.prepare('SELECT id, name, position FROM board_row WHERE board_id = ? ORDER BY position, id'),
     fields: db.prepare('SELECT * FROM field WHERE board_id = ? ORDER BY position, id'),
-    column: db.prepare('SELECT * FROM board_column WHERE id = ? AND board_id = ?'),
-    row: db.prepare('SELECT * FROM board_row WHERE id = ? AND board_id = ?'),
-    field: db.prepare('SELECT * FROM field WHERE id = ? AND board_id = ?'),
     card: db.prepare('SELECT * FROM card WHERE id = ?'),
     cardByExt: db.prepare('SELECT * FROM card WHERE board_id = ? AND external_id = ?'),
     cell: db.prepare(`SELECT id, position FROM card WHERE board_id = @board AND column_id = @column AND row_id IS @row
@@ -247,6 +264,21 @@ export function createCore({ db, now = () => new Date() }) {
     if (i === cell.length) return cell.at(-1).position + 1;
     return (cell[i - 1].position + cell[i].position) / 2;
   }
+  // A column, row or field named by id or by name (case-insensitive). Field names match live fields first.
+  function item(kind, boardId, key) {
+    const list = kind === 'column' ? q.columns.all(boardId) : kind === 'row' ? q.rows.all(boardId) : q.fields.all(boardId);
+    let found;
+    if (typeof key === 'number' || (typeof key === 'string' && /^\d+$/.test(key.trim()))) {
+      found = list.find((x) => x.id === Number(key));
+    } else if (typeof key === 'string' && key.trim()) {
+      const named = list.filter((x) => x.name.toLowerCase() === key.trim().toLowerCase());
+      found = named.find((x) => !x.retired_at) ?? named[0];
+    } else {
+      throw invalid(`${kind} must be an id or a name`);
+    }
+    if (!found) throw notFound(`${kind} ${key} is not on this board`);
+    return found;
+  }
   const where = (boardId, colId, rowId) => ({
     column: q.columns.all(boardId).find((c) => c.id === colId)?.name,
     row: rowId == null ? null : q.rows.all(boardId).find((r) => r.id === rowId)?.name,
@@ -368,8 +400,7 @@ export function createCore({ db, now = () => new Date() }) {
     updateColumn(actor, boardId, columnId, { name, position, done } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const col = q.column.get(id(columnId, 'column'), b.id);
-      if (!col) throw notFound(`column ${columnId} is not on this board`);
+      const col = item('column', b.id, columnId);
       tx(() => {
         const change = [];
         if (name !== undefined) {
@@ -390,16 +421,15 @@ export function createCore({ db, now = () => new Date() }) {
     removeColumn(actor, boardId, columnId, { moveTo } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const col = q.column.get(id(columnId, 'column'), b.id);
-      if (!col) throw notFound(`column ${columnId} is not on this board`);
+      const col = item('column', b.id, columnId);
       const cols = q.columns.all(b.id);
       if (cols.length === 1) throw invalid('a board needs at least one column');
       const cards = db.prepare('SELECT COUNT(*) AS n FROM card WHERE column_id = ?').get(col.id).n;
       let target = null;
       if (cards) {
         if (moveTo == null) throw new CoreError('invalid', `column ${col.name} has ${cards} cards: say which column they move to (moveTo)`, { cards });
-        target = cols.find((c) => c.id === Number(moveTo) && c.id !== col.id);
-        if (!target) throw invalid(`moveTo must be another column on this board`);
+        target = item('column', b.id, moveTo);
+        if (target.id === col.id) throw invalid('moveTo must be another column on this board');
       }
       tx(() => {
         if (target) db.prepare('UPDATE card SET column_id = ? WHERE column_id = ?').run(target.id, col.id);
@@ -431,8 +461,7 @@ export function createCore({ db, now = () => new Date() }) {
     updateRow(actor, boardId, rowId, { name, position } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const row = q.row.get(id(rowId, 'row'), b.id);
-      if (!row) throw notFound(`row ${rowId} is not on this board`);
+      const row = item('row', b.id, rowId);
       tx(() => {
         const change = [];
         if (name !== undefined) {
@@ -449,15 +478,14 @@ export function createCore({ db, now = () => new Date() }) {
     removeRow(actor, boardId, rowId, { moveTo } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const row = q.row.get(id(rowId, 'row'), b.id);
-      if (!row) throw notFound(`row ${rowId} is not on this board`);
+      const row = item('row', b.id, rowId);
       const rows = q.rows.all(b.id);
       const cards = db.prepare('SELECT COUNT(*) AS n FROM card WHERE row_id = ?').get(row.id).n;
       let target = null;
       if (cards && rows.length > 1) {
         if (moveTo == null) throw new CoreError('invalid', `row ${row.name} has ${cards} cards: say which row they move to (moveTo)`, { cards });
-        target = rows.find((r) => r.id === Number(moveTo) && r.id !== row.id);
-        if (!target) throw invalid('moveTo must be another row on this board');
+        target = item('row', b.id, moveTo);
+        if (target.id === row.id) throw invalid('moveTo must be another row on this board');
       }
       tx(() => {
         db.prepare('UPDATE card SET row_id = ? WHERE row_id = ?').run(target?.id ?? null, row.id);
@@ -488,8 +516,7 @@ export function createCore({ db, now = () => new Date() }) {
     updateField(actor, boardId, fieldId, input = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const f = q.field.get(id(fieldId, 'field'), b.id);
-      if (!f) throw notFound(`field ${fieldId} is not on this board`);
+      const f = item('field', b.id, fieldId);
       const def = checkFieldDef(input, f);
       const name = def.name ?? f.name;
       const active = (input.retired === undefined ? !f.retired_at : !input.retired);
@@ -515,8 +542,7 @@ export function createCore({ db, now = () => new Date() }) {
     deleteField(actor, boardId, fieldId, { confirm } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const f = q.field.get(id(fieldId, 'field'), b.id);
-      if (!f) throw notFound(`field ${fieldId} is not on this board`);
+      const f = item('field', b.id, fieldId);
       if (!f.retired_at) throw invalid('retire the field first; a retired field can be brought back, a deleted one cannot');
       if (confirm !== true) throw invalid(`deleting ${f.name} removes its value from every card: send confirm: true`);
       tx(() => {
@@ -618,8 +644,8 @@ export function createCore({ db, now = () => new Date() }) {
       const b = boardRow(boardId);
       const where = ['board_id = @board', archived ? 'archived_at IS NOT NULL' : 'archived_at IS NULL'];
       const p = { board: b.id };
-      if (column != null) { where.push('column_id = @column'); p.column = Number(column); }
-      if (row != null) { where.push('row_id IS @row'); p.row = row === 'none' ? null : Number(row); }
+      if (column != null) { where.push('column_id = @column'); p.column = item('column', b.id, column).id; }
+      if (row != null) { where.push('row_id IS @row'); p.row = row === 'none' ? null : item('row', b.id, row).id; }
       if (search) { where.push("(title LIKE @s ESCAPE '\\' OR description LIKE @s ESCAPE '\\' OR external_id LIKE @s ESCAPE '\\')"); p.s = `%${String(search).replace(/[\\%_]/g, '\\$&')}%`; }
       if (updatedSince) { where.push('updated_at > @since'); p.since = String(updatedSince); }
       const w = where.join(' AND ');
@@ -764,8 +790,7 @@ export function createCore({ db, now = () => new Date() }) {
     archiveOlderThan(actor, boardId, columnId, days) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const col = q.column.get(id(columnId, 'column'), b.id);
-      if (!col) throw notFound(`column ${columnId} is not on this board`);
+      const col = item('column', b.id, columnId);
       const d = Number(days);
       if (!Number.isInteger(d) || d < 0) throw invalid('days must be a whole number');
       const before = new Date(now().getTime() - d * 86400000).toISOString();
@@ -790,6 +815,79 @@ export function createCore({ db, now = () => new Date() }) {
         log(actor, 'card.commented', { boardId: c.board_id, cardId: c.id, detail: { title: c.title } });
       })();
       return core.getCard(actor, c.id);
+    },
+
+    // Which board a card is on (for token scope checks), without the rest of the card.
+    boardOfCard(cardId) {
+      return cardRow(cardId).board_id;
+    },
+
+    // ===== MCP tokens =====
+    // Named, scoped tokens, one per client. Managed from the UI only; the token's name is its actor.
+    listTokens(actor) {
+      checkUi(actor);
+      return db.prepare('SELECT * FROM token WHERE revoked_at IS NULL ORDER BY name').all().map(tokenOut);
+    },
+
+    // Returns the token with its secret: the only time the secret is ever shown.
+    createToken(actor, input = {}) {
+      checkUi(actor);
+      const name = text(input.name, 'Token name', { required: true, max: 40 }).toLowerCase();
+      if (!ACTOR.test(name) || name === 'ui') throw invalid('a token name is lower-case letters, digits and dashes (not "ui"), e.g. films');
+      if (db.prepare('SELECT 1 FROM token WHERE name = ? AND revoked_at IS NULL').get(name)) throw invalid(`there's already a token called ${name}`);
+      const { access, boards } = checkScope(input);
+      const secret = `ema_${randomBytes(32).toString('base64url')}`;
+      const newId = tx(() => {
+        const tokenId = Number(db.prepare(`INSERT INTO token (name, hash, hint, access, boards, created_at)
+          VALUES (?, ?, ?, ?, ?, ?)`).run(name, hashSecret(secret), secret.slice(-4), access, boards && JSON.stringify(boards), ts()).lastInsertRowid);
+        log(actor, 'token.created', { detail: { name, access, boards } });
+        return tokenId;
+      })();
+      return { ...tokenOut(tokenRow(newId)), secret };
+    },
+
+    updateToken(actor, tokenId, input = {}) {
+      checkUi(actor);
+      const t = tokenRow(tokenId);
+      const { access, boards } = checkScope({ access: input.access ?? t.access, boards: input.boards !== undefined ? input.boards : (t.boards && JSON.parse(t.boards)) });
+      tx(() => {
+        db.prepare('UPDATE token SET access = ?, boards = ? WHERE id = ?').run(access, boards && JSON.stringify(boards), t.id);
+        log(actor, 'token.updated', { detail: { name: t.name, access, boards } });
+      })();
+      return tokenOut(tokenRow(t.id));
+    },
+
+    revokeToken(actor, tokenId) {
+      checkUi(actor);
+      const t = tokenRow(tokenId);
+      tx(() => {
+        db.prepare('UPDATE token SET revoked_at = ? WHERE id = ?').run(ts(), t.id);
+        log(actor, 'token.revoked', { detail: { name: t.name } });
+      })();
+      return { revoked: true };
+    },
+
+    // The live token for a secret, or null. Notes when it was last used (at most once a minute, to spare writes).
+    authenticate(secret) {
+      if (typeof secret !== 'string' || !secret.startsWith('ema_')) return null;
+      const t = db.prepare('SELECT * FROM token WHERE hash = ? AND revoked_at IS NULL').get(hashSecret(secret));
+      if (!t) return null;
+      const at = ts();
+      if (!t.last_used_at || Date.parse(at) - Date.parse(t.last_used_at) > 60000) {
+        db.prepare('UPDATE token SET last_used_at = ? WHERE id = ?').run(at, t.id);
+        t.last_used_at = at;
+      }
+      return tokenOut(t);
+    },
+
+    // A board created with a token scoped to a list of boards joins that list, so the client can use what it made.
+    grantBoard(tokenId, boardId) {
+      const t = tokenRow(tokenId);
+      if (!t.boards) return;
+      const list = JSON.parse(t.boards);
+      if (!list.includes(Number(boardId))) {
+        db.prepare('UPDATE token SET boards = ? WHERE id = ?').run(JSON.stringify([...list, Number(boardId)]), t.id);
+      }
     },
 
     // ===== activity =====

@@ -7,8 +7,9 @@ from outside, over MCP.
 
 The name: an *ema* (絵馬) is a small wooden plaque people write a wish on and hang on a board at a shrine.
 
-**Status:** v0.2.0, early build. The board app works by hand: boards with columns, rows and fields, cards with drag
-and drop, a card panel, comments, an archive, settings with a history you can roll back. The MCP server comes next.
+**Status:** v0.3.0, early build. The board app (boards with columns, rows and fields, cards with drag and drop, a
+card panel, comments, an archive, settings with a history you can roll back) and the MCP server with named, scoped
+tokens. Automations, live updates and board passwords come next.
 Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](docs/backlog.md).
 
 ![A films board: five columns from Suggested to Not for us, cards showing kind, year, where to watch and rating](docs/screenshots/board.png)
@@ -21,11 +22,11 @@ flowchart LR
   clients[AI assistants and scripts] -->|MCP /mcp, token| core
   core[Core: rules, validation, actor on every call] --> db[(SQLite)]
   core --> log[Activity log]
-  core --> auto[Automations: webhook, instruction]
-  core --> sse[Live updates] --> browser
+  core --> auto[Automations: webhook, instruction, planned]
+  core --> sse[Live updates, planned] --> browser
 ```
 
-One container serves the web UI, the REST API (private to the UI) and the MCP server (planned). Both front doors are
+One container serves the web UI, the REST API (private to the UI) and the MCP server. Both front doors are
 thin adapters over one core, and every core call names its actor (`ui` or an MCP token's name), which ends up in the
 activity log.
 
@@ -94,6 +95,55 @@ icon deletes a card for good, after a confirm.
 
 Every change, by hand or by a client, goes into the activity log with who made it.
 
+## Connecting an AI assistant (MCP)
+
+Ema serves MCP at `/mcp` (Streamable HTTP). MCP is the only interface for anything outside Ema; the REST API is the
+web UI's own.
+
+1. Open **Tokens** (top right) and make a token for the client: a name (it signs everything the client does in the
+   activity log), an access level and the boards it may use.
+2. Copy the token when it's shown: it is shown once (Ema keeps only a hash). The page also gives a ready `.mcp.json`.
+3. Add it to the client. For a Claude Code project, in its `.mcp.json` (keep this file out of git):
+
+```json
+{
+  "mcpServers": {
+    "ema": {
+      "type": "http",
+      "url": "http://your-server:3000/mcp",
+      "headers": { "Authorization": "Bearer ema_…" }
+    }
+  }
+}
+```
+
+![The Tokens page: two tokens with their access and boards, and the form for a new one](docs/screenshots/tokens.png)
+
+| Access | What the client can do |
+|---|---|
+| read | List boards; read a board's purpose, rules, columns, rows and fields; list and read cards; read the activity log |
+| write | Also add, edit, move, comment on, archive, restore and delete cards |
+| config | Also create, change and archive boards, and change their columns, rows and fields (with history and rollback) |
+
+A client sees only the boards its token allows (others answer "not found") and only the tools its access allows. Change
+a token's access or boards, or revoke it, on the same page.
+
+What a client should know (the server's instructions tell it too):
+
+- **Read `get_board` first.** A board's purpose and rules say how it's meant to be used; the board is the instruction
+  manual, nothing board-specific is built into the server.
+- **Names work everywhere.** Boards, columns, rows and fields can be given by name; card fields are read and written by
+  name, e.g. `{"Kind": "Film", "Year": 2024}`.
+- **External ids stop duplicates.** Give each card your own key (`external_id`); creating a card with a key that's
+  already on the board updates that card instead, so a job can re-send what it found.
+- **Versions stop overwrites.** `update_card` needs the card's version as last read; if someone changed it since, the
+  call is refused and the client reads it again.
+
+Tools: `list_boards`, `get_board`, `list_cards`, `get_card`, `get_activity` (read); `create_card`, `update_card`,
+`move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (write); `create_board`, `update_board`,
+`archive_board`, `restore_board`, `add_column`, `update_column`, `remove_column`, `add_row`, `update_row`,
+`remove_row`, `add_field`, `update_field`, `delete_field`, `get_board_history`, `rollback_board` (config).
+
 ## Run it
 
 Needs Node 22 or later.
@@ -113,7 +163,7 @@ Images are built by GitHub Actions on each version tag and published to GitHub C
 (ideally with its digest); there is no `latest` tag.
 
 ```sh
-docker run -d --name ema -p 3000:3000 -v ema-data:/data ghcr.io/ajyounguk/ema:0.2.0
+docker run -d --name ema -p 3000:3000 -v ema-data:/data ghcr.io/ajyounguk/ema:0.3.0
 ```
 
 Or build your own: `docker build -t ema .`
@@ -122,16 +172,18 @@ The database is one SQLite file in `/data`. The WAL is folded back into it when 
 stopped container's `/data` is complete. `/health` returns `{"ok":true,"version":…}` and backs the image's
 healthcheck.
 
-There is no login yet (passwords come in a later milestone), so run it on a trusted network only.
+There is no login for the web UI yet (board passwords come in a later milestone) and it serves plain HTTP, so run it
+on a trusted network only. MCP clients need a token.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `src/core.js` | Every rule: validation, activity logging, config snapshots. Takes the actor first on every call |
+| `src/core.js` | Every rule: validation, activity logging, config snapshots, tokens. Takes the actor first on every call |
 | `src/db.js` | Opens the database and applies `migrations/NNN-name.sql` in order; refuses a database from a newer version |
-| `src/app.js` | Express: `/health`, the private `/api`, static files |
-| `public/js/` | `app.js` (routes, board view, drag and drop), `card.js` (card panel), `pages.js` (settings, archive) |
+| `src/app.js` | Express: `/health`, `/mcp`, the private `/api`, static files |
+| `src/mcp.js` | The MCP server: token check, board scope, tools per access level, names instead of internal ids |
+| `public/js/` | `app.js` (routes, board view, drag and drop), `card.js` (card panel), `pages.js` (settings, archive), `tokens.js` (MCP tokens) |
 | `scripts/demo-seed.js` | Made-up example boards for `npm run demo` |
 | `migrations/` | Numbered SQL migrations. Never edit one that has shipped; add the next number |
 | `public/` | The web UI: plain HTML/JS/CSS, ES modules, no build step |

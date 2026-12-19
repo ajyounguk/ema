@@ -215,3 +215,16 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .drawer { animation: slidein .18s ease; }
   @keyframes slidein { from { transform: translateX(30px); opacity: .6; } }
 }
+
+/* tokens page */
+.tokens li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.tokens .tscope { grid-column: 1; }
+.tokens .tact { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 6px; align-self: center; }
+fieldset.scope { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 12px; color: var(--muted); }
+fieldset.scope legend { padding: 0; margin-bottom: 4px; }
+fieldset.scope label.check, .form fieldset.scope label.check { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-size: 13px; }
+.boardpick { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-left: 22px; }
+.secret { border-color: var(--accent) !important; }
+.secretrow { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.secretrow .tok { flex: 1; padding: 6px 8px; background: var(--chip-bg); border-radius: 4px; word-break: break-all; user-select: all; }
+.snippet { background: var(--chip-bg); border-radius: 4px; padding: 8px 10px; font-family: var(--mono); font-size: 12px; overflow-x: auto; margin: 0 0 10px; user-select: all; }

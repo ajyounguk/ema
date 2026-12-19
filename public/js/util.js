@@ -27,6 +27,7 @@ export const I = {
   down: svg(`<path d="M4 6l4 4 4-4" ${st}/>`),
   trash: svg(`<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" ${st}/>`),
   gear: svg(`<circle cx="8" cy="8" r="2.2" ${st}/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" ${st}/>`),
+  key: svg(`<circle cx="5.5" cy="10.5" r="3" ${st}/><path d="M7.7 8.3 13.5 2.5M11.5 4.5l1.5 1.5M10 6l1.2 1.2" ${st}/>`),
   box: svg(`<path d="M2.5 5.5h11v8h-11zM1.5 2.5h13v3h-13zM6.5 8h3" ${st}/>`),
 };
 
@@ -108,7 +109,7 @@ export function dialog({ title, text = '', body = '', ok = 'OK', danger = false,
       e.preventDefault();
       result = {};
       for (const el of form.elements) {
-        if (!el.name) continue;
+        if (!el.name || (el.type === 'radio' && !el.checked)) continue;
         result[el.name] = el.type === 'checkbox' ? el.checked : el.value;
       }
       dlg.close();
