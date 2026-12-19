@@ -8,12 +8,25 @@ first deploy → M2 MCP + scoped tokens → M3 passwords, automations, live upda
 - **Small (18 Dec):** the image workflow warns that `docker/metadata-action@v5` targets Node 20 (deprecated on GitHub
   runners); move to its next major when there is one.
 
+- **From the data model review (19 Dec):**
+  - Re-sending an external id that belongs to an archived card updates it and leaves it archived (the reply says
+    `archived: true`). Queued (19 Dec), decide later: say so in the spec and the MCP instructions (the
+    client restores it; recommended, dumb boards), or restore it.
+  - `list_cards` can't filter by a field's value (e.g. a select or a date before X); clients page through all cards.
+  - M3: automations point at columns, but rollback doesn't cover them; settle what a rollback that removes a
+    column does to its automations.
+
 - **Next: M3:** passwords, automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP),
   live updates.
 - **Later (19 Dec): `export_board` / `import_board`** over MCP and in the UI: a board's setup as a JSON template,
   optionally with cards (in the spec's draft tool list; left out of M2).
 - **Small, from M1 (18 Dec):** dragging works with a mouse only (on a phone, move a card with the column/row pickers in
   its panel); no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
+
+- **Later (19 Dec): users and sharing** ([design.md](design.md) → Users and sharing): logins, each user owns
+  boards, the owner shares and takes back, a receiver works the cards but can't change the board's setup or share it
+  on, and can leave it. The model is in place (migration 004, one default user); still to build: logins, the sharing
+  UI and the per-user checks in the core. Open: whether M3's board passwords are still worth building.
 
 - **Later (18 Dec): email action.** A third automation next to webhook and instruction (card enters a column → fixed
   message to a fixed address). Own SMTP credentials in the container environment, revocable on their own.

@@ -208,6 +208,70 @@ export function createCore({ db, now = () => new Date() }) {
     return { fields: out, changed };
   }
 
+  // ---------- fields: select options ----------
+  // Select values are stored as the option text, so changing an option list has to carry the cards along.
+  const withField = (boardId, f) => db.prepare(`SELECT id, title, fields FROM card WHERE board_id = ? AND json_extract(fields, ?) IS NOT NULL`)
+    .all(boardId, `$."${f.id}"`);
+  // How many cards (archived ones included) hold each value of a select field.
+  function optionUse(boardId, f) {
+    const use = new Map();
+    for (const c of withField(boardId, f)) {
+      const v = JSON.parse(c.fields)[f.id];
+      for (const x of Array.isArray(v) ? v : [v]) use.set(x, (use.get(x) ?? 0) + 1);
+    }
+    return use;
+  }
+  // The new option list and what happens to card values. `rename` maps old options to new ones: alone it renames in
+  // place; with a new list each new value must be in it (so two options can be merged). An option that goes and is
+  // still on cards needs `confirm`, and is then cleared from them.
+  function planOptions(boardId, f, def, { renameOptions, confirm }) {
+    const old = JSON.parse(f.options);
+    const use = optionUse(boardId, f);
+    const rename = new Map();
+    if (renameOptions != null) {
+      if (typeof renameOptions !== 'object' || Array.isArray(renameOptions)) throw invalid('renameOptions must be an object of old option → new option');
+      for (const [from, to] of Object.entries(renameOptions)) {
+        if (!old.includes(from) && !use.has(from)) throw invalid(`${f.name} has no option "${from}"`);
+        const t = text(to, 'New option', { required: true, max: 60 });
+        if (t !== from) rename.set(from, t);
+      }
+    }
+    const options = def.options ? JSON.parse(def.options)
+      : names([...new Set(old.map((o) => rename.get(o) ?? o))], 'Options');
+    for (const [from, to] of rename) {
+      if (options.includes(from)) throw invalid(`"${from}" is renamed, so it can't stay in the options`);
+      if (!options.includes(to)) throw invalid(`"${to}" must be one of the new options`);
+    }
+    const gone = old.filter((o) => !options.includes(o) && !rename.has(o) && use.get(o));
+    if (gone.length && confirm !== true) {
+      const n = (o) => `${use.get(o)} card${use.get(o) === 1 ? '' : 's'}`;
+      throw new CoreError('invalid', `${gone.map((o) => `"${o}" is on ${n(o)}`).join(', ')}: rename it (renameOptions) or send confirm: true to clear it from those cards`,
+        { inUse: Object.fromEntries(gone.map((o) => [o, use.get(o)])) });
+    }
+    const map = new Map(rename);
+    for (const o of gone) map.set(o, null);
+    return { options: JSON.stringify(options), map };
+  }
+  // Rewrites the cards' values for a rename (or clears removed ones). Returns how many cards changed.
+  function applyOptionMap(actor, boardId, f, map) {
+    if (!map.size) return 0;
+    const set = db.prepare('UPDATE card SET fields = ?, version = version + 1, updated_at = ? WHERE id = ?');
+    let n = 0;
+    for (const c of withField(boardId, f)) {
+      const fields = JSON.parse(c.fields);
+      const v = fields[f.id];
+      let next = Array.isArray(v) ? [...new Set(v.map((x) => (map.has(x) ? map.get(x) : x)).filter((x) => x != null))]
+        : map.has(v) ? map.get(v) : v;
+      if (Array.isArray(next) && !next.length) next = null;
+      if (JSON.stringify(next) === JSON.stringify(v)) continue;
+      if (next == null) delete fields[f.id]; else fields[f.id] = next;
+      set.run(JSON.stringify(fields), ts(), c.id);
+      log(actor, 'card.updated', { boardId, cardId: c.id, detail: { title: c.title, changed: [f.name], by: 'option change' } });
+      n++;
+    }
+    return n;
+  }
+
   // ---------- cards: helpers ----------
   function cardOut(c, extra = {}) {
     return {
@@ -518,6 +582,16 @@ export function createCore({ db, now = () => new Date() }) {
       const b = boardRow(boardId);
       const f = item('field', b.id, fieldId);
       const def = checkFieldDef(input, f);
+      let optionMap = null;
+      if (f.type === 'select' || f.type === 'multiselect') {
+        if (def.options !== undefined || input.renameOptions != null) {
+          const plan = planOptions(b.id, f, def, input);
+          def.options = plan.options;
+          optionMap = plan.map;
+        }
+      } else if (input.renameOptions != null) {
+        throw invalid('only select fields have options');
+      }
       const name = def.name ?? f.name;
       const active = (input.retired === undefined ? !f.retired_at : !input.retired);
       if (active && q.fields.all(b.id).some((x) => x.id !== f.id && !x.retired_at && x.name.toLowerCase() === name.toLowerCase())) {
@@ -533,7 +607,18 @@ export function createCore({ db, now = () => new Date() }) {
           db.prepare('UPDATE field SET retired_at = ? WHERE id = ?').run(input.retired ? ts() : null, f.id);
           what.push(input.retired ? 'retired' : 'brought back');
         }
-        if (what.length) configChanged(actor, b.id, { change: 'field.updated', name: f.name, what });
+        const cards = optionMap ? applyOptionMap(actor, b.id, f, optionMap) : 0;
+        if (cards && !what.includes('options')) what.push('options');
+        const renamed = optionMap && [...optionMap].filter(([, to]) => to != null);
+        const cleared = optionMap && [...optionMap].filter(([, to]) => to == null).map(([o]) => o);
+        if (what.length) {
+          configChanged(actor, b.id, {
+            change: 'field.updated', name: f.name, what,
+            ...(renamed?.length ? { renamed: Object.fromEntries(renamed) } : {}),
+            ...(cleared?.length ? { cleared } : {}),
+            ...(cards ? { cards } : {}),
+          });
+        }
       })();
       return boardOut(b.id);
     },
@@ -600,7 +685,13 @@ export function createCore({ db, now = () => new Date() }) {
           db.prepare('UPDATE field SET retired_at = ?, position = ? WHERE id = ?').run(ts(), 1000 + f.position, f.id);
         }
         for (const f of cfg.fields) {
-          const row = { name: f.name, required: f.required ? 1 : 0, options: f.options ? JSON.stringify(f.options) : null,
+          // An option renamed or added since stays while cards still hold it, as columns and rows with cards do.
+          let options = f.options;
+          if (options) {
+            const extra = [...optionUse(b.id, f).keys()].filter((o) => !options.includes(o));
+            if (extra.length) { options = [...options, ...extra]; kept.push(...extra.map((o) => `option ${o} of ${f.name}`)); }
+          }
+          const row = { name: f.name, required: f.required ? 1 : 0, options: options ? JSON.stringify(options) : null,
             on_face: f.onFace ? 1 : 0, position: f.position, retired_at: f.retired ? ts() : null };
           if (current.some((c) => c.id === f.id)) {
             db.prepare(`UPDATE field SET name = @name, required = @required, options = @options, on_face = @on_face,

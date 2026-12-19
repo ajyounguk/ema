@@ -14,6 +14,35 @@ Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](d
 
 ![A films board: five columns from Suggested to Not for us, cards showing kind, year, where to watch and rating](docs/screenshots/board.png)
 
+## What it's for
+
+A board is a shared to-do list between you and your AI assistants. The columns are the hand-offs: who acts next, and
+what they're allowed to do, is written in the board's rules, and the activity log shows who did what. Three common
+shapes:
+
+**1. The AI finds work, you approve it, the AI does it.**
+`Proposed → Approved → Done` (plus `Rejected`)
+- A scheduled agent checks your projects for outdated dependencies and files one card per finding (its own id as the
+  external id, so re-runs don't duplicate). You drag the ones you agree with to Approved; the next run picks those up,
+  makes the change and moves the card to Done with a comment saying what it did.
+- An assistant suggests films after a chat about what you like; you move the ones you fancy to To watch and the rest
+  to Not for us; next time it can see what you picked and what you passed on.
+
+**2. You create the task, the AI reviews it, you approve the outcome, the AI carries it out.**
+`New → Reviewed → Approved → Done`
+- You add "Replace the garden fence". An assistant reviews it: questions, a rough plan, three options with costs, as
+  a comment, and moves it to Reviewed. You pick an option and move it to Approved; entering Approved hands the
+  assistant an instruction (automations, planned) to draft the quotes request and set reminders.
+- You jot down a blog post idea; the AI writes an outline for review; once you approve it, it drafts the post.
+
+**3. Just your tasks.**
+`To do → Doing → Done`
+- Chores, a reading list, a packing list. No AI needed; you can still ask an assistant "what's left on the shopping
+  board?" or have it add things for you.
+
+The boards stay dumb in all three: Ema keeps the cards, the rules and the history, and the judgement (what to
+propose, what a review says, when something is finished) comes from the assistants and from you.
+
 ## Architecture
 
 ```mermaid
@@ -86,7 +115,8 @@ icon deletes a card for good, after a confirm.
 - **Fields:** what a card holds besides its title and description: text, long text, number, date, select,
   multi-select, URL or checkbox. **On card** shows a field on the card face, **Required** makes it mandatory. A
   field's type can't change: **Retire** it (it keeps its values and can be brought back) and add a new one. Only a
-  retired field can be deleted.
+  retired field can be deleted. Select options are edited as a comma-separated list; if a change drops options that
+  cards hold, Ema asks for each one whether to rename it to one of the new options (the cards follow) or clear it.
 - **History:** every setup change is a version. **Roll back to this** restores an earlier setup; columns and rows
   added since are removed if empty (kept if they hold cards), and fields added since are retired, so no card data is
   lost.

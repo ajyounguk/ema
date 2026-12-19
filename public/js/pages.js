@@ -128,7 +128,7 @@ function wireSettings(b, main) {
         if (act === 'done') run(() => api('PATCH', url(id), { done: e.target.checked }));
         if (act === 'required') run(() => api('PATCH', url(id), { required: e.target.checked }));
         if (act === 'face') run(() => api('PATCH', url(id), { onFace: e.target.checked }));
-        if (act === 'options') run(() => api('PATCH', url(id), { options: splitOpts(e.target.value) }));
+        if (act === 'options') changeOptions(item, splitOpts(e.target.value), url(id), run);
       });
       li.addEventListener('click', async (e) => {
         const act = e.target.closest('button')?.dataset.act;
@@ -175,6 +175,29 @@ function wireSettings(b, main) {
     try { await api('POST', `boards/${b.id}/archive`); toast('Board archived'); go('#/'); } catch (e) { fail(e); }
   };
   $('#delete-board', main).onclick = () => deleteBoard(b, () => go('#/'));
+}
+
+// A select field's options. If options that cards hold are gone, ask per option: rename it to one of the new options
+// (the cards follow) or clear it from the cards. An option edited in place is offered as the rename.
+async function changeOptions(field, options, url, run) {
+  try {
+    await api('PATCH', url, { options });
+    return run(async () => {});
+  } catch (e) {
+    if (!e.data?.inUse) return fail(e);
+    const gone = Object.entries(e.data.inUse);
+    const guess = (o) => { const n = options[field.options.indexOf(o)]; return n && !field.options.includes(n) ? n : ''; };
+    const v = await dialog({
+      title: `Options still on cards`, ok: 'Save options',
+      text: 'Cards hold these options. Rename each one to a new option (the cards follow), or clear it from the cards.',
+      body: gone.map(([o, n], i) => `<label>${esc(o)} <span class="muted small">(${n} card${n === 1 ? '' : 's'})</span>
+        <select class="select" name="o${i}"><option value="">Clear it from the cards</option>
+        ${options.map((x) => `<option${x === guess(o) ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`).join(''),
+    });
+    if (!v) return run(async () => {}); // cancelled: put the old options back on screen
+    const renameOptions = Object.fromEntries(gone.map(([o], i) => [o, v[`o${i}`]]).filter(([, to]) => to));
+    run(() => api('PATCH', url, { options, renameOptions, confirm: true }), 'Options saved');
+  }
 }
 
 async function removeItem(kind, b, item, run) {

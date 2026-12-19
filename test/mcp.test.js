@@ -129,3 +129,16 @@ test('mcp: a read token has read tools only; a config token can build a board an
   assert.deepEqual((await call(builder, 'list_boards')).map((b) => b.name).sort(), ['Findings', 'Seed']);
   await builder.close();
 });
+
+test('mcp: update_field renames a select option on the cards, and asks before dropping one in use', async () => {
+  const b = core.createBoard('ui', { name: 'Shows', fields: [{ name: 'Service', type: 'select', options: ['Streamio', 'Flixbox'] }] });
+  const t = core.createToken('ui', { name: 'shows-setup', access: 'config', boards: [b.id] });
+  const client = await connect(t.secret);
+  const c = await call(client, 'create_card', { board: 'Shows', title: 'Made-up show', fields: { Service: 'Flixbox' } });
+  await call(client, 'update_field', { board: 'Shows', field: 'Service', rename_options: { Flixbox: 'FlixBox+' } });
+  assert.equal((await call(client, 'get_card', { card: c.id })).fields.Service, 'FlixBox+');
+  assert.match((await call(client, 'update_field', { board: 'Shows', field: 'Service', options: ['Streamio'] })).error, /"FlixBox\+" is on 1 card/);
+  await call(client, 'update_field', { board: 'Shows', field: 'Service', options: ['Streamio'], confirm: true });
+  assert.equal((await call(client, 'get_card', { card: c.id })).fields.Service, undefined);
+  await client.close();
+});

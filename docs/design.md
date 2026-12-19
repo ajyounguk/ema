@@ -40,7 +40,7 @@ These are reviewed over time; until then a feature that needs Ema to make a judg
 | Platform | One Docker container: web UI + MCP server, on a home server | One thing to run; one database |
 | Access | LAN + VPN only, **no port forward** | No new attack surface; MCP clients are on the LAN/VPN |
 | Transport | Plain HTTP for now | HTTPS can come later from a reverse proxy without a rewrite |
-| Users | Single user, no login; **optional password per board** | See Passwords. More users can be added later through a migration |
+| Users | Single user, no login for now; **optional password per board** | See Passwords. **Several users with logins later** (see Users and sharing): the model is in place, with one default user for now |
 | Stack | Node + Express, SQLite (`better-sqlite3`), MCP TypeScript SDK (`@modelcontextprotocol/sdk`), plain HTML/JS/CSS frontend, no build step | JS throughout; small container, easy to hack on |
 | Data | One SQLite file in the `/data` volume; WAL checkpointed on stop | A stopped-container copy is consistent. Backups are the host's job (its container-data backup) |
 | Schema | **Numbered migrations** (`migrations/001-init.sql`, …) applied in order at start-up and recorded in the DB; a database newer than the code is refused | Real data from the first release on; every later release keeps it |
@@ -101,6 +101,9 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
   internal id); delete = **retire** first (hidden, values kept, can be brought back), then delete a retired field
   (asks; values gone); a field's **type is fixed once created** (retire it and add a new one). Over MCP, deleting a
   field needs an explicit confirm.
+- **Select options** are stored on cards as the option text, so the cards follow option changes: a **rename** (old →
+  new, in place or into another option to merge two) rewrites every card holding it, archived ones too; dropping an
+  option that cards hold needs a confirm and clears it from them. Rollback keeps an option that cards still hold.
 
 ### Card
 
@@ -133,6 +136,25 @@ changed; automation fired (with its result). Clients ask "what changed since X".
   the board list.
 - MCP tokens are scoped by board instead (below), so a client can be given a locked board.
 - Over plain HTTP on the LAN this keeps out casual eyes. It is not real security.
+
+## Users and sharing
+
+The model is in place; logins and sharing are not built yet, so there is **one default user** (19 Dec 2026).
+
+- **Several users, each with a login**, each owning a set of boards.
+- **The owner shares a board** with other users and can take it back at any time. A user a board is shared with
+  **works its cards** (add, edit, move, comment, archive) but **can't change the board itself** (name, purpose, rules,
+  columns, rows, fields, history, rollback, archive, delete) or share it on, and can **leave** it.
+- **Model (migration 004):** a `user` table (name, login and `scrypt` hash, both empty until logins exist; users are
+  disabled, never deleted); `board.owner_id`; `board_member` (board, user, the member's own order, who shared it,
+  when; goes with its board); `token.user_id`. The default user (id 1) owns every board and token, through the column
+  defaults, until the core sets them.
+- **Still to build:** logins and sessions; a sharing UI; the core taking the calling user and checking it (a member
+  gets the card tools only; a token never sees more than its user's boards, owned or shared, within its own scope);
+  board lists per user (the owner's order is `board.position`, a member's is in `board_member`); board names resolved
+  within what the caller can see; the activity actor as user plus client (e.g. a user via the `films` token), with a
+  migration giving the existing log to the default user.
+- Board passwords (below) would mostly be overtaken by logins.
 
 ## MCP tokens
 
@@ -177,7 +199,7 @@ and fields too; card fields are read and written **by name** (Ema stores them by
 |---|---|
 | read | `list_boards` (purpose, counts), `get_board` (purpose, rules, columns with done flags and counts, rows, fields), `list_cards` (column, row, text, updated since, archived; paged), `get_card` (with comments and recent activity), `get_activity` (per board or across its boards, since a time) |
 | write | `create_card` (with an external id already on the board: updates, and moves if a column or row is given), `update_card` (needs the version), `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (needs `confirm: true`) |
-| config | `create_board`, `update_board` (name, purpose, rules), `archive_board`, `restore_board`, `add_/update_/remove_column`, `add_/update_/remove_row`, `add_field`, `update_field` (incl. retire), `delete_field` (retired only, `confirm: true`), `get_board_history`, `rollback_board` |
+| config | `create_board`, `update_board` (name, purpose, rules), `archive_board`, `restore_board`, `add_/update_/remove_column`, `add_/update_/remove_row`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`), `get_board_history`, `rollback_board` |
 
 Not over MCP: tokens, passwords, deleting a board. Still to come: `list_instructions` / `ack_instruction` (with
 automations, M3) and `export_board` / `import_board` (setup as a JSON template; backlog).

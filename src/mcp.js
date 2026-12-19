@@ -230,12 +230,19 @@ export function buildServer({ core, token, version }) {
   tool('add_field', 'config', 'Add a field to a board. Its type is fixed once created.',
     { board: boardArg, ...fieldDef, position: z.number().int().min(0).optional() },
     ({ board, ...input }) => { const b = boardId(board); core.addField(actor, b, fieldIn(input)); return changed(b); });
-  tool('update_field', 'config', 'Rename a field, change its options, required or on-face flags or position, or retire it (hidden, values kept) and bring it back. The type cannot change.',
+  tool('update_field', 'config', 'Rename a field, change its options, required or on-face flags or position, or retire it (hidden, values kept) and bring it back. The type cannot change. To rename a select option, use rename_options: cards holding the old value get the new one. Leaving out an option that cards still hold needs confirm: true, and clears it from those cards.',
     {
-      board: boardArg, field: ref, name: z.string().min(1).optional(), options: z.array(z.string()).optional(), required: z.boolean().optional(),
-      on_face: z.boolean().optional(), position: z.number().int().min(0).optional(), retired: z.boolean().optional(),
+      board: boardArg, field: ref, name: z.string().min(1).optional(), options: z.array(z.string()).optional(),
+      rename_options: z.record(z.string(), z.string()).optional()
+        .describe('Old option → new option, e.g. {"Disney+": "Disney Plus"}. Alone it renames in place; with options, each new value must be in that list (so options can be merged)'),
+      confirm: z.boolean().optional().describe('Needed to drop options that cards still hold (their values are cleared)'),
+      required: z.boolean().optional(), on_face: z.boolean().optional(), position: z.number().int().min(0).optional(), retired: z.boolean().optional(),
     },
-    ({ board, field, ...input }) => { const b = boardId(board); core.updateField(actor, b, field, fieldIn(input)); return changed(b); });
+    ({ board, field, rename_options, ...input }) => {
+      const b = boardId(board);
+      core.updateField(actor, b, field, { ...fieldIn(input), ...(rename_options ? { renameOptions: rename_options } : {}) });
+      return changed(b);
+    });
   tool('delete_field', 'config', 'Delete a retired field and its values on every card. Needs confirm: true.',
     { board: boardArg, field: ref, confirm: z.literal(true) },
     ({ board, field, confirm }) => { const b = boardId(board); core.deleteField(actor, b, field, { confirm }); return changed(b); },

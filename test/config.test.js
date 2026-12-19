@@ -118,3 +118,61 @@ test('archive, restore and delete a board', () => {
   assert.throws(() => core.getBoard('ui', b.id), (e) => e.code === 'not_found');
   assert.equal(core.getActivity('ui', { boardId: b.id })[0].detail.cards, 1);
 });
+
+test('select options: a rename carries the cards along; dropping an option that cards hold needs confirm', () => {
+  const core = fresh();
+  const b = core.createBoard('ui', {
+    name: 'Films', columns: ['To watch', 'Watched'],
+    fields: [{ name: 'Service', type: 'select', options: ['Streamio', 'Flixbox', 'Cinemax'] },
+      { name: 'Tags', type: 'multiselect', options: ['funny', 'scary', 'long'] }],
+  });
+  const a = core.createCard('ui', b.id, { title: 'Made-up film A', fields: { Service: 'Flixbox', Tags: ['funny', 'long'] } });
+  const z = core.createCard('ui', b.id, { title: 'Made-up film B', fields: { Service: 'Streamio', Tags: ['scary'] } });
+  core.archiveCard('ui', z.id);
+  const field = (name) => core.getBoard('ui', b.id).fields.find((f) => f.name === name);
+  const val = (c, name) => core.getCard('ui', c.id).fields[field(name).id];
+
+  // Rename in place: the option keeps its slot, every card holding it follows (archived ones too), versions go up.
+  core.updateField('ui', b.id, 'Service', { renameOptions: { Flixbox: 'FlixBox+' } });
+  assert.deepEqual(field('Service').options, ['Streamio', 'FlixBox+', 'Cinemax']);
+  assert.equal(val(a, 'Service'), 'FlixBox+');
+  assert.equal(core.getCard('ui', a.id).version, a.version + 1);
+  const card = core.updateCard('ui', a.id, { version: a.version + 1, fields: { Service: 'FlixBox+' } }); // re-sending works
+  assert.equal(card.version, a.version + 1, 'nothing changed, so no new version');
+  const log = core.getActivity('ui', { boardId: b.id });
+  assert.ok(log.some((x) => x.action === 'card.updated' && x.cardId === a.id && x.detail.by === 'option change'));
+  assert.deepEqual(log.find((x) => x.action === 'board.config').detail.renamed, { Flixbox: 'FlixBox+' });
+
+  // A new list that drops an option still on cards is refused, with counts, until renamed or confirmed.
+  assert.throws(() => core.updateField('ui', b.id, 'Tags', { options: ['funny', 'scary', 'epic'] }),
+    (e) => /"long" is on 1 card/.test(e.message) && e.inUse.long === 1);
+  core.updateField('ui', b.id, 'Tags', { options: ['funny', 'scary', 'epic'], renameOptions: { long: 'epic' } });
+  assert.deepEqual(val(a, 'Tags'), ['funny', 'epic']);
+  // Merging two options into one keeps one copy on a card that had both.
+  core.updateField('ui', b.id, 'Tags', { options: ['funny', 'scary'], renameOptions: { epic: 'funny' } });
+  assert.deepEqual(val(a, 'Tags'), ['funny']);
+  // Confirmed: the dropped option is cleared from the cards; an emptied multiselect is removed.
+  core.updateField('ui', b.id, 'Tags', { options: ['scary'], confirm: true });
+  assert.equal(val(a, 'Tags'), undefined);
+  assert.deepEqual(val(z, 'Tags'), ['scary']);
+  // An option nobody holds goes without asking.
+  core.updateField('ui', b.id, 'Service', { options: ['Streamio', 'FlixBox+'] });
+
+  assert.throws(() => core.updateField('ui', b.id, 'Service', { renameOptions: { Nope: 'X' } }), /no option "Nope"/);
+  assert.throws(() => core.updateField('ui', b.id, 'Service', { options: ['FlixBox+'], renameOptions: { Streamio: 'Other' } }), /must be one of the new options/);
+  core.addField('ui', b.id, { name: 'Year', type: 'number' });
+  assert.throws(() => core.updateField('ui', b.id, 'Year', { renameOptions: { a: 'b' } }), /only select fields/);
+});
+
+test('rollback keeps an option that cards still hold', () => {
+  const core = fresh();
+  const b = core.createBoard('ui', { name: 'Films', fields: [{ name: 'Service', type: 'select', options: ['Streamio', 'Flixbox'] }] });
+  const before = core.listConfigVersions('ui', b.id)[0].version;
+  const c = core.createCard('ui', b.id, { title: 'Made-up film', fields: { Service: 'Flixbox' } });
+  core.updateField('ui', b.id, 'Service', { renameOptions: { Flixbox: 'FlixBox+' } });
+  const r = core.rollbackConfig('ui', b.id, before);
+  const f = core.getBoard('ui', b.id).fields[0];
+  assert.deepEqual(f.options, ['Streamio', 'Flixbox', 'FlixBox+']);
+  assert.deepEqual(r.kept, ['option FlixBox+ of Service']);
+  assert.equal(core.getCard('ui', c.id).fields[f.id], 'FlixBox+');
+});
