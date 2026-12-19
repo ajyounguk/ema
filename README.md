@@ -62,6 +62,104 @@ One container serves the web UI, the REST API (private to the UI) and the MCP se
 thin adapters over one core, and every core call names its actor (`ui` or an MCP token's name), which ends up in the
 activity log.
 
+## Data model
+
+```mermaid
+erDiagram
+  user ||--o{ board : owns
+  user ||--o{ board_member : "is shared"
+  board ||--o{ board_member : "shared with"
+  user ||--o{ token : owns
+  board ||--|{ board_column : "has (1+)"
+  board ||--o{ board_row : "has (0+)"
+  board ||--o{ field : "defines"
+  board ||--o{ card : holds
+  board ||--o{ board_config : "setup versions"
+  board_column ||--o{ card : "is in"
+  board_row |o--o{ card : "is in"
+  card ||--o{ comment : has
+
+  board {
+    text name
+    text purpose
+    text rules
+    int owner_id
+    time archived_at
+  }
+  board_column {
+    text name
+    int position
+    bool done
+  }
+  board_row {
+    text name
+    int position
+  }
+  field {
+    text name
+    text type
+    bool required
+    json options
+    bool on_face
+    time retired_at
+  }
+  card {
+    text title
+    text description
+    json fields
+    text external_id
+    int version
+    real position
+    time archived_at
+  }
+  comment {
+    text actor
+    text body
+    time created_at
+  }
+  board_config {
+    int version
+    json config
+    text actor
+  }
+  token {
+    text name
+    text hash
+    text access
+    json boards
+    time revoked_at
+  }
+  user {
+    text name
+    text login
+    time disabled_at
+  }
+  board_member {
+    int position
+    int added_by
+  }
+  activity {
+    text actor
+    int board_id
+    int card_id
+    text action
+    json detail
+  }
+```
+
+- **A board is its own ticket type:** its columns (stages), optional rows (swimlanes) and fields. A card sits in one
+  column and, on a board with rows, one row. Its field values are one JSON object keyed by field id, so renaming a
+  field touches no cards; a field's type is fixed once created.
+- **Field types:** text, long text (Markdown), number, date, select, multi-select, link, image (a picture's web
+  address, shown as a thumbnail; Ema stores the address, never the file) and checkbox.
+- **Nothing is overwritten silently:** a card's `version` goes up on every change and a write from an older version
+  is refused. Every setup change saves a `board_config` snapshot (for rollback); every change of any kind goes into
+  `activity` with its actor. The activity log has no foreign keys, so it outlives what it describes, and ids are
+  never reused.
+- **Users:** every board and token belongs to a user. Logins and sharing (`board_member`) aren't built yet, so there is
+  one default user.
+- **Export** (below) is the portable form: names instead of ids, its own `formatVersion`, independent of this schema.
+
 ## Using it
 
 Everything happens on one screen per board. The demo (`npm run demo`) seeds three boards to try it on: Films & TV,
@@ -116,13 +214,18 @@ icon deletes a card for good, after a confirm.
 - **Rows:** optional. The first row you add takes the cards already on the board. Removing a row that holds cards
   asks where to move them; removing the last row puts them back on a board without rows.
 - **Fields:** what a card holds besides its title and description: text, long text, number, date, select,
-  multi-select, URL or checkbox. **On card** shows a field on the card face, **Required** makes it mandatory. A
+  multi-select, link, image or checkbox. **On card** shows a field on the card face, **Required** makes it mandatory.
+  An **image** field holds a picture's web address (say, a film poster): on the card face it's a small thumbnail at
+  the left, in the card panel a preview. Ema stores only the address; the browser loads the picture from it. A
   field's type can't change: **Retire** it (it keeps its values and can be brought back) and add a new one. Only a
   retired field can be deleted. Select options are edited as a comma-separated list; if a change drops options that
   cards hold, Ema asks for each one whether to rename it to one of the new options (the cards follow) or clear it.
 - **History:** every setup change is a version. **Roll back to this** restores an earlier setup; columns and rows
   added since are removed if empty (kept if they hold cards), and fields added since are retired, so no card data is
   lost.
+- **Export:** download the board as a JSON file, with its cards (archived ones too, with their comments) or
+  the setup only. Columns, rows and fields are named rather than given as internal ids, and the file has its own
+  `formatVersion`, so it stays readable across upgrades. Import comes later.
 - **Archive or delete:** an archived board moves to **Archived boards** (restore it from there). Deleting a board
   asks you to type its name.
 
@@ -154,7 +257,7 @@ web UI's own.
 
 | Access | What the client can do |
 |---|---|
-| read | List boards; read a board's purpose, rules, columns, rows and fields; list and read cards; read the activity log |
+| read | List boards; read a board's purpose, rules, columns, rows and fields; list and read cards; read the activity log; export a board |
 | write | Also add, edit, move, comment on, archive, restore and delete cards |
 | config | Also create, change and archive boards, and change their columns, rows and fields (with history and rollback) |
 
@@ -172,7 +275,7 @@ What a client should know (the server's instructions tell it too):
 - **Versions stop overwrites.** `update_card` needs the card's version as last read; if someone changed it since, the
   call is refused and the client reads it again.
 
-Tools: `list_boards`, `get_board`, `list_cards`, `get_card`, `get_activity` (read); `create_card`, `update_card`,
+Tools: `list_boards`, `get_board`, `list_cards`, `get_card`, `get_activity`, `export_board` (read); `create_card`, `update_card`,
 `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (write); `create_board`, `update_board`,
 `archive_board`, `restore_board`, `add_column`, `update_column`, `remove_column`, `add_row`, `update_row`,
 `remove_row`, `add_field`, `update_field`, `delete_field`, `get_board_history`, `rollback_board` (config).
@@ -196,7 +299,7 @@ Images are built by GitHub Actions on each version tag and published to GitHub C
 (ideally with its digest); there is no `latest` tag.
 
 ```sh
-docker run -d --name ema -p 3000:3000 -v ema-data:/data ghcr.io/ajyounguk/ema:0.3.0
+docker run -d --name ema -p 3000:3000 -v ema-data:/data ghcr.io/ajyounguk/ema:0.4.0
 ```
 
 Or build your own: `docker build -t ema .`

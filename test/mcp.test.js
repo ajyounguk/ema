@@ -103,7 +103,7 @@ test('mcp: a write token works its boards by name, signs its changes, and cannot
 test('mcp: a read token has read tools only; a config token can build a board and keeps access to it', async () => {
   const reader = await connect(core.createToken('ui', { name: 'peek', access: 'read' }).secret);
   const tools = (await reader.listTools()).tools.map((x) => x.name);
-  assert.deepEqual(tools.sort(), ['get_activity', 'get_board', 'get_card', 'list_boards', 'list_cards']);
+  assert.deepEqual(tools.sort(), ['export_board', 'get_activity', 'get_board', 'get_card', 'list_boards', 'list_cards']);
   await reader.close();
 
   const seed = core.createBoard('ui', { name: 'Seed' });

@@ -5,7 +5,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { CoreError, ACCESS, FIELD_TYPES } from './core.js';
+import { CoreError, ACCESS, FIELD_TYPES, withVersion } from './core.js';
 
 const INSTRUCTIONS = `Ema holds kanban boards: columns (stages), optional rows (swimlanes), fields per board, cards.
 Before adding or changing cards on a board, call get_board and follow its purpose and rules: they say how the board
@@ -152,6 +152,9 @@ export function buildServer({ core, token, version }) {
     });
   tool('get_card', 'read', 'One card with its comments and recent activity.', { card: cardArg },
     ({ card }) => { cardBoard(card); return cardView(core.getCard(actor, card)); });
+  tool('export_board', 'read', "A board as one JSON document: its setup (purpose, rules, columns, rows, fields) and, unless cards is false, every card (archived ones flagged) with its comments, in board order. Names, not ids; formatVersion is the export's own version. Use it as a snapshot or baseline.",
+    { board: boardArg, cards: z.boolean().optional().describe('Include the cards (default true); false gives the setup only, as a template') },
+    ({ board, cards }) => withVersion(core.exportBoard(actor, boardId(board), { cards: cards !== false }), version));
   tool('get_activity', 'read', 'What changed, newest first: per board or across every board this token can see; optionally only since a time.',
     { board: boardArg.optional(), since: z.string().optional().describe('ISO time'), limit: z.number().int().min(1).max(500).optional() },
     ({ board, since, limit = 100 }) => {
@@ -191,7 +194,7 @@ export function buildServer({ core, token, version }) {
   // config
   const colInput = z.union([z.string(), z.object({ name: z.string(), done: z.boolean().optional() })]);
   const fieldDef = {
-    name: z.string().min(1), type: z.enum(FIELD_TYPES), options: z.array(z.string()).optional().describe('select and multiselect only'),
+    name: z.string().min(1), type: z.enum(FIELD_TYPES).describe('url: a link; image: a picture\'s web address (e.g. a poster), shown as a thumbnail on the card when on_face'), options: z.array(z.string()).optional().describe('select and multiselect only'),
     required: z.boolean().optional(), on_face: z.boolean().optional().describe('Show on the card face'),
   };
   const fieldIn = ({ on_face, ...f }) => ({ ...f, ...(on_face !== undefined ? { onFace: on_face } : {}) });

@@ -1,7 +1,7 @@
 // The card panel: edit, move, comment, archive, delete. Every save sends the card's version; if someone else changed
 // the card since it was opened, the save is refused and the panel offers a reload.
 import { api, esc, I, md, when, day, actorHtml, activityText, toast, fail, confirmDialog } from './util.js';
-import { state, go, boardHash, loadBoard } from './app.js';
+import { state, go, boardHash, loadBoard, imgHtml } from './app.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 let card = null; // the card as last loaded or saved
@@ -47,6 +47,8 @@ function input(f, v) {
     case 'number': return `<input class="input" type="number" step="any" name="${name}" value="${esc(val)}">`;
     case 'date': return `<input class="input" type="date" name="${name}" value="${esc(val)}">`;
     case 'url': return `<input class="input" type="url" name="${name}" value="${esc(val)}" placeholder="https://">`;
+    case 'image': return `<div class="imgfield"><input class="input" type="url" name="${name}" value="${esc(val)}" placeholder="https://… (a picture's web address)" data-img>
+      ${imgHtml(val, 'dimg')}</div>`;
     case 'checkbox': return `<label class="check"><input type="checkbox" name="${name}"${v ? ' checked' : ''}> Yes</label>`;
     case 'select': {
       const opts = [...f.options, ...(v != null && !f.options.includes(v) ? [v] : [])];
@@ -147,6 +149,9 @@ function wire() {
     $('[data-act=revert]', d).disabled = !on;
   };
   d.addEventListener('input', (e) => { if (e.target.name !== 'comment') update(); });
+  d.addEventListener('change', (e) => { // an image field's preview follows its address
+    if (e.target.matches('[data-img]')) e.target.nextElementSibling.src = /^https?:\/\//.test(e.target.value.trim()) ? e.target.value.trim() : '';
+  });
   d.addEventListener('change', update);
   $('.scrim').onclick = close;
 

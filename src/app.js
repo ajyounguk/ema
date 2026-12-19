@@ -1,7 +1,7 @@
 import express from 'express';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CoreError } from './core.js';
+import { CoreError, withVersion } from './core.js';
 import { createMcpHandler } from './mcp.js';
 
 export const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -37,7 +37,15 @@ export function createApp({ core }) {
   api.post('/boards/:board/restore', (req, res) => res.json(core.restoreBoard(ACTOR, b(req))));
   api.delete('/boards/:board', (req, res) => res.json(core.deleteBoard(ACTOR, b(req), { confirm: confirm(req) })));
   api.get('/boards/:board/view', (req, res) => res.json(core.boardView(ACTOR, b(req))));
-  api.get('/boards/:board/config', (req, res) => res.json(core.listConfigVersions(ACTOR, b(req))));
+  // A download: ?cards=0 for the setup only (a template).
+  api.get('/boards/:board/export', (req, res) => {
+    const out = core.exportBoard(ACTOR, b(req), { cards: req.query.cards !== '0' });
+    const slug = out.board.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'board';
+    const name = `ema-${slug}${req.query.cards === '0' ? '-setup' : ''}-${out.exportedAt.slice(0, 10)}.json`;
+    res.set('Content-Disposition', `attachment; filename="${name}"`);
+    res.type('application/json').send(JSON.stringify(withVersion(out, version), null, 2));
+  });
+  api.get('/boards/:board/config',(req, res) => res.json(core.listConfigVersions(ACTOR, b(req))));
   api.post('/boards/:board/config/:version/rollback', (req, res) => res.json(core.rollbackConfig(ACTOR, b(req), req.params.version)));
 
   // columns, rows, fields

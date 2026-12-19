@@ -148,8 +148,13 @@ function stripeFor(board) {
   return f ? { field: f, of: (card) => (card.fields[f.id] != null ? colour(f.options.indexOf(card.fields[f.id])) : null) } : {};
 }
 
+// The card's thumbnail: the first image field on the card face that has a value. The browser loads it straight from
+// its address (Ema stores no files), without sending a referrer.
+const thumbField = (board, card) => board.fields.find((f) => f.type === 'image' && f.onFace && !f.retired && card.fields[f.id] != null);
+export const imgHtml = (src, cls) => `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false">`;
+
 function faceHtml(board, card, stripe) {
-  return board.fields.filter((f) => f.onFace && !f.retired && card.fields[f.id] != null).map((f) => {
+  return board.fields.filter((f) => f.onFace && !f.retired && f.type !== 'image' && card.fields[f.id] != null).map((f) => {
     const v = card.fields[f.id];
     switch (f.type) {
       case 'select': return `<span class="chip${stripe.field?.id === f.id ? ' lead' : ''}">${esc(v)}</span>`;
@@ -165,7 +170,9 @@ function faceHtml(board, card, stripe) {
 
 function cardHtml(board, card, stripe) {
   const c = stripe.lane ? stripe.lane(card.rowId) : stripe.of?.(card);
-  return `<article class="card" draggable="true" tabindex="0" data-id="${card.id}" data-version="${card.version}"${c ? ` style="--stripe:${c}"` : ''}>
+  const thumb = thumbField(board, card);
+  return `<article class="card${thumb ? ' withthumb' : ''}" draggable="true" tabindex="0" data-id="${card.id}" data-version="${card.version}"${c ? ` style="--stripe:${c}"` : ''}>
+    ${thumb ? imgHtml(card.fields[thumb.id], 'thumb') : ''}
     <h3 class="title">${esc(card.title)}</h3>
     ${card.externalId ? `<code class="xid">${esc(card.externalId)}</code>` : ''}
     <div class="face">${faceHtml(board, card, stripe)}</div>

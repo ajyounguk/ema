@@ -95,8 +95,12 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
 
 ### Fields
 
-- Types: text, long text (Markdown), number, date, select (fixed options), multi-select / tags, URL, checkbox. Each
-  field: name, type, required or not, options (selects), shown on the card face or only in the card detail.
+- Types: text, long text (Markdown), number, date, select (fixed options), multi-select / tags, URL, image, checkbox.
+  Each field: name, type, required or not, options (selects), shown on the card face or only in the card detail.
+- **Image** (19 Dec 2026, migration 005): a picture's web address (http/https), e.g. a film poster. On the card face
+  the first image field with a value is a small portrait thumbnail at the card's left; the card panel shows a preview.
+  Ema stores the address only, never the file; the browser loads it directly, with no referrer. Getting the address
+  (e.g. from a film database) is the client's job.
 - **Changing fields on a board with cards** (same rules as the targets in Tickweek): rename freely (fields have a stable
   internal id); delete = **retire** first (hidden, values kept, can be brought back), then delete a retired field
   (asks; values gone); a field's **type is fixed once created** (retire it and add a new one). Over MCP, deleting a
@@ -113,7 +117,7 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
   external id that exists updates that card instead, so clients can re-send without duplicates.
 - **Version**: goes up on every change. A change made from an older version is refused ("this card changed since you
   opened it, reload"), for the UI and MCP alike, so nobody overwrites anybody.
-- Comments, created / updated times, archived flag. Links only, no attachments.
+- Comments, created / updated times, archived flag. Links and image addresses only, no attachments or uploads.
 - Delete a card (asks first; over MCP needs an explicit confirm). Archiving is the usual way to put one away.
 
 ### Long columns and the archive
@@ -127,6 +131,20 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
 
 Every change is logged with its actor: card created, edited, moved (from → to), commented, archived; board config
 changed; automation fired (with its result). Clients ask "what changed since X".
+
+## Export
+
+A board as one JSON document (19 Dec 2026): over MCP (`export_board`, read access) and as a download in board
+settings (with cards, or the setup only as a template).
+
+- `format: "ema-board"`, `formatVersion` (the export's own, independent of the database schema; changes only when
+  the export's shape does), `emaVersion`, `exportedAt`.
+- `board`: name, purpose, rules, columns (with done), rows, fields (type, options, required, onFace, retired).
+- `cards` (unless the setup only): every card, archived ones flagged, in board order (column, row, position;
+  archived last): id, title, column, row, description, fields **by name**, external id, created / updated / archived
+  times, comments. A retired field that shares a live field's name is exported as `Name (retired)`.
+- Not in it: the activity log, the setup history, card versions, tokens, image files (only their addresses).
+- **Import** comes later (backlog), designed against real exports: cards matched on external id.
 
 ## Passwords
 
@@ -197,12 +215,12 @@ and fields too; card fields are read and written **by name** (Ema stores them by
 
 | Access | Tools |
 |---|---|
-| read | `list_boards` (purpose, counts), `get_board` (purpose, rules, columns with done flags and counts, rows, fields), `list_cards` (column, row, text, updated since, archived; paged), `get_card` (with comments and recent activity), `get_activity` (per board or across its boards, since a time) |
+| read | `list_boards` (purpose, counts), `get_board` (purpose, rules, columns with done flags and counts, rows, fields), `list_cards` (column, row, text, updated since, archived; paged), `get_card` (with comments and recent activity), `get_activity` (per board or across its boards, since a time), `export_board` (above) |
 | write | `create_card` (with an external id already on the board: updates, and moves if a column or row is given), `update_card` (needs the version), `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (needs `confirm: true`) |
 | config | `create_board`, `update_board` (name, purpose, rules), `archive_board`, `restore_board`, `add_/update_/remove_column`, `add_/update_/remove_row`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`), `get_board_history`, `rollback_board` |
 
 Not over MCP: tokens, passwords, deleting a board. Still to come: `list_instructions` / `ack_instruction` (with
-automations, M3) and `export_board` / `import_board` (setup as a JSON template; backlog).
+automations, M3) and `import_board` (backlog).
 
 ## Web UI
 
@@ -212,7 +230,7 @@ automations, M3) and `export_board` / `import_board` (setup as a JSON template; 
   Archived boards. No board tabs or sidebar.
 - Card detail: a side panel with column and row pickers, fields, description, comments, activity (actor on each line)
   and any pending instruction.
-- Board settings: purpose, rules, columns, rows, fields, automations, password. Tokens page.
+- Board settings: purpose, rules, columns, rows, fields, export, automations, password. Tokens page.
 - Archive view per board. Works on a phone (one column per screen, swipe between them), light and dark.
 - **Look: compact** (picked from three mockups, 18 Dec 2026). A thin top bar (name, Tokens, light/dark), then the board
   header (title dropdown, purpose, filter, Archive, Settings). Column titles bold and in sentence case with a count;

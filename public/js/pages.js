@@ -4,7 +4,7 @@ import { state, shell, go, boardHash } from './app.js';
 import { openCard } from './card.js';
 
 const $ = (s, el = document) => el.querySelector(s);
-const TYPES = { text: 'Text', longtext: 'Long text', number: 'Number', date: 'Date', select: 'Select', multiselect: 'Multi-select', url: 'Link', checkbox: 'Checkbox' };
+const TYPES = { text: 'Text', longtext: 'Long text', number: 'Number', date: 'Date', select: 'Select', multiselect: 'Multi-select', url: 'Link', image: 'Image', checkbox: 'Checkbox' };
 const splitOpts = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
 
 // ================= settings =================
@@ -77,6 +77,12 @@ export async function renderSettings(boardId, keepScroll = false) {
       <ul class="items history">${history.slice(0, 30).map((h) => `<li>
         <span class="when">${when(h.at)}</span> ${actorHtml(h.actor)} <span>${esc(describe(h.change))}</span>
         ${h.version !== latest ? `<button class="btn small" data-rollback="${h.version}">Roll back to this</button>` : '<span class="small muted" style="margin-left:auto">current</span>'}</li>`).join('')}</ul>
+    </section>
+
+    <section>
+      <h2>Export</h2>
+      <p class="hint">The board as a JSON file: its setup and, if you like, every card (archived ones too) with its comments. Not included: the activity log, the setup history, images (only their addresses are stored).</p>
+      <div class="form actions"><a class="btn" href="api/boards/${b.id}/export" download>Download with cards</a><a class="btn" href="api/boards/${b.id}/export?cards=0" download>Download setup only</a></div>
     </section>
 
     <section>

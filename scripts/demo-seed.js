@@ -24,6 +24,7 @@ const films = core.createBoard(A, {
   columns: ['Suggested', 'Want to watch', 'Watching', { name: 'Watched', done: true }, { name: 'Not for us', done: true }],
   fields: [
     { name: 'Kind', type: 'select', options: ['Film', 'TV'], onFace: true, required: true },
+    { name: 'Poster', type: 'image', onFace: true },
     { name: 'Year', type: 'number', onFace: true },
     { name: 'Where', type: 'text', onFace: true },
     { name: 'Rating', type: 'number', onFace: true },

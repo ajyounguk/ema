@@ -12,9 +12,13 @@ export class CoreError extends Error {
 
 const ACTOR = /^(ui|[a-z0-9][a-z0-9-]{0,39})$/;
 const DEFAULT_COLUMNS = ['To do', 'Doing', 'Done'];
-export const FIELD_TYPES = ['text', 'longtext', 'number', 'date', 'select', 'multiselect', 'url', 'checkbox'];
+export const FIELD_TYPES = ['text', 'longtext', 'number', 'date', 'select', 'multiselect', 'url', 'image', 'checkbox'];
+export const EXPORT_FORMAT = 'ema-board';
+export const EXPORT_VERSION = 1; // the export's own format version, independent of the database schema
 export const PAGE = 25;
 export const ACCESS = ['read', 'write', 'config']; // a token's access; each level includes the ones before
+// An export with the app version that wrote it, next to the format version (for the reader; not checked on import).
+export const withVersion = (out, emaVersion) => ({ format: out.format, formatVersion: out.formatVersion, emaVersion, ...out });
 const hashSecret = (secret) => createHash('sha256').update(secret).digest('hex');
 
 const invalid = (msg) => new CoreError('invalid', msg);
@@ -173,7 +177,8 @@ export function createCore({ db, now = () => new Date() }) {
         for (const x of list) if (!opts.includes(x)) throw bad(`"${x}" is not one of ${opts.join(', ')}`);
         return [...new Set(list)];
       }
-      case 'url': {
+      case 'url':
+      case 'image': { // an image is a picture's web address (e.g. a poster); Ema never stores the file
         let u;
         try { u = new URL(String(v).trim()); } catch { throw bad('must be a web address'); }
         if (!['http:', 'https:'].includes(u.protocol)) throw bad('must start with http:// or https://');
@@ -906,6 +911,65 @@ export function createCore({ db, now = () => new Date() }) {
         log(actor, 'card.commented', { boardId: c.board_id, cardId: c.id, detail: { title: c.title } });
       })();
       return core.getCard(actor, c.id);
+    },
+
+    // ===== export =====
+    // A board as a JSON document that stands on its own, apart from the database: its setup and, unless cards is
+    // false, every card (archived ones too, flagged) with its comments, in board order. Columns, rows and fields are
+    // named, not given by id. formatVersion changes only when this shape does, not with the database schema. Not
+    // included: the activity log, the setup history, card versions, MCP tokens.
+    exportBoard(actor, boardId, { cards = true } = {}) {
+      checkActor(actor);
+      const b = boardOut(boardId);
+      // Live field names are unique; a retired field can share one, so it gets a suffix to keep card values apart.
+      const taken = new Set(b.fields.filter((f) => !f.retired).map((f) => f.name.toLowerCase()));
+      const fieldName = new Map();
+      for (const f of b.fields) {
+        let n = f.name;
+        if (f.retired) {
+          let i = 1;
+          while (taken.has(n.toLowerCase())) n = `${f.name} (retired${++i > 2 ? ` ${i - 1}` : ''})`;
+          taken.add(n.toLowerCase());
+        }
+        fieldName.set(String(f.id), n);
+      }
+      const out = {
+        format: EXPORT_FORMAT, formatVersion: EXPORT_VERSION, exportedAt: ts(),
+        board: {
+          name: b.name, purpose: b.purpose, rules: b.rules, archived: b.archived || undefined,
+          columns: b.columns.map((c) => ({ name: c.name, ...(c.done ? { done: true } : {}) })),
+          rows: b.rows.map((r) => r.name),
+          fields: b.fields.map((f) => ({
+            name: fieldName.get(String(f.id)), type: f.type, ...(f.options ? { options: f.options } : {}),
+            ...(f.required ? { required: true } : {}), ...(f.onFace ? { onFace: true } : {}), ...(f.retired ? { retired: true } : {}),
+          })),
+        },
+      };
+      if (!cards) return out;
+      const colName = new Map(b.columns.map((c) => [c.id, c.name]));
+      const rowName = new Map(b.rows.map((r) => [r.id, r.name]));
+      const comments = new Map();
+      for (const m of db.prepare(`SELECT m.card_id, m.actor, m.body, m.created_at FROM comment m JOIN card c ON c.id = m.card_id
+          WHERE c.board_id = ? ORDER BY m.id`).all(b.id)) {
+        if (!comments.has(m.card_id)) comments.set(m.card_id, []);
+        comments.get(m.card_id).push({ actor: m.actor, body: m.body, at: m.created_at });
+      }
+      const rows = db.prepare(`SELECT c.* FROM card c JOIN board_column bc ON bc.id = c.column_id LEFT JOIN board_row br ON br.id = c.row_id
+        WHERE c.board_id = ? ORDER BY c.archived_at IS NOT NULL, bc.position, br.position, c.position, c.id`).all(b.id);
+      out.cards = rows.map((c) => {
+        const fields = {};
+        for (const [fid, v] of Object.entries(JSON.parse(c.fields))) if (fieldName.has(fid)) fields[fieldName.get(fid)] = v;
+        return {
+          id: c.id, title: c.title, column: colName.get(c.column_id), ...(b.rows.length ? { row: rowName.get(c.row_id) ?? null } : {}),
+          ...(c.description ? { description: c.description } : {}), fields,
+          ...(c.external_id ? { externalId: c.external_id } : {}),
+          ...(c.archived_at ? { archived: true, archivedAt: c.archived_at } : {}),
+          createdAt: c.created_at, updatedAt: c.updated_at,
+          ...(comments.has(c.id) ? { comments: comments.get(c.id) } : {}),
+        };
+      });
+      out.counts = { cards: rows.filter((c) => !c.archived_at).length, archived: rows.filter((c) => c.archived_at).length };
+      return out;
     },
 
     // Which board a card is on (for token scope checks), without the rest of the card.
