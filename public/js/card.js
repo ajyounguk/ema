@@ -50,6 +50,8 @@ function input(f, v) {
     case 'image': return `<div class="imgfield"><input class="input" type="url" name="${name}" value="${esc(val)}" placeholder="https://… (a picture's web address)" data-img>
       ${imgHtml(val, 'dimg')}</div>`;
     case 'checkbox': return `<label class="check"><input type="checkbox" name="${name}"${v ? ' checked' : ''}> Yes</label>`;
+    case 'checklist': return `<div class="cl" data-cl="${f.id}"><ul class="clitems">${clItems(v)}</ul>
+      <input class="input cladd" placeholder="Add an item (Enter)" maxlength="300" aria-label="Add an item to ${esc(f.name)}"></div>`;
     case 'select': {
       const opts = [...f.options, ...(v != null && !f.options.includes(v) ? [v] : [])];
       return `<select class="select" name="${name}"><option value="">–</option>${opts.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
@@ -58,8 +60,21 @@ function input(f, v) {
     default: return `<input class="input" name="${name}" value="${esc(val)}" maxlength="1000">`;
   }
 }
+// A checklist: each item a tick (saved straight away), its text, move up / down and remove (saved with Save).
+const clItem = (it) => `<li><input type="checkbox" data-cl-tick${it.done ? ' checked' : ''} aria-label="Done">
+  <input class="input clt${it.done ? ' done' : ''}" value="${esc(it.text)}" maxlength="300" aria-label="Item">
+  <button class="iconbtn" data-clb="up" title="Move up">${I.up}</button><button class="iconbtn" data-clb="down" title="Move down">${I.down}</button>
+  <button class="iconbtn" data-clb="del" title="Remove">${I.close}</button></li>`;
+const clItems = (v) => (v || []).map(clItem).join('');
 function readField(f) {
   const d = $('.drawer');
+  if (f.type === 'checklist') { // a half-typed new item counts too, so Save doesn't lose it
+    const box = d.querySelector(`[data-cl="${f.id}"]`);
+    const items = [...box.querySelectorAll('.clitems li')].map((li) => ({ text: li.querySelector('.clt').value.trim(), done: li.querySelector('[data-cl-tick]').checked }));
+    const extra = box.querySelector('.cladd').value.trim();
+    if (extra) items.push({ text: extra, done: false });
+    return items.filter((it) => it.text);
+  }
   if (f.type === 'multiselect') return [...d.querySelectorAll(`[data-ms="${f.id}"] input:checked`)].map((x) => x.value);
   const el = d.querySelector(`[name="f${f.id}"]`);
   if (f.type === 'checkbox') return el.checked;
@@ -96,7 +111,8 @@ function render() {
   const c = card;
   const opt = (list, sel) => list.map((x) => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
   const retiredWithValues = board.fields.filter((f) => f.retired && c.fields[f.id] != null);
-  const show = (f, v) => (f.type === 'date' ? day(v) : Array.isArray(v) ? v.join(', ') : String(v));
+  const show = (f, v) => (f.type === 'date' ? day(v) : f.type === 'checklist' ? `${v.filter((x) => x.done).length}/${v.length} done`
+    : Array.isArray(v) ? v.join(', ') : String(v));
   document.body.insertAdjacentHTML('beforeend', `<div class="scrim"></div>
   <aside class="drawer" aria-label="Card">
     <div class="dscroll">
@@ -154,6 +170,30 @@ function wire() {
   });
   d.addEventListener('change', update);
   $('.scrim').onclick = close;
+
+  d.addEventListener('keydown', (e) => { // Enter in "add an item" adds it to the list
+    if (e.key !== 'Enter' || !e.target.matches('.cladd')) return;
+    e.preventDefault();
+    const text = e.target.value.trim();
+    if (!text) return;
+    e.target.previousElementSibling.insertAdjacentHTML('beforeend', clItem({ text, done: false }));
+    e.target.value = '';
+    update();
+  });
+  d.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-clb]');
+    if (!btn) return;
+    const li = btn.closest('li');
+    if (btn.dataset.clb === 'del') li.remove();
+    else if (btn.dataset.clb === 'up' && li.previousElementSibling) li.previousElementSibling.before(li);
+    else if (btn.dataset.clb === 'down' && li.nextElementSibling) li.nextElementSibling.after(li);
+    update();
+  });
+  d.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-cl-tick]')) return;
+    e.target.nextElementSibling.classList.toggle('done', e.target.checked);
+    tick(board.fields.find((f) => f.id === Number(e.target.closest('.cl').dataset.cl)));
+  });
 
   d.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
@@ -220,6 +260,7 @@ function restore(keep) {
     const f = board.fields.find((x) => x.id === Number(fid));
     if (f.type === 'multiselect') d.querySelectorAll(`[data-ms="${f.id}"] input`).forEach((x) => { x.checked = (v || []).includes(x.value); });
     else if (f.type === 'checkbox') d.querySelector(`[name="f${f.id}"]`).checked = !!v;
+    else if (f.type === 'checklist') d.querySelector(`[data-cl="${f.id}"] .clitems`).innerHTML = clItems(v);
     else d.querySelector(`[name="f${f.id}"]`).value = v ?? '';
   }
   d.dispatchEvent(new Event('change'));
@@ -234,6 +275,20 @@ async function save() {
     editingDesc = false;
     render();
     toast('Saved');
+    if (!card.archived) loadBoard().catch(() => {});
+  } catch (err) { handle(err); }
+}
+
+// Ticking a checklist item saves that checklist straight away (as it stands in the panel); other edits stay unsaved.
+async function tick(f) {
+  const keep = changes();
+  const value = readField(f);
+  if (keep.fields) { delete keep.fields[f.id]; if (!Object.keys(keep.fields).length) delete keep.fields; }
+  try {
+    await api('PATCH', `cards/${card.id}`, { fields: { [f.id]: value.length ? value : null }, version: card.version });
+    card = await api('GET', `cards/${card.id}`);
+    render();
+    restore(keep);
     if (!card.archived) loadBoard().catch(() => {});
   } catch (err) { handle(err); }
 }

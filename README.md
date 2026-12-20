@@ -102,9 +102,10 @@ icon deletes a card for good, after a confirm.
 - **Rows:** optional. The first row you add takes the cards already on the board. Removing a row that holds cards
   asks where to move them; removing the last row puts them back on a board without rows.
 - **Fields:** what a card holds besides its title and description: text, long text, number, date, select,
-  multi-select, link, image or checkbox. **On card** shows a field on the card face, **Required** makes it mandatory.
+  multi-select, link, image, checkbox or checklist. **On card** shows a field on the card face, **Required** makes it mandatory.
   An **image** field holds a picture's web address (say, a film poster): on the card face it's a thumbnail, sized by
   the board's card size; in the card panel a preview. Ema stores only the address; the browser loads the picture from it. A
+  **checklist** is a list of items to tick: done/total on the card face; in the card panel a tick saves straight away. A
   field's type can't change: **Retire** it (it keeps its values and can be brought back) and add a new one. Only a
   retired field can be deleted. Select options are edited as a comma-separated list; if a change drops options that
   cards hold, Ema asks for each one whether to rename it to one of the new options (the cards follow) or clear it.
@@ -304,7 +305,8 @@ erDiagram
   column and, on a board with rows, one row. Its field values are one JSON object keyed by field id, so renaming a
   field touches no cards; a field's type is fixed once created.
 - **Field types:** text, long text (Markdown), number, date, select, multi-select, link, image (a picture's web
-  address, shown as a thumbnail; Ema stores the address, never the file) and checkbox.
+  address, shown as a thumbnail; Ema stores the address, never the file), checkbox and checklist (a list of
+  `{text, done}` items).
 - **Nothing is overwritten silently:** a card's `version` goes up on every change and a write from an older version
   is refused. Every setup change saves a `board_config` snapshot (for rollback); every change of any kind goes into
   `activity` with its actor. The activity log has no foreign keys, so it outlives what it describes, and ids are

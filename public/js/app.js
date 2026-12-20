@@ -162,6 +162,7 @@ function faceHtml(board, card, stripe) {
       case 'number': return `<span class="meta">${esc(f.name)} <b>${esc(v)}</b></span>`;
       case 'date': return `<span class="meta">${esc(f.name)} <b>${day(v)}</b></span>`;
       case 'checkbox': return v ? `<span class="meta">✓ ${esc(f.name)}</span>` : '';
+      case 'checklist': { const n = v.filter((x) => x.done).length; return `<span class="meta${n === v.length ? ' alldone' : ''}" title="${esc(f.name)}">☑ <b>${n}/${v.length}</b></span>`; }
       case 'url': { let host = v; try { host = new URL(v).hostname; } catch { /* keep */ } return `<span class="meta">${I.link} ${esc(host)}</span>`; }
       default: return `<span class="meta">${esc(String(v).length > 60 ? `${String(v).slice(0, 60)}…` : v)}</span>`;
     }

@@ -99,12 +99,18 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
 
 ### Fields
 
-- Types: text, long text (Markdown), number, date, select (fixed options), multi-select / tags, URL, image, checkbox.
+- Types: text, long text (Markdown), number, date, select (fixed options), multi-select / tags, URL, image, checkbox,
+  checklist.
   Each field: name, type, required or not, options (selects), shown on the card face or only in the card detail.
 - **Image** (19 Dec 2026, migration 005): a picture's web address (http/https), e.g. a film poster. On the card face
   the first image field with a value is a portrait thumbnail (its size follows the board's card size); the card panel shows a preview.
   Ema stores the address only, never the file; the browser loads it directly, with no referrer. Getting the address
   (e.g. from a film database) is the client's job.
+- **Checklist** (20 Dec 2026, migration 007): a list of items to tick, each with its text (up to 300 characters) and
+  done or not; up to 100 items. Stored on the card as `[{text, done}]`; a client may send a plain string for an item
+  not done. On the card face it shows done/total (e.g. ☑ 2/5). In the card panel ticking an item saves it straight
+  away; adding, editing, reordering and removing items are saved with the card. Over MCP the whole list is sent
+  (ticking one = sending it back changed, with the card's version), so there are no per-item tools or ids.
 - **Changing fields on a board with cards** (same rules as the targets in Tickweek): rename freely (fields have a stable
   internal id); delete = **retire** first (hidden, values kept, can be brought back), then delete a retired field
   (asks; values gone); a field's **type is fixed once created** (retire it and add a new one). Over MCP, deleting a

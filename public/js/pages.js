@@ -4,7 +4,7 @@ import { state, shell, go, boardHash } from './app.js';
 import { openCard } from './card.js';
 
 const $ = (s, el = document) => el.querySelector(s);
-const TYPES = { text: 'Text', longtext: 'Long text', number: 'Number', date: 'Date', select: 'Select', multiselect: 'Multi-select', url: 'Link', image: 'Image', checkbox: 'Checkbox' };
+const TYPES = { text: 'Text', longtext: 'Long text', number: 'Number', date: 'Date', select: 'Select', multiselect: 'Multi-select', url: 'Link', image: 'Image', checkbox: 'Checkbox', checklist: 'Checklist' };
 const splitOpts = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
 
 // ================= settings =================

@@ -61,13 +61,14 @@ const tasks = core.createBoard(A, {
     { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], onFace: true },
     { name: 'Due', type: 'date', onFace: true },
     { name: 'Effort', type: 'select', options: ['S', 'M', 'L'], onFace: true },
+    { name: 'Steps', type: 'checklist', onFace: true },
   ],
 });
 const task = (column, title, f) => core.createCard(A, tasks.id, { title, column, index: 999, fields: f });
 task('To do', 'Clear the gutters', { Area: 'Garden', Effort: 'M' });
 task('To do', 'Fix the dripping tap', { Area: 'Inside', Effort: 'S' });
 task('This week', 'Book the car service', { Area: 'Car', Due: '2026-12-22', Effort: 'S' });
-task('Doing', 'Paint the shed', { Area: 'Garden', Effort: 'L' });
+task('Doing', 'Paint the shed', { Area: 'Garden', Effort: 'L', Steps: [{ text: 'Buy wood stain', done: true }, { text: 'Sand the panels', done: true }, 'First coat', 'Second coat'] });
 task('Done', 'Replace the smoke alarm battery', { Area: 'Inside', Effort: 'S' });
 
 // ---------- Monitoring findings ----------

@@ -12,8 +12,9 @@ export class CoreError extends Error {
 
 const ACTOR = /^(ui|[a-z0-9][a-z0-9-]{0,39})$/;
 const DEFAULT_COLUMNS = ['To do', 'Doing', 'Done'];
-export const FIELD_TYPES = ['text', 'longtext', 'number', 'date', 'select', 'multiselect', 'url', 'image', 'checkbox'];
+export const FIELD_TYPES = ['text', 'longtext', 'number', 'date', 'select', 'multiselect', 'url', 'image', 'checkbox', 'checklist'];
 export const CARD_SIZES = ['small', 'medium', 'large']; // board-wide: how big cards and their thumbnails are
+export const CHECKLIST_MAX = 100;
 export const EXPORT_FORMAT = 'ema-board';
 export const EXPORT_VERSION = 1; // the export's own format version, independent of the database schema
 export const PAGE = 25;
@@ -192,6 +193,16 @@ export function createCore({ db, now = () => new Date() }) {
       case 'checkbox':
         if (typeof v !== 'boolean') throw bad('must be true or false');
         return v;
+      case 'checklist': { // a list of items, each {text, done}; a plain string is an item not yet done
+        if (!Array.isArray(v)) throw bad('must be a list of items, e.g. [{"text": "Buy hinges", "done": false}]');
+        if (v.length > CHECKLIST_MAX) throw bad(`can have at most ${CHECKLIST_MAX} items`);
+        return v.map((x, i) => {
+          const item = typeof x === 'string' ? { text: x } : x;
+          if (item == null || typeof item !== 'object' || Array.isArray(item)) throw bad(`item ${i + 1} must be text or {text, done}`);
+          if (item.done !== undefined && typeof item.done !== 'boolean') throw bad(`item ${i + 1}: done must be true or false`);
+          return { text: text(item.text, `${f.name} item ${i + 1}`, { required: true, max: 300 }), done: item.done === true };
+        });
+      }
       default: throw bad('unknown type');
     }
   }

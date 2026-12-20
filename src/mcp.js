@@ -18,7 +18,7 @@ delete. Ema stores and shows; judgement (what to add, when to close something) i
 const ref = z.union([z.number().int().positive(), z.string().min(1)]);
 const boardArg = ref.describe('Board id or name');
 const cardArg = z.number().int().positive().describe('Card id');
-const fieldsArg = z.record(z.string(), z.any()).describe('Field values by field name, e.g. {"Priority": "High"}; null clears one');
+const fieldsArg = z.record(z.string(), z.any()).describe('Field values by field name, e.g. {"Priority": "High"}; null clears one. A checklist is the whole list, e.g. {"Steps": [{"text": "Buy hinges", "done": true}, "Hang door"]} (a plain string is an item not done): to tick one, send the list back with it changed');
 
 export function createMcpHandler({ core, version }) {
   return async (req, res) => {
@@ -194,7 +194,7 @@ export function buildServer({ core, token, version }) {
   // config
   const colInput = z.union([z.string(), z.object({ name: z.string(), done: z.boolean().optional() })]);
   const fieldDef = {
-    name: z.string().min(1), type: z.enum(FIELD_TYPES).describe('url: a link; image: a picture\'s web address (e.g. a poster), shown as a thumbnail on the card when on_face'), options: z.array(z.string()).optional().describe('select and multiselect only'),
+    name: z.string().min(1), type: z.enum(FIELD_TYPES).describe('url: a link; image: a picture\'s web address (e.g. a poster), shown as a thumbnail on the card when on_face; checklist: a list of items to tick, shown as done/total on the card when on_face'), options: z.array(z.string()).optional().describe('select and multiselect only'),
     required: z.boolean().optional(), on_face: z.boolean().optional().describe('Show on the card face'),
   };
   const fieldIn = ({ on_face, ...f }) => ({ ...f, ...(on_face !== undefined ? { onFace: on_face } : {}) });
