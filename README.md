@@ -7,8 +7,8 @@ from outside, over MCP.
 
 The name: an *ema* (絵馬) is a small wooden plaque people write a wish on and hang on a board at a shrine.
 
-> **Alpha.** Everything is subject to change, and upgrades won't be backwards compatible until the beta: a new
-> version may need a fresh database. Don't keep anything in it you can't lose.
+> **Alpha.** Features and the MCP tools can still change. The data model was baselined in 0.8: from 0.8 on, an
+> upgrade keeps your boards. A database from before 0.8.0 has to be opened by 0.8.0 first. Keep backups anyway.
 
 **Status:** v0.8.0, alpha. The board app (boards with stages, lanes and
 fields, cards with drag and drop, a card panel, comments, an archive, settings with a history you can roll back), image
@@ -386,13 +386,13 @@ erDiagram
 |---|---|
 | `src/core.js` | Every rule: validation, activity logging, config snapshots, tokens, login and board passwords. Takes the actor first on every call |
 | `src/guard.js` | In-memory wrong-guess throttle and board unlocks (per login session) |
-| `src/db.js` | Opens the database and applies `migrations/NNN-name.sql` in order; refuses a database from a newer version |
+| `src/db.js` | Opens the database and applies the migrations in order from the baseline; refuses a database from a newer version, or from before 0.8.0 |
 | `src/app.js` | Express: `/health`, `/mcp`, the private `/api` (login, board locks), static files |
 | `src/mcp.js` | The MCP server: token check, board scope, tools per access level, names instead of internal ids |
 | `public/js/` | `app.js` (routes, board view, drag and drop), `card.js` (card panel), `pages.js` (settings, archive), `auth.js` (login, unlock, app settings), `tokens.js` (MCP tokens) |
 | `bin/` | Admin scripts run on the server: `reset-login.js`, `clear-board-password.js` |
 | `scripts/demo-seed.js` | Made-up example boards for `npm run demo` |
-| `migrations/` | Numbered SQL migrations. Never edit one that has shipped; add the next number |
+| `migrations/` | `009-baseline.sql` (the whole schema as of 0.8.0; earlier migrations are in the git history up to v0.8.0), then numbered changes. Never edit one that has shipped; add the next number |
 | `public/` | The web UI: plain HTML/JS/CSS, ES modules, no build step |
 | `docs/` | Spec, backlog, changelogs; `screenshots/` for this README (made-up demo data) |
 

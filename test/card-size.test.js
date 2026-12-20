@@ -1,12 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { openDb, closeDb, loadMigrations } from '../src/db.js';
+import { openDb, closeDb } from '../src/db.js';
 import { createCore } from '../src/core.js';
 import { buildServer } from '../src/mcp.js';
-import { legacy } from './legacy.js';
 
 test('card size: a board setting, small by default, versioned and rolled back with the setup', () => {
   const db = openDb(':memory:');
@@ -48,23 +44,4 @@ test('card size over MCP: get_board shows it, update_board sets it (config acces
   assert.equal((await call('update_board', { board: 'Films', card_size: 'large' })).cardSize, 'large');
   assert.equal(core.getBoard('ui', b.id).cardSize, 'large');
   assert.throws(() => server._registeredTools.update_board.inputSchema.parse({ board: 'Films', card_size: 'huge' }));
-});
-
-test('migration 006 keeps every board of a 0.5 database and makes them small', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ema-'));
-  const file = path.join(dir, 'ema.db');
-  let db = openDb(file, { migrations: loadMigrations().slice(0, 5) });
-  const seed = legacy(db);
-  const b = seed.board({ name: 'Films', fields: [{ name: 'Poster', type: 'image', onFace: true }] });
-  seed.card(b, { title: 'Salt Road', fields: { Poster: 'https://images.example.com/p.jpg' } });
-  const BOARD_COLS = 'id, name, purpose, rules, position, archived_at, created_at, updated_at, owner_id'; // as of 0.5
-  const before = db.prepare(`SELECT ${BOARD_COLS} FROM board`).all();
-  closeDb(db);
-  db = openDb(file);
-  const core = createCore({ db });
-  assert.deepEqual(db.prepare(`SELECT ${BOARD_COLS}, card_size FROM board`).all(), before.map((x) => ({ ...x, card_size: 'small' })));
-  assert.equal(core.listCards('ui', b.id).total, 1);
-  assert.deepEqual(db.pragma('foreign_key_check'), []);
-  closeDb(db);
-  fs.rmSync(dir, { recursive: true, force: true });
 });

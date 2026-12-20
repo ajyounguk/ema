@@ -1,11 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { openDb, closeDb, loadMigrations } from '../src/db.js';
+import { openDb, closeDb } from '../src/db.js';
 import { createCore } from '../src/core.js';
-import { legacy } from './legacy.js';
 
 test('users: one default user owns every board and token; shares go with their board', () => {
   const db = openDb(':memory:');
@@ -31,23 +27,4 @@ test('users: one default user owns every board and token; shares go with their b
   const plan = db.prepare('EXPLAIN QUERY PLAN SELECT id FROM activity WHERE card_id = ? ORDER BY id DESC LIMIT 50').all(1);
   assert.match(plan.map((p) => p.detail).join(' '), /activity_card/);
   closeDb(db);
-});
-
-test('migration 004 gives the boards and tokens of a 0.3 database to the default user', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ema-'));
-  const file = path.join(dir, 'ema.db');
-  let db = openDb(file, { migrations: loadMigrations().slice(0, 3) });
-  const seed = legacy(db);
-  const b = seed.board({ name: 'Films' });
-  const t = seed.token('films', 'write', [b.id]);
-  closeDb(db);
-
-  db = openDb(file);
-  const core = createCore({ db });
-  assert.deepEqual(db.pragma('foreign_key_check'), []);
-  assert.equal(db.prepare('SELECT owner_id FROM board WHERE id = ?').get(b.id).owner_id, 1);
-  assert.equal(db.prepare('SELECT user_id FROM token WHERE id = ?').get(t.id).user_id, 1);
-  assert.equal(core.authenticate(t.secret).name, 'films', 'the token still works');
-  closeDb(db);
-  fs.rmSync(dir, { recursive: true, force: true });
 });

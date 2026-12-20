@@ -43,7 +43,7 @@ These are reviewed over time; until then a feature that needs Ema to make a judg
 | Users | **App login** (one user, *arr-style; 20 Dec 2026, for an open-source release) plus an **optional password per board** | See Login and passwords. **Several users and sharing later** (see Users and sharing): the model is in place, with one default user for now |
 | Stack | Node + Express, SQLite (`better-sqlite3`), MCP TypeScript SDK (`@modelcontextprotocol/sdk`), plain HTML/JS/CSS frontend, no build step | JS throughout; small container, easy to hack on |
 | Data | One SQLite file in the `/data` volume; WAL checkpointed on stop | A stopped-container copy is consistent. Backups are the host's job (its container-data backup) |
-| Schema | **Numbered migrations** (`migrations/001-init.sql`, …) applied in order at start-up and recorded in the DB; a database newer than the code is refused | Real data from the first release on; every later release keeps it |
+| Schema | **Numbered migrations** from a **baseline**: `migrations/009-baseline.sql` is the whole schema as of 0.8.0 (migrations 001–009 squashed into it on 20 Dec 2026, when the data model was baselined); later changes are `010-…` and on, applied in order at start-up and recorded in the DB. A database newer than the code is refused; one older than 0.8.0 must be opened by 0.8.0 first | Real data from the baseline on: every later release keeps it, never edits a shipped migration, and upgrades in place |
 | Repo | Public GitHub repo, code only | See Public repo |
 | Image | GitHub Action builds to GHCR on a version tag | Repeatable, roll back by changing the tag |
 | Deploy | Pinned tag + digest, bumped by hand. Never `:latest` | Updates are deliberate |

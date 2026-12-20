@@ -1,11 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { openDb, closeDb, loadMigrations } from '../src/db.js';
+import { openDb } from '../src/db.js';
 import { createCore } from '../src/core.js';
-import { legacy } from './legacy.js';
 
 const setup = () => {
   const core = createCore({ db: openDb(':memory:') });
@@ -42,16 +38,4 @@ test('the colour switch is part of the setup: logged, rolled back and exported',
   const out = core.exportBoard('ui', b.id, { cards: false });
   assert.equal(out.board.fields[0].colour, true);
   assert.equal(out.board.fields[1].colour, undefined);
-});
-
-test('migration 008 leaves existing fields uncoloured', () => {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ema-test-')), 'ema.db');
-  const all = loadMigrations();
-  let db = openDb(file, { migrations: all.filter((m) => m.id < 8) });
-  const b = legacy(db).board({ name: 'Films', fields: [{ name: 'Kind', type: 'select', options: ['Film', 'TV'] }] });
-  closeDb(db);
-  db = openDb(file, { migrations: all });
-  const after = createCore({ db }).getBoard('ui', b.id);
-  assert.deepEqual(after.fields.map((f) => [f.id, f.name, f.colour]), [[b.field.Kind, 'Kind', false]]);
-  closeDb(db);
 });

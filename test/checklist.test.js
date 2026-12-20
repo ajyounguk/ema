@@ -1,11 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { openDb, closeDb, loadMigrations } from '../src/db.js';
+import { openDb } from '../src/db.js';
 import { createCore } from '../src/core.js';
-import { legacy } from './legacy.js';
 
 function setup() {
   const core = createCore({ db: openDb(':memory:') });
@@ -44,27 +40,4 @@ test('checklist values are in the export by field name', () => {
   const out = core.exportBoard('ui', b.id);
   assert.deepEqual(out.board.fields[0], { name: 'Steps', type: 'checklist', onFace: true });
   assert.deepEqual(out.cards[0].fields, { Steps: [{ text: 'First coat', done: false }] });
-});
-
-test('migration 007 keeps every field, its id and the id counter', () => {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ema-test-')), 'ema.db');
-  const all = loadMigrations();
-  const before = all.filter((m) => m.id < 7);
-  let db = openDb(file, { migrations: before });
-  const seed = legacy(db);
-  const b = seed.board({ name: 'Films', fields: [{ name: 'Poster', type: 'image' }, { name: 'Gone', type: 'text' }] });
-  const cardId = seed.card(b, { title: 'Salt Road', fields: { Poster: 'https://images.example.com/p.jpg' } });
-  const gone = b.field.Gone;
-  seed.retireField(b, 'Gone');
-  seed.deleteField(b, 'Gone');
-  closeDb(db);
-
-  db = openDb(file, { migrations: all });
-  const core = createCore({ db });
-  const after = core.getBoard('ui', b.id);
-  assert.deepEqual(after.fields.map((f) => [f.id, f.name, f.type]), [[b.field.Poster, 'Poster', 'image']]);
-  assert.equal(core.getCard('ui', cardId).fields[b.field.Poster], 'https://images.example.com/p.jpg');
-  const added = core.addField('ui', b.id, { name: 'Steps', type: 'checklist' });
-  assert.ok(added.fields.at(-1).id > gone, 'a deleted field\'s id is not reused');
-  closeDb(db);
 });

@@ -8,9 +8,9 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 - **Small (18 Dec):** the image workflow warns that `docker/metadata-action@v5` targets Node 20 (deprecated on GitHub
   runners); move to its next major when there is one.
 
-- **Next: deploy 0.8.0** (released 20 Dec, see the changelog).
-  Breaks MCP clients (tool and parameter names) and rebuilds tables: back up and rehearse before deploying, then update
-  the clients' instructions. Retake the README screenshots (settings, tokens now in app settings).
+- **Next: release the baseline (0.8.1)**; 0.8.0 is deployed (20 Dec). It changes no schema: the live database opens
+  unchanged. Then update the MCP clients' instructions to the 0.8 names (film-tv first), and retake the README
+  screenshots (stages wording, the login, tokens now in app settings).
 
 - **From the data model review (19 Dec):**
   - `list_cards` can't filter by a field's value (e.g. a select or a date before X); clients page through all cards.

@@ -1,15 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { openDb, closeDb, loadMigrations } from '../src/db.js';
+import { openDb } from '../src/db.js';
 import { createCore, EXPORT_VERSION } from '../src/core.js';
 import { version } from '../src/app.js';
 import { serve } from './web.js';
-import { legacy } from './legacy.js';
 
 const POSTER = 'https://images.example.com/posters/salt-road.jpg';
 
@@ -22,40 +18,6 @@ test('image fields hold a web address, like links', () => {
   assert.throws(() => core.createCard('ui', b.id, { title: 'x', fields: { Poster: 'not a link' } }), /web address/);
   assert.throws(() => core.createCard('ui', b.id, { title: 'x', fields: { Poster: 'data:image/png;base64,AAAA' } }), /http/);
   assert.throws(() => core.updateField('ui', b.id, 'Poster', { type: 'url' }), /can't change/);
-});
-
-test('migration 005 keeps every field, value and id of a 0.4 database, and still never reuses a field id', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ema-'));
-  const file = path.join(dir, 'ema.db');
-  let db = openDb(file, { migrations: loadMigrations().slice(0, 4) });
-  const seed = legacy(db);
-  const b = seed.board({
-    name: 'Films',
-    fields: [{ name: 'Kind', type: 'select', options: ['Film', 'TV'], onFace: true, required: true }, { name: 'Link', type: 'url' }, { name: 'Gone', type: 'text' }],
-  });
-  seed.retireField(b, 'Gone');
-  const cardId = seed.card(b, { title: 'Salt Road', fields: { Kind: 'Film', Link: 'https://example.com/salt-road' } });
-  const goneId = b.field.Gone;
-  seed.deleteField(b, 'Gone'); // the newest field id is now free, and must stay unused
-  const FIELD_COLS = 'id, board_id, name, type, required, options, on_face, position, retired_at'; // as of 0.4 (later migrations add columns)
-  const before = db.prepare(`SELECT ${FIELD_COLS} FROM field ORDER BY id`).all();
-  const config = db.prepare('SELECT board_id, version, actor, at FROM board_config ORDER BY version').all();
-  const values = JSON.parse(db.prepare('SELECT fields FROM card WHERE id = ?').get(cardId).fields);
-  closeDb(db);
-
-  db = openDb(file);
-  const core = createCore({ db });
-  assert.deepEqual(db.pragma('foreign_key_check'), []);
-  assert.deepEqual(db.prepare(`SELECT ${FIELD_COLS} FROM field ORDER BY id`).all(), before);
-  assert.deepEqual(db.prepare('SELECT board_id, version, actor, at FROM board_config ORDER BY version').all(), config);
-  assert.deepEqual(core.getCard('ui', cardId).fields, values);
-  const after = core.addField('ui', b.id, { name: 'Poster', type: 'image', onFace: true });
-  assert.ok(after.fields.find((f) => f.name === 'Poster').id > goneId, 'a deleted field id is not handed out again');
-  assert.ok(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'field_board'").get(), 'the index is back');
-  core.rollbackConfig('ui', b.id, 1); // rollback still matches fields by id
-  assert.equal(core.getBoard('ui', b.id).fields.find((f) => f.name === 'Poster').retired, true);
-  closeDb(db);
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 function filmsBoard(core) {
