@@ -142,3 +142,18 @@ test('mcp: update_field renames a select option on the cards, and asks before dr
   assert.equal((await call(client, 'get_card', { card: c.id })).fields.Service, undefined);
   await client.close();
 });
+
+test('mcp: a select field\'s chip colours: colour_mode and field_colour, and the old colour switch', async () => {
+  const b = core.createBoard('ui', { name: 'Tinted', fields: [{ name: 'Genre', type: 'select', options: ['Drama', 'Comedy'] }] });
+  const t = core.createToken('ui', { name: 'tinted-setup', access: 'config', boards: [b.id] });
+  const client = await connect(t.secret);
+  const fieldOf = async (name) => (await call(client, 'get_board', { board: 'Tinted' })).fields.find((f) => f.name === name);
+  assert.equal((await fieldOf('Genre')).fieldColour, 1);
+  await call(client, 'update_field', { board: 'Tinted', field: 'Genre', colour_mode: 'field', field_colour: 4 });
+  assert.deepEqual(await fieldOf('Genre'), { name: 'Genre', type: 'select', options: ['Drama', 'Comedy'], colourMode: 'field', fieldColour: 4 });
+  await call(client, 'add_field', { board: 'Tinted', name: 'Where', type: 'multiselect', options: ['Streamio'], colour: true });
+  assert.equal((await fieldOf('Where')).colourMode, 'option');
+  assert.equal((await fieldOf('Where')).fieldColour, 1); // 1 is free again
+  assert.match((await call(client, 'update_field', { board: 'Tinted', field: 'Genre', field_colour: 9 })).error, /9|too big|less than/i);
+  await client.close();
+});

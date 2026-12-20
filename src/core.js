@@ -18,7 +18,9 @@ export const FIELD_TYPES = ['text', 'longtext', 'number', 'date', 'select', 'mul
 export const CARD_SIZES = ['small', 'medium', 'large']; // board-wide: how big cards and their thumbnails are
 export const CHECKLIST_MAX = 100;
 export const EXPORT_FORMAT = 'ema-board';
-export const EXPORT_VERSION = 2; // the export's own format version, independent of the database schema (2: stages and lanes)
+export const EXPORT_VERSION = 3; // the export's own format version, independent of the database schema (2: stages and lanes; 3: colour modes)
+export const COLOUR_MODES = ['none', 'option', 'field']; // a select field's chips: grey, a colour per option, or the field's one colour
+export const PALETTE = 7; // palette colours 1-7 (--c1 … --c7 in the UI)
 export const PAGE = 25;
 export const ACCESS = ['read', 'write', 'config']; // a token's access; each level includes the ones before
 // An export with the app version that wrote it, next to the format version (for the reader; not checked on import).
@@ -130,7 +132,7 @@ export function createCore({ db, now = () => new Date() }) {
   function fieldOut(f) {
     return {
       id: f.id, name: f.name, type: f.type, required: !!f.required, options: f.options ? JSON.parse(f.options) : null,
-      onFace: !!f.on_face, colour: !!f.colour, position: f.position, retired: !!f.retired_at,
+      onFace: !!f.on_face, colourMode: f.colour_mode, fieldColour: f.field_colour ?? null, position: f.position, retired: !!f.retired_at,
     };
   }
   function boardRow(boardId) {
@@ -181,12 +183,31 @@ export function createCore({ db, now = () => new Date() }) {
     } else if (input.options != null && input.options.length) {
       throw invalid('only select fields have options');
     }
-    if (input.colour !== undefined) { // colours its options on the card face
-      if (input.colour && type !== 'select' && type !== 'multiselect') throw invalid('only select fields can colour their options');
-      out.colour = input.colour ? 1 : 0;
+    const select = type === 'select' || type === 'multiselect';
+    // How its chips are coloured. `colour` true/false is the switch from before 0.9: per option, or none.
+    const mode = input.colourMode !== undefined ? input.colourMode : input.colour === undefined ? undefined : input.colour ? 'option' : 'none';
+    if (mode !== undefined) {
+      if (!COLOUR_MODES.includes(mode)) throw invalid(`colour mode must be one of ${COLOUR_MODES.join(', ')}`);
+      if (mode !== 'none' && !select) throw invalid('only select fields can colour their chips');
+      out.colour_mode = mode;
+    }
+    if (input.fieldColour != null) {
+      if (!select) throw invalid('only select fields have a field colour');
+      if (!Number.isInteger(input.fieldColour) || input.fieldColour < 1 || input.fieldColour > PALETTE) {
+        throw invalid(`field colour must be a palette colour from 1 to ${PALETTE}`);
+      }
+      out.field_colour = input.fieldColour;
     }
     return out;
   }
+  // A new select field's colour: the first palette colour no other live field on the board has, or round again.
+  const isSelect = (f) => f.type === 'select' || f.type === 'multiselect';
+  function nextColour(used) {
+    for (let c = 1; c <= PALETTE; c++) if (!used.includes(c)) return c;
+    return (used.length % PALETTE) + 1;
+  }
+  const usedColours = (boardId, exceptId) => q.fields.all(boardId)
+    .filter((f) => !f.retired_at && f.id !== exceptId && f.field_colour != null).map((f) => f.field_colour);
 
   function fieldValue(f, v) {
     if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null; // clears the value
@@ -442,9 +463,14 @@ export function createCore({ db, now = () => new Date() }) {
         stages.forEach((n, i) => st.run(boardId, n, i + 1, doneStages[i]));
         const ln = db.prepare('INSERT INTO lane (board_id, name, position) VALUES (?, ?, ?)');
         lanes.forEach((n, i) => ln.run(boardId, n, i + 1));
-        const fld = db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, colour, position)
-          VALUES (@board, @name, @type, @required, @options, @on_face, @colour, @position)`);
-        fields.forEach((f, i) => fld.run({ board: boardId, required: 0, options: null, on_face: 0, colour: 0, ...f, position: i + 1 }));
+        const fld = db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, colour_mode, field_colour, position)
+          VALUES (@board, @name, @type, @required, @options, @on_face, @colour_mode, @field_colour, @position)`);
+        const used = fields.filter((f) => f.field_colour != null).map((f) => f.field_colour);
+        fields.forEach((f, i) => {
+          const fc = f.field_colour ?? (isSelect(f) ? nextColour(used) : null);
+          if (f.field_colour == null && fc != null) used.push(fc);
+          fld.run({ board: boardId, required: 0, options: null, on_face: 0, colour_mode: 'none', ...f, field_colour: fc, position: i + 1 });
+        });
         log(actor, 'board.created', { boardId, detail: { name, stages, lanes } });
         configChanged(actor, boardId, { change: 'created' });
         return boardId;
@@ -628,9 +654,10 @@ export function createCore({ db, now = () => new Date() }) {
       const defs = q.fields.all(b.id);
       if (defs.some((f) => !f.retired_at && f.name.toLowerCase() === def.name.toLowerCase())) throw invalid(`there's already a field called ${def.name}`);
       tx(() => {
-        const newId = Number(db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, colour, position)
-          VALUES (@board, @name, @type, @required, @options, @on_face, @colour, 0)`)
-          .run({ board: b.id, required: 0, options: null, on_face: 0, colour: 0, ...def }).lastInsertRowid);
+        const fieldColour = def.field_colour ?? (isSelect(def) ? nextColour(usedColours(b.id)) : null);
+        const newId = Number(db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, colour_mode, field_colour, position)
+          VALUES (@board, @name, @type, @required, @options, @on_face, @colour_mode, @field_colour, 0)`)
+          .run({ board: b.id, required: 0, options: null, on_face: 0, colour_mode: 'none', ...def, field_colour: fieldColour }).lastInsertRowid);
         reorder('field', b.id, newId, input.position ?? defs.length);
         configChanged(actor, b.id, { change: 'field.added', name: def.name, type: def.type });
       })();
@@ -642,6 +669,7 @@ export function createCore({ db, now = () => new Date() }) {
       const b = boardRow(boardId);
       const f = item('field', b.id, fieldId);
       const def = checkFieldDef(input, f);
+      if (isSelect(f) && def.field_colour === undefined && f.field_colour == null) def.field_colour = nextColour(usedColours(b.id, f.id));
       let optionMap = null;
       if (f.type === 'select' || f.type === 'multiselect') {
         if (def.options !== undefined || input.renameOptions != null) {
@@ -660,7 +688,10 @@ export function createCore({ db, now = () => new Date() }) {
       tx(() => {
         const what = [];
         for (const [k, v] of Object.entries(def)) {
-          if (v !== f[k]) { db.prepare(`UPDATE field SET ${k} = ? WHERE id = ?`).run(v, f.id); what.push(k === 'on_face' ? 'on face' : k); }
+          if (v === f[k]) continue;
+          db.prepare(`UPDATE field SET ${k} = ? WHERE id = ?`).run(v, f.id);
+          const label = { on_face: 'on face', colour_mode: 'colour', field_colour: 'colour' }[k] ?? k;
+          if (!what.includes(label)) what.push(label);
         }
         if (input.position !== undefined) { reorder('field', b.id, f.id, input.position); what.push('moved'); }
         if (input.retired !== undefined && !!input.retired !== !!f.retired_at) {
@@ -752,15 +783,19 @@ export function createCore({ db, now = () => new Date() }) {
             const extra = [...optionUse(b.id, f).keys()].filter((o) => !options.includes(o));
             if (extra.length) { options = [...options, ...extra]; kept.push(...extra.map((o) => `option ${o} of ${f.name}`)); }
           }
+          // A version from before 0.9 has the colour switch (true = per option) and no field colour: the field keeps its own.
           const row = { name: f.name, required: f.required ? 1 : 0, options: options ? JSON.stringify(options) : null,
-            on_face: f.onFace ? 1 : 0, colour: f.colour ? 1 : 0, position: f.position, retired_at: f.retired ? ts() : null };
+            on_face: f.onFace ? 1 : 0, colour_mode: f.colourMode ?? (f.colour ? 'option' : 'none'), field_colour: f.fieldColour ?? null,
+            position: f.position, retired_at: f.retired ? ts() : null };
           if (current.some((c) => c.id === f.id)) {
-            db.prepare(`UPDATE field SET name = @name, required = @required, options = @options, on_face = @on_face, colour = @colour,
+            db.prepare(`UPDATE field SET name = @name, required = @required, options = @options, on_face = @on_face,
+              colour_mode = @colour_mode, field_colour = COALESCE(@field_colour, field_colour),
               position = @position, retired_at = CASE WHEN @retired_at IS NULL THEN NULL ELSE COALESCE(retired_at, @retired_at) END
               WHERE id = @id`).run({ ...row, id: f.id });
           } else {
-            db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, colour, position, retired_at)
-              VALUES (@board, @name, @type, @required, @options, @on_face, @colour, @position, @retired_at)`).run({ ...row, board: b.id, type: f.type });
+            if (row.field_colour == null && isSelect(f)) row.field_colour = nextColour(usedColours(b.id));
+            db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, colour_mode, field_colour, position, retired_at)
+              VALUES (@board, @name, @type, @required, @options, @on_face, @colour_mode, @field_colour, @position, @retired_at)`).run({ ...row, board: b.id, type: f.type });
           }
         }
         renumber('field', b.id);
@@ -1001,7 +1036,8 @@ export function createCore({ db, now = () => new Date() }) {
           lanes: b.lanes.map((x) => x.name),
           fields: b.fields.map((f) => ({
             name: fieldName.get(String(f.id)), type: f.type, ...(f.options ? { options: f.options } : {}),
-            ...(f.required ? { required: true } : {}), ...(f.onFace ? { onFace: true } : {}), ...(f.colour ? { colour: true } : {}),
+            ...(f.required ? { required: true } : {}), ...(f.onFace ? { onFace: true } : {}),
+            ...(f.colourMode !== 'none' ? { colourMode: f.colourMode } : {}), ...(f.fieldColour != null ? { fieldColour: f.fieldColour } : {}),
             ...(f.retired ? { retired: true } : {}),
           })),
         },

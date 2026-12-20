@@ -7,26 +7,10 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 
 - **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested), and retake
   the README screenshots (stages wording, the login, tokens now in app settings). 0.8.2 (long text on the card face)
-  released and deployed 20 Dec.
+  released and deployed 20 Dec. Colour per field built on the branch `colour-per-field` (not released): rehearse
+  migration 010 on a copy of the live DB before deploying; film-tv can then set `colour_mode` / `field_colour`.
 
-- **Do next, 1 of 2 (20 Dec): a colour per field, so each field's chips are always the same colour.** What Andrew meant by
-  colours: every chip of one field shares that field's colour (Streaming: Netflix, Prime, iPlayer all red; Genre all
-  blue), so you can tell at a glance which field a chip belongs to without reading it. What 0.7.0 built instead (the
-  `colour` switch on a select field) gives each **option** its own colour by its place in the list. Keep both, as a
-  colour mode on select and multi-select fields:
-  - **Field** (new): one palette colour for all the field's chips. Picked in the field settings from the palette (no
-    free hex, so chips stay readable in light and dark); a new field gets the next colour not used by another field
-    on the board.
-  - **Per option** (today's behaviour), and **none** (grey chips, the default).
-  - Worth a thought while in there: the per-option mode's colours come from the option's place (7 colours, repeat past
-    7, move on a reorder). Leave as is unless Andrew wants it.
-  - Other field types on the face (text, number, date, checklist) could take a field colour too; settle when building.
-  - Storage: a new migration (`010-…`): the switch becomes a mode plus a colour index on the field; fields with the
-    switch on today become "per option", so nothing changes on upgrade. Part of the setup (versioned, rolled back), in
-    `get_board`, exports and `add_field` / `update_field` over MCP (`film-tv` can set them). Rehearse on a copy of
-    the live DB.
-
-- **Do next, 2 of 2 (UI, 20 Dec): board settings get a sidebar.** The settings page is one long scroll (board, labels, stages, lanes,
+- **Do next (UI, 20 Dec): board settings get a sidebar.** The settings page is one long scroll (board, labels, stages, lanes,
   fields, password, history, archive/delete) and is getting hard to find your way round. Andrew likes the BirdNET-Go
   settings design (his screenshots, open and folded: `docs/local/references/`): a collapsible left sidebar (`«` folds
   it to a narrow rail of icons only, active one on a tinted square, `»` opens it again), groups that expand, Settings

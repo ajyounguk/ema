@@ -179,9 +179,9 @@ function stripeFor(board) {
 const thumbField = (board, card) => board.fields.find((f) => f.type === 'image' && f.onFace && !f.retired && card.fields[f.id] != null);
 export const imgHtml = (src, cls) => `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false">`;
 
-// An option chip: tinted with its option's palette colour when the field colours its options, grey otherwise.
+// An option chip: tinted with the field's one colour, or its option's colour by its place in the list, or grey.
 function chip(f, v) {
-  const i = f.colour ? f.options.indexOf(v) : -1;
+  const i = f.colourMode === 'field' ? (f.fieldColour ?? 1) - 1 : f.colourMode === 'option' ? f.options.indexOf(v) : -1;
   return i < 0 ? `<span class="chip">${esc(v)}</span>` : `<span class="chip tint" style="--chip:${colour(i)}">${esc(v)}</span>`;
 }
 

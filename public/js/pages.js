@@ -6,6 +6,16 @@ import { openCard } from './card.js';
 const $ = (s, el = document) => el.querySelector(s);
 const TYPES = { text: 'Text', longtext: 'Long text', number: 'Number', date: 'Date', select: 'Select', multiselect: 'Multi-select', url: 'Link', image: 'Image', checkbox: 'Checkbox', checklist: 'Checklist' };
 const splitOpts = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
+const PALETTE = 7; // --c1 … --c7
+const COLOUR_MODES = { none: 'Grey', option: 'A colour per option', field: 'The field’s colour' };
+
+// How a select field's chips are coloured, and (for the field's colour) which palette colour: picking a swatch
+// switches to it.
+const colourPicker = (f) => `<select class="select small colourmode" data-act="colourmode" aria-label="Chip colours">
+    ${Object.entries(COLOUR_MODES).map(([k, v]) => `<option value="${k}"${f.colourMode === k ? ' selected' : ''}>${v}</option>`).join('')}
+  </select>
+  <span class="swatches${f.colourMode === 'field' ? '' : ' off'}" role="group" aria-label="Field colour">${Array.from({ length: PALETTE }, (_, i) => i + 1).map((c) => `<button type="button"
+    class="swatch" data-act="swatch" data-c="${c}" style="--sw:var(--c${c})" aria-label="Colour ${c}" aria-pressed="${f.colourMode === 'field' && f.fieldColour === c}"></button>`).join('')}</span>`;
 
 // ================= settings =================
 export async function renderSettings(boardId, keepScroll = false) {
@@ -61,13 +71,13 @@ export async function renderSettings(boardId, keepScroll = false) {
         <input class="input" value="${esc(f.name)}" maxlength="60" aria-label="Field name"${f.retired ? ' disabled' : ''}>
         <span class="type">${TYPES[f.type]}</span>
         ${f.retired ? '' : `<label class="check small"><input type="checkbox" data-act="required"${f.required ? ' checked' : ''}> Required</label>
-        <label class="check small"><input type="checkbox" data-act="face"${f.onFace ? ' checked' : ''}> On card</label>
-        ${f.options ? `<label class="check small" title="Each option a colour on the card"><input type="checkbox" data-act="colour"${f.colour ? ' checked' : ''}> Colour</label>` : ''}`}
+        <label class="check small"><input type="checkbox" data-act="face"${f.onFace ? ' checked' : ''}> On card</label>`}
         ${updown(i, b.fields.length)}
         ${f.retired
           ? `<button class="btn small" data-act="unretire">Bring back</button><button class="btn small danger" data-act="delete">Delete</button>`
           : '<button class="btn small" data-act="retire">Retire</button>'}
-        ${f.options && !f.retired ? `<div class="opts"><span class="small muted">Options</span><input class="input" data-act="options" value="${esc(f.options.join(', '))}" aria-label="Options, comma separated"></div>` : ''}
+        ${f.options && !f.retired ? `<div class="opts"><span class="small muted">Options</span><input class="input" data-act="options" value="${esc(f.options.join(', '))}" aria-label="Options, comma separated"></div>
+        <div class="opts"><span class="small muted">Chips</span>${colourPicker(f)}</div>` : ''}
       </li>`).join('')}</ul>` : ''}
       <form class="addrow" id="add-field">
         <input class="input" name="name" placeholder="New field" maxlength="60" required>
@@ -165,12 +175,14 @@ function wireSettings(b, main) {
         if (act === 'done') run(() => api('PATCH', url(id), { done: e.target.checked }));
         if (act === 'required') run(() => api('PATCH', url(id), { required: e.target.checked }));
         if (act === 'face') run(() => api('PATCH', url(id), { onFace: e.target.checked }));
-        if (act === 'colour') run(() => api('PATCH', url(id), { colour: e.target.checked }));
+        if (act === 'colourmode') run(() => api('PATCH', url(id), { colourMode: e.target.value }));
         if (act === 'options') changeOptions(item, splitOpts(e.target.value), url(id), run);
       });
       li.addEventListener('click', async (e) => {
-        const act = e.target.closest('button')?.dataset.act;
+        const btn = e.target.closest('button');
+        const act = btn?.dataset.act;
         const index = list.indexOf(item);
+        if (act === 'swatch') run(() => api('PATCH', url(id), { colourMode: 'field', fieldColour: Number(btn.dataset.c) }));
         if (act === 'up') run(() => api('PATCH', url(id), { position: index - 1 }));
         if (act === 'down') run(() => api('PATCH', url(id), { position: index + 1 }));
         if (act === 'retire') run(() => api('PATCH', url(id), { retired: true }), `${item.name} retired`);

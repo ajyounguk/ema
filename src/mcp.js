@@ -6,7 +6,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { CoreError, ACCESS, FIELD_TYPES, CARD_SIZES, withVersion } from './core.js';
+import { CoreError, ACCESS, FIELD_TYPES, CARD_SIZES, COLOUR_MODES, PALETTE, withVersion } from './core.js';
 
 const INSTRUCTIONS = `Ema holds kanban boards. A card sits in one stage (its state: moving it to another stage is a
 transition, e.g. Suggested → Watched) and, on a board with lanes, in one lane (a group or kind of card, e.g. Film / TV).
@@ -105,7 +105,8 @@ export function buildServer({ core, token, version }) {
       lanes: b.lanes.length ? b.lanes.map((x) => x.name) : undefined,
       fields: b.fields.filter((f) => !f.retired).map((f) => ({
         name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}),
-        ...(f.required ? { required: true } : {}), ...(f.onFace ? { onFace: true } : {}), ...(f.colour ? { colour: true } : {}),
+        ...(f.required ? { required: true } : {}), ...(f.onFace ? { onFace: true } : {}),
+        ...(f.colourMode && f.colourMode !== 'none' ? { colourMode: f.colourMode } : {}), ...(f.fieldColour != null ? { fieldColour: f.fieldColour } : {}),
       })),
       retiredFields: b.fields.some((f) => f.retired) ? b.fields.filter((f) => f.retired).map((f) => f.name) : undefined,
       configVersion: b.configVersion,
@@ -200,12 +201,20 @@ export function buildServer({ core, token, version }) {
   // config
   const stageInput = z.union([z.string(), z.object({ name: z.string(), done: z.boolean().optional() })]);
   const labelArg = (what) => z.string().max(40).optional().describe(`What this board calls its ${what}, e.g. ${what === 'stages' ? '"Watch status"' : '"Who for"'}; empty for the plain word`);
+  const colourArgs = {
+    colour_mode: z.enum(COLOUR_MODES).optional().describe("select and multiselect only: how the field's chips are coloured on the card face. none: grey (the default); option: each option its own palette colour, by its place in the option list; field: every chip of this field in the field's one colour (field_colour), so you can tell the fields apart at a glance"),
+    field_colour: z.number().int().min(1).max(PALETTE).optional().describe(`select and multiselect only: the field's palette colour, 1-${PALETTE}, used when colour_mode is field. A new select field gets the first colour no other field on the board has`),
+    colour: z.boolean().optional().describe('Deprecated: use colour_mode (true = option, false = none)'),
+  };
   const fieldDef = {
     name: z.string().min(1), type: z.enum(FIELD_TYPES).describe('url: a link; image: a picture\'s web address (e.g. a poster), shown as a thumbnail on the card when on_face; checklist: a list of items to tick, shown as done/total on the card when on_face'), options: z.array(z.string()).optional().describe('select and multiselect only'),
     required: z.boolean().optional(), on_face: z.boolean().optional().describe('Show on the card face'),
-    colour: z.boolean().optional().describe('select and multiselect only: colour each option on the card face (a palette colour by its place in the option list)'),
+    ...colourArgs,
   };
-  const fieldIn = ({ on_face, ...f }) => ({ ...f, ...(on_face !== undefined ? { onFace: on_face } : {}) });
+  const fieldIn = ({ on_face, colour_mode, field_colour, ...f }) => ({
+    ...f, ...(on_face !== undefined ? { onFace: on_face } : {}),
+    ...(colour_mode !== undefined ? { colourMode: colour_mode } : {}), ...(field_colour !== undefined ? { fieldColour: field_colour } : {}),
+  });
   const sizeArg = z.enum(CARD_SIZES).describe('How big cards are for everyone: small (compact, a small thumbnail beside the title), medium (a bigger thumbnail, wider stages) or large (the image across the top of the card, e.g. a poster wall)');
   tool('create_board', 'config', 'Make a board. Write a purpose (what it is for) and rules (how clients should use it).',
     {
@@ -243,13 +252,13 @@ export function buildServer({ core, token, version }) {
   tool('add_field', 'config', 'Add a field to a board. Its type is fixed once created.',
     { board: boardArg, ...fieldDef, position: z.number().int().min(0).optional() },
     ({ board, ...input }) => { const b = boardId(board); core.addField(actor, b, fieldIn(input)); return changed(b); });
-  tool('update_field', 'config', 'Rename a field, change its options, required or on-face flags or position, or retire it (hidden, values kept) and bring it back. The type cannot change. To rename a select option, use rename_options: cards holding the old value get the new one. Leaving out an option that cards still hold needs confirm: true, and clears it from those cards.',
+  tool('update_field', 'config', 'Rename a field, change its options, required or on-face flags, colour or position, or retire it (hidden, values kept) and bring it back. The type cannot change. To rename a select option, use rename_options: cards holding the old value get the new one. Leaving out an option that cards still hold needs confirm: true, and clears it from those cards.',
     {
       board: boardArg, field: ref, name: z.string().min(1).optional(), options: z.array(z.string()).optional(),
       rename_options: z.record(z.string(), z.string()).optional()
         .describe('Old option → new option, e.g. {"Disney+": "Disney Plus"}. Alone it renames in place; with options, each new value must be in that list (so options can be merged)'),
       confirm: z.boolean().optional().describe('Needed to drop options that cards still hold (their values are cleared)'),
-      required: z.boolean().optional(), on_face: z.boolean().optional(), colour: z.boolean().optional(), position: z.number().int().min(0).optional(), retired: z.boolean().optional(),
+      required: z.boolean().optional(), on_face: z.boolean().optional(), ...colourArgs, position: z.number().int().min(0).optional(), retired: z.boolean().optional(),
     },
     ({ board, field, rename_options, ...input }) => {
       const b = boardId(board);

@@ -124,9 +124,15 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
   not done. On the card face it shows done/total (e.g. ☑ 2/5). In the card panel ticking an item saves it straight
   away; adding, editing, reordering and removing items are saved with the card. Over MCP the whole list is sent
   (ticking one = sending it back changed, with the card's version), so there are no per-item tools or ids.
-- **Colour** (20 Dec 2026, migration 008): a switch on a select or multi-select field. When on, each option's chip on
-  the card face is tinted with a palette colour by its place in the option list (rename keeps the colour; reordering
-  options changes it). Off by default. The lead select (stripe, see Web UI) keeps its own look. Part of the setup.
+- **Chip colours** (20 Dec 2026; switch in migration 008, modes in 010): a select or multi-select field has a colour
+  mode for its chips on the card face. **None** (grey, the default); **per option** (each option a palette colour by
+  its place in the option list: rename keeps the colour, reordering options changes it); **field** (every chip of the
+  field in the field's one palette colour, so you can tell at a glance which field a chip belongs to, e.g. all
+  streaming services red, all genres blue). Every select field holds a palette colour (1-7, the palette only, no free
+  hex, so chips stay readable in light and dark), used in field mode; a new one gets the first colour no other live
+  field on the board has, round again past 7. Other field types have no colour: they show their name on the face.
+  The lead select (stripe, see Web UI) keeps its own look. Part of the setup. The `colour` true/false of 0.7-0.8 is
+  still accepted (true = per option), and setup versions saved before it roll back.
 - **Changing fields on a board with cards** (same rules as the targets in Tickweek): rename freely (fields have a stable
   internal id); delete = **retire** first (hidden, values kept, can be brought back), then delete a retired field
   (asks; values gone); a field's **type is fixed once created** (retire it and add a new one). Over MCP, deleting a
@@ -171,8 +177,8 @@ settings (with cards, or the setup only as a template).
 - `format: "ema-board"`, `formatVersion` (the export's own, independent of the database schema; changes only when
   the export's shape does), `emaVersion`, `exportedAt`.
 - `board`: name, purpose, rules, card size, stage and lane labels (when set), stages (with done), lanes, fields
-  (type, options, required, onFace, colour, retired). `formatVersion` 2 since 0.8 (stages and lanes; 1 had columns
-  and rows).
+  (type, options, required, onFace, colourMode, fieldColour, retired). `formatVersion` 3 since 0.9 (colour modes; 2,
+  since 0.8, had stages and lanes and a `colour` switch; 1 had columns and rows).
 - `cards` (unless the setup only): every card, archived ones flagged, in board order (stage, lane, position;
   archived last): id, title, stage, lane, description, fields **by name**, external id, created / updated / archived
   times, comments. A retired field that shares a live field's name is exported as `Name (retired)`.

@@ -60,7 +60,7 @@ test('export: the setup by name, and every card in board order with comments, ar
     stages: [{ name: 'Suggested' }, { name: 'Watched', done: true }],
     lanes: [],
     fields: [
-      { name: 'Kind', type: 'select', options: ['Film', 'TV'], required: true, onFace: true },
+      { name: 'Kind', type: 'select', options: ['Film', 'TV'], required: true, onFace: true, fieldColour: 1 },
       { name: 'Poster', type: 'image', onFace: true },
       { name: 'Note (retired)', type: 'text', retired: true }, // a retired field keeps its place
       { name: 'Note', type: 'longtext' },

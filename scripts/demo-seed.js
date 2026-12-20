@@ -66,7 +66,7 @@ const tasks = core.createBoard(A, {
   fields: [
     { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], onFace: true },
     { name: 'Due', type: 'date', onFace: true },
-    { name: 'Effort', type: 'select', options: ['S', 'M', 'L'], onFace: true, colour: true },
+    { name: 'Effort', type: 'select', options: ['S', 'M', 'L'], onFace: true, colourMode: 'option' },
     { name: 'Steps', type: 'checklist', onFace: true },
   ],
 });
@@ -88,7 +88,7 @@ const fb = core.createBoard(A, {
   stageLabel: 'Triage', laneLabel: 'Severity',
   fields: [
     { name: 'Source', type: 'select', options: ['Nightly', 'Weekly review', 'Storage review', 'Network review', 'Security review'], onFace: true },
-    { name: 'Area', type: 'select', options: ['Storage', 'Backups', 'Network', 'Security', 'Power', 'Containers', 'Monitoring'], onFace: true },
+    { name: 'Area', type: 'select', options: ['Storage', 'Backups', 'Network', 'Security', 'Power', 'Containers', 'Monitoring'], onFace: true, colourMode: 'field' },
     { name: 'Last seen', type: 'date', onFace: true },
     { name: 'Times seen', type: 'number', onFace: true },
     { name: 'First seen', type: 'date' },
