@@ -50,6 +50,11 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   - M3: automations point at stages, but rollback doesn't cover them; settle what a rollback that removes a
     stage does to its automations.
 
+- **To revisit (20 Dec): done stages are muted** (quieter panel tint, grey title, cards at 80% opacity). Andrew asked
+  why Watched and Not for us looked grey; kept as is for now, to reconsider later: muted keeps the active stages in
+  front, but finished cards may deserve equal weight. Options then: show them like any other stage, or a per-board
+  choice.
+
 - **Small (20 Dec): showing the external id on the card face is a per-board choice.** Today every card with an
   external id shows it under the title; on a films board, ids like `tt1234567-s1` are clutter. Add a board setting
   (e.g. `show_external_id`, off by default) like card size: a new migration, versioned and rolled back with the setup,
