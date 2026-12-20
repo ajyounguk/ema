@@ -20,7 +20,7 @@ export const CHECKLIST_MAX = 100;
 export const EXPORT_FORMAT = 'ema-board';
 export const EXPORT_VERSION = 3; // the export's own format version, independent of the database schema (2: stages and lanes; 3: colour modes)
 export const COLOUR_MODES = ['none', 'option', 'field']; // a select field's chips: grey, a colour per option, or the field's one colour
-export const PALETTE = 7; // palette colours 1-7 (--c1 … --c7 in the UI)
+export const PALETTE = 6; // a field's colours, 1-6 (--c1 … --c6 in the UI); --c7 is grey, which is colour mode none
 export const PAGE = 25;
 export const ACCESS = ['read', 'write', 'config']; // a token's access; each level includes the ones before
 // An export with the app version that wrote it, next to the format version (for the reader; not checked on import).

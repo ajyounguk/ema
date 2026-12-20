@@ -1,13 +1,13 @@
 // Ema web UI: routing, the board header and the board view. Card panel: card.js. Settings and archive pages: pages.js.
 // Login, board unlock and the app settings page: auth.js.
 import { api, esc, I, day, toast, fail, dialog } from './util.js';
-import { openCard, closeCard } from './card.js';
+import { openCard, closeCard, newCard } from './card.js';
 import { renderSettings, renderArchive, renderArchivedBoards } from './pages.js';
 import { renderLogin, renderUnlock, renderAppSettings } from './auth.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
-export const state = { auth: null, boards: [], view: null, route: {}, filter: '', quick: null, extra: {} };
+export const state = { auth: null, boards: [], view: null, route: {}, filter: '', extra: {} };
 
 // ---------- theme ----------
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
@@ -58,7 +58,7 @@ async function route() {
     if (listed?.locked && !listed.unlocked) return unlockFirst(listed);
     const key = `${r.page}:${r.board}`;
     if (r.page === 'board' && key === lastKey && state.view && r.card) return openCard(r.card); // keep the board, just open the card
-    if (key !== lastKey) { state.extra = {}; state.quick = null; }
+    if (key !== lastKey) state.extra = {};
     lastKey = key;
     if (r.page !== 'board') { closeCard(); state.view = null; }
     if (r.page === 'settings') return renderSettings(r.board);
@@ -171,7 +171,9 @@ const colour = (i) => `var(--c${(i % COLOURS) + 1})`;
 function stripeFor(board) {
   if (board.lanes.length) return { lane: (laneId) => colour(board.lanes.findIndex((l) => l.id === laneId)) };
   const f = board.fields.find((x) => x.onFace && !x.retired && x.type === 'select');
-  return f ? { field: f, of: (card) => (card.fields[f.id] != null ? colour(f.options.indexOf(card.fields[f.id])) : null) } : {};
+  // The lead select follows its colour mode: the field's colour, a colour per option, or none (a plain stripe and label).
+  const of = (v) => (f.colourMode === 'field' ? colour((f.fieldColour ?? 1) - 1) : f.colourMode === 'option' ? colour(f.options.indexOf(v)) : null);
+  return f ? { field: f, of: (card) => (card.fields[f.id] != null ? of(card.fields[f.id]) : null) } : {};
 }
 
 // The card's thumbnail: the first image field on the card face that has a value. The browser loads it straight from
@@ -244,15 +246,10 @@ function renderBoard() {
     const cellsHtml = stages.map((stage) => {
       const cell = byKey.get(cellKey(stage.id, laneId)) ?? { cards: [], total: 0 };
       const left = cell.total - cell.cards.length;
-      const quick = state.quick && state.quick.stage === stage.id && (state.quick.lane ?? null) === laneId;
-      const form = quick ? `<form class="quick"><input class="input" name="title" placeholder="Card title" maxlength="300" autocomplete="off">
-        <span class="hint">Enter to add, Esc to close</span></form>` : '';
       return `<div class="cell${stage.done ? ' done' : ''}" data-stage="${stage.id}" data-lane="${laneId ?? ''}">
-        ${quick && state.quick.at === 'top' ? form : ''}
         ${cell.cards.map((c) => cardHtml(board, c, stripe)).join('')}
         ${left > 0 ? `<button class="cellbtn more" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-offset="${cell.cards.length}">Show ${Math.min(25, left)} more (${left} left)</button>` : ''}
-        ${quick && state.quick.at === 'end' ? form : ''}
-        ${!stage.done && li === 0 && !quick ? `<button class="cellbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="end">${I.plus} Add a card</button>` : ''}
+        ${!stage.done && li === 0 ? `<button class="cellbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="end">${I.plus} Add a card</button>` : ''}
       </div>`;
     }).join('');
     if (!lane) return `<section class="lane"><div class="cells">${cellsHtml}</div></section>`;
@@ -305,10 +302,9 @@ function wireBoard() {
     if (t.classList.contains('card')) return go(`#/b/${state.view.board.id}/card/${t.dataset.id}`);
     const stage = Number(t.dataset.stage);
     const lane = t.dataset.lane ? Number(t.dataset.lane) : null;
-    if (t.classList.contains('qadd')) {
-      state.quick = { stage, lane, at: t.dataset.at };
-      renderBoard();
-      return $('.quick input')?.focus();
+    if (t.classList.contains('qadd')) { // a new card opens in the card panel, where every field can be filled in
+      const cell = state.view.cells.find((c) => c.stageId === stage && (c.laneId ?? null) === lane);
+      return newCard(state.view.board, { stage, lane, index: t.dataset.at === 'end' ? (cell?.total ?? 0) : 0 });
     }
     if (t.classList.contains('more')) {
       try {
@@ -326,24 +322,6 @@ function wireBoard() {
     if (card && e.key === 'Enter') go(`#/b/${state.view.board.id}/card/${card.dataset.id}`);
   });
 
-  const quick = $('.quick');
-  if (quick) {
-    const input = $('input', quick);
-    quick.onsubmit = async (e) => {
-      e.preventDefault();
-      const title = input.value.trim();
-      if (!title) return;
-      const { stage, lane, at } = state.quick;
-      const cell = state.view.cells.find((c) => c.stageId === stage && (c.laneId ?? null) === lane);
-      try {
-        await api('POST', `boards/${state.view.board.id}/cards`, { title, stage, lane: lane ?? undefined, index: at === 'end' ? (cell?.total ?? 0) : 0 });
-        await loadBoard();
-        $('.quick input')?.focus();
-      } catch (err) { fail(err); }
-    };
-    input.onkeydown = (e) => { if (e.key === 'Escape') { state.quick = null; renderBoard(); } };
-    input.onblur = () => setTimeout(() => { if (state.quick && !input.value.trim() && document.activeElement !== input) { state.quick = null; renderBoard(); } }, 150);
-  }
   wireDrag(board);
 }
 

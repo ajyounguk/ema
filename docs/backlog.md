@@ -10,6 +10,22 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   released and deployed 20 Dec. Colour per field built on the branch `colour-per-field` (not released): rehearse
   migration 010 on a copy of the live DB before deploying; film-tv can then set `colour_mode` / `field_colour`.
 
+- **Do next, own branch after `colour-per-field` merges (20 Dec): a board always has at least one lane.** Andrew found
+  "no lanes" confusing in use: adding the first lane silently pulls every card into it, and a new lane lands far down
+  the page under it. Agreed: every board has one lane or more; **while there's only one, its header is hidden** (the
+  board looks as a lane-less one does today); a second lane is a new empty band, nothing moves, and the first lane's
+  header appears (default name "Main", renamable). Removing the last lane is refused. Migration `011-…`: each
+  lane-less board gets a "Main" lane holding its cards, and `card.lane_id` becomes NOT NULL (table rebuild);
+  rehearse on a copy of the live DB. Drops the null-lane cases in the core, REST (`lane=none`), MCP, export and UI.
+  MCP: `lane` stays optional on `create_card` (first lane), `create_board` makes "Main" when given no lanes. The
+  lead-select stripe applies on a one-lane board, lane colours from two lanes. **Add a card** at the bottom of every
+  lane, not only the first. Update design.md (lanes were optional) and film-tv's notes if its board has no lanes.
+- **Then, own branch (20 Dec): browser tests** (Playwright, a dev dependency; Chromium download locally and in CI).
+  Today's UI bugs (lead select ignoring its colour, Grey doing nothing on it, quick add always failing on a board with
+  a required field) passed all the core/REST/MCP tests because nothing runs the browser. Start with a few journeys
+  on the demo seed: log in; add a card on a board with a required field (new-card panel); set a field's colour and
+  check the chip; the lead-select stripe; add a lane.
+
 - **Do next (UI, 20 Dec): board settings get a sidebar.** The settings page is one long scroll (board, labels, stages, lanes,
   fields, password, history, archive/delete) and is getting hard to find your way round. Andrew likes the BirdNET-Go
   settings design (his screenshots, open and folded: `docs/local/references/`): a collapsible left sidebar (`«` folds

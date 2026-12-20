@@ -85,7 +85,8 @@ that lane's counts, so a tall board stays readable. Stages marked as **done** (R
 ### Cards
 
 - **Add a card** with the **+** by a stage's title (adds at the top) or **Add a card** at the bottom of the first
-  lane: type a title, Enter. It lands in that stage and lane.
+  lane: the card panel opens for the new card, with every field (required ones marked). Type a title and fill in what
+  you need; **Add card** (or Enter in the title) makes it in that stage and lane. Cancel or Esc and nothing is made.
 - **Move a card** by dragging it to another stage or lane, or within a stage to reorder. On a phone (or without a
   mouse), use the stage and lane pickers in the card panel.
 - **Filter** (top right) narrows the cards on screen by text. A stage shows 25 cards at a time; **Show more** loads

@@ -128,10 +128,12 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
   mode for its chips on the card face. **None** (grey, the default); **per option** (each option a palette colour by
   its place in the option list: rename keeps the colour, reordering options changes it); **field** (every chip of the
   field in the field's one palette colour, so you can tell at a glance which field a chip belongs to, e.g. all
-  streaming services red, all genres blue). Every select field holds a palette colour (1-7, the palette only, no free
+  streaming services red, all genres blue). Every select field holds a palette colour (1-6, the palette only, no free
   hex, so chips stay readable in light and dark), used in field mode; a new one gets the first colour no other live
-  field on the board has, round again past 7. Other field types have no colour: they show their name on the face.
-  The lead select (stripe, see Web UI) keeps its own look. Part of the setup. The `colour` true/false of 0.7-0.8 is
+  field on the board has, round again past 6. Other field types have no colour: they show their name on the face.
+  The lead select (stripe, see Web UI) follows its mode too: the field's colour, a colour per option, or none (a
+  plain stripe and label). Before 0.9 it was always per option, so migration 010 sets today's lead selects to per
+  option. Part of the setup. The `colour` true/false of 0.7-0.8 is
   still accepted (true = per option), and setup versions saved before it roll back.
 - **Changing fields on a board with cards** (same rules as the targets in Tickweek): rename freely (fields have a stable
   internal id); delete = **retire** first (hidden, values kept, can be brought back), then delete a retired field
@@ -281,7 +283,8 @@ automations, M3) and `import_board` (backlog).
 ## Web UI
 
 - Board view with stages as columns across and lanes as bands down (no lanes = one band); cards show the title and the
-  fields marked for the card face; drag and drop between cells; quick add per stage; filter on the board.
+  fields marked for the card face; drag and drop between cells; adding a card per stage opens the card panel
+  as a new card (every field, required ones marked; made on Save, nothing on cancel); filter on the board.
 - Switching boards: the board title is a dropdown listing the boards (locked ones with a lock), plus New board and
   Archived boards. No board tabs or sidebar.
 - Card detail: a side panel with stage and lane pickers (named by the board's labels), fields, description, comments, activity (actor on each line)

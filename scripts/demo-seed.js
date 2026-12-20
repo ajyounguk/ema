@@ -25,7 +25,7 @@ const films = core.createBoard(A, {
   stages: ['Suggested', 'Want to watch', 'Watching', { name: 'Watched', done: true }, { name: 'Not for us', done: true }],
   stageLabel: 'Watch status',
   fields: [
-    { name: 'Kind', type: 'select', options: ['Film', 'TV'], onFace: true, required: true },
+    { name: 'Kind', type: 'select', options: ['Film', 'TV'], onFace: true, required: true, colourMode: 'option' },
     { name: 'Poster', type: 'image', onFace: true },
     { name: 'Year', type: 'number', onFace: true },
     { name: 'Where', type: 'text', onFace: true },
@@ -64,7 +64,7 @@ const tasks = core.createBoard(A, {
   purpose: 'Jobs around the house.',
   stages: ['To do', 'This week', 'Doing', { name: 'Done', done: true }],
   fields: [
-    { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], onFace: true },
+    { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], onFace: true, colourMode: 'option' },
     { name: 'Due', type: 'date', onFace: true },
     { name: 'Effort', type: 'select', options: ['S', 'M', 'L'], onFace: true, colourMode: 'option' },
     { name: 'Steps', type: 'checklist', onFace: true },

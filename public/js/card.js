@@ -1,5 +1,6 @@
-// The card panel: edit, move, comment, archive, delete. Every save sends the card's version; if someone else changed
-// the card since it was opened, the save is refused and the panel offers a reload.
+// The card panel: add, edit, move, comment, archive, delete. Every save sends the card's version; if someone else
+// changed the card since it was opened, the save is refused and the panel offers a reload. A new card is only made
+// when it's saved, so its required fields can be filled in first.
 import { api, esc, I, md, when, day, actorHtml, activityText, toast, fail, confirmDialog } from './util.js';
 import { state, go, boardHash, loadBoard, imgHtml } from './app.js';
 
@@ -18,6 +19,15 @@ export async function openCard(id) {
     fail(e);
     go(boardHash(state.route.board));
   }
+}
+// A new card: the panel opens empty in the stage and lane it was added from; Save makes it.
+export function newCard(b, { stage, lane, index }) {
+  board = b;
+  card = { isNew: true, id: null, boardId: b.id, title: '', description: '', externalId: null, fields: {}, stageId: stage,
+    laneId: lane ?? b.lanes[0]?.id ?? null, index, archived: false, version: 0, commentList: [], activity: [] };
+  editingDesc = true;
+  render();
+  $('.drawer .dtitle').focus();
 }
 function removePanel() {
   document.querySelector('.scrim')?.remove();
@@ -116,10 +126,10 @@ function render() {
   document.body.insertAdjacentHTML('beforeend', `<div class="scrim"></div>
   <aside class="drawer" aria-label="Card">
     <div class="dscroll">
-      <div class="dhead"><span>${esc(board.name)}${c.archived ? ' · <b>archived</b>' : ''}</span>
+      <div class="dhead"><span>${esc(board.name)}${c.archived ? ' · <b>archived</b>' : ''}${c.isNew ? ' · <b>new card</b>' : ''}</span>
         <button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
       <div class="conflict"></div>
-      <textarea class="dtitle" rows="1" maxlength="300" aria-label="Title">${esc(c.title)}</textarea>
+      <textarea class="dtitle" rows="1" maxlength="300" aria-label="Title" placeholder="Card title">${esc(c.title)}</textarea>
       <div class="dplace">
         <label>${esc(board.stageLabel || 'Stage')} <select class="select" name="stage"${c.archived ? ' disabled' : ''}>${opt(board.stages, c.stageId)}</select></label>
         ${board.lanes.length ? `<label>${esc(board.laneLabel || 'Lane')} <select class="select" name="lane"${c.archived ? ' disabled' : ''}>${opt(board.lanes, c.laneId)}</select></label>` : ''}
@@ -133,20 +143,22 @@ function render() {
       ${editingDesc
         ? `<textarea class="textarea" name="description" rows="6" placeholder="Markdown: **bold**, *italic*, - lists, [links](https://…)">${esc(c.description)}</textarea>`
         : `<div class="md">${c.description ? md(c.description) : '<p class="muted">No description.</p>'}</div>`}
-      <h4>Comments</h4>
+      ${c.isNew ? '' : `<h4>Comments</h4>
       <ul class="list comments">${c.commentList.map((m) => `<li>${actorHtml(m.actor)} <span class="when">${when(m.at)}</span><p>${esc(m.body)}</p></li>`).join('')}</ul>
       <textarea class="textarea" name="comment" rows="2" placeholder="Add a comment"></textarea>
       <div style="margin-top:6px"><button class="btn small" data-act="comment">Comment</button></div>
       <h4>Activity</h4>
       <ul class="list activity">${c.activity.map((a) => `<li><span class="when">${when(a.at)}</span> ${actorHtml(a.actor)} ${activityText(a)}</li>`).join('')}</ul>
-      <p class="dmeta">Version ${c.version} · created ${when(c.createdAt)} · updated ${when(c.updatedAt)}</p>
+      <p class="dmeta">Version ${c.version} · created ${when(c.createdAt)} · updated ${when(c.updatedAt)}</p>`}
     </div>
-    <div class="dfoot">
+    <div class="dfoot">${c.isNew ? `
+      <button class="btn primary" data-act="save" disabled>Add card</button>
+      <button class="btn" data-act="close">Cancel</button>` : `
       <button class="btn primary" data-act="save" disabled>Save</button>
       <button class="btn" data-act="revert" disabled>Undo changes</button>
       <span class="spacer"></span>
       ${c.archived ? '<button class="btn" data-act="restore">Restore</button>' : '<button class="btn" data-act="archive">Archive</button>'}
-      <button class="iconbtn" data-act="delete" title="Delete card" aria-label="Delete card">${I.trash}</button>
+      <button class="iconbtn" data-act="delete" title="Delete card" aria-label="Delete card">${I.trash}</button>`}
     </div>
   </aside>`);
   wire();
@@ -160,9 +172,10 @@ function wire() {
   title.addEventListener('input', fit);
   title.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
   const update = () => {
-    const on = dirty();
+    const on = card.isNew ? !!$('.dtitle', d).value.trim() : dirty();
     $('[data-act=save]', d).disabled = !on;
-    $('[data-act=revert]', d).disabled = !on;
+    const revert = $('[data-act=revert]', d);
+    if (revert) revert.disabled = !on;
   };
   d.addEventListener('input', (e) => { if (e.target.name !== 'comment') update(); });
   d.addEventListener('change', (e) => { // an image field's preview follows its address
@@ -192,6 +205,7 @@ function wire() {
   d.addEventListener('change', (e) => {
     if (!e.target.matches('[data-cl-tick]')) return;
     e.target.nextElementSibling.classList.toggle('done', e.target.checked);
+    if (card.isNew) return update(); // saved with the new card
     tick(board.fields.find((f) => f.id === Number(e.target.closest('.cl').dataset.cl)));
   });
 
@@ -238,6 +252,7 @@ function wire() {
     const el = $(`[name=${sel}]`, d);
     if (!el) continue;
     el.onchange = async () => {
+      if (card.isNew) { card[`${sel}Id`] = Number(el.value); card.index = undefined; return; } // placed when it's made
       const keep = changes();
       try {
         const moved = await api('POST', `cards/${card.id}/move`, { [sel]: Number(el.value), version: card.version });
@@ -268,6 +283,7 @@ function restore(keep) {
 
 async function save() {
   const body = changes();
+  if (card.isNew) return create(body);
   if (!Object.keys(body).length) return;
   try {
     await api('PATCH', `cards/${card.id}`, { ...body, version: card.version });
@@ -277,6 +293,22 @@ async function save() {
     toast('Saved');
     if (!card.archived) loadBoard().catch(() => {});
   } catch (err) { handle(err); }
+}
+
+async function create(body) {
+  if (!body.title) return $('.drawer .dtitle').focus();
+  const fields = Object.fromEntries(Object.entries(body.fields ?? {}).filter(([, v]) => v != null));
+  try {
+    const made = await api('POST', `boards/${card.boardId}/cards`, {
+      title: body.title, stage: card.stageId, lane: card.laneId ?? undefined, description: body.description,
+      externalId: body.externalId ?? undefined, fields, index: card.index,
+    });
+    toast(made.upserted ? 'A card with that external id was already on the board: updated it instead' : 'Card added');
+    const back = boardHash(card.boardId);
+    closeCard();
+    go(back);
+    loadBoard().catch(() => {});
+  } catch (err) { fail(err); }
 }
 
 // Ticking a checklist item saves that checklist straight away (as it stands in the panel); other edits stay unsaved.
