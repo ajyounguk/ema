@@ -9,6 +9,34 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   the README screenshots (stages wording, the login, tokens now in app settings). 0.8.2 (long text on the card face)
   released and deployed 20 Dec.
 
+- **Do next, 1 of 2 (20 Dec): a colour per field, so each field's chips are always the same colour.** What Andrew meant by
+  colours: every chip of one field shares that field's colour (Streaming: Netflix, Prime, iPlayer all red; Genre all
+  blue), so you can tell at a glance which field a chip belongs to without reading it. What 0.7.0 built instead (the
+  `colour` switch on a select field) gives each **option** its own colour by its place in the list. Keep both, as a
+  colour mode on select and multi-select fields:
+  - **Field** (new): one palette colour for all the field's chips. Picked in the field settings from the palette (no
+    free hex, so chips stay readable in light and dark); a new field gets the next colour not used by another field
+    on the board.
+  - **Per option** (today's behaviour), and **none** (grey chips, the default).
+  - Worth a thought while in there: the per-option mode's colours come from the option's place (7 colours, repeat past
+    7, move on a reorder). Leave as is unless Andrew wants it.
+  - Other field types on the face (text, number, date, checklist) could take a field colour too; settle when building.
+  - Storage: a new migration (`010-…`): the switch becomes a mode plus a colour index on the field; fields with the
+    switch on today become "per option", so nothing changes on upgrade. Part of the setup (versioned, rolled back), in
+    `get_board`, exports and `add_field` / `update_field` over MCP (`film-tv` can set them). Rehearse on a copy of
+    the live DB.
+
+- **Do next, 2 of 2 (UI, 20 Dec): board settings get a sidebar.** The settings page is one long scroll (board, labels, stages, lanes,
+  fields, password, history, archive/delete) and is getting hard to find your way round. Andrew likes the BirdNET-Go
+  settings design (his screenshots, open and folded: `docs/local/references/`): a collapsible left sidebar (`«` folds
+  it to a narrow rail of icons only, active one on a tinted square, `»` opens it again), groups that expand, Settings
+  opening into one entry per section, each with a line icon (General, Interface, Audio… there), a thin guide line down
+  the open group, the open group outlined in the accent colour, the version at the foot. One section shown at a time.
+  **Phone:** as BirdNET-Go does it, the sidebar is hidden behind a burger menu at the left of the top bar, beside the
+  page title, and slides in over the page; the folded rail is desktop only. For Ema: Board → General (name, purpose,
+  rules, card size, labels), Stages, Lanes, Fields, Password, History, Archive & delete; App → Account, Tokens. Mock
+  it up first. Keep deep links (`#/b/3/settings/fields`).
+
 - **From the data model review (19 Dec):**
   - `list_cards` can't filter by a field's value (e.g. a select or a date before X); clients page through all cards.
   - M3: automations point at stages, but rollback doesn't cover them; settle what a rollback that removes a
@@ -20,17 +48,6 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   in exports and `get_board`, settable in board settings and over MCP (`create_board` / `update_board`). The id stays
   editable in the card panel either way. Keep the board Filter matching it when hidden (it matches the card's visible
   text today, so carry the id in a data attribute).
-
-- **UI (20 Dec): board settings get a sidebar.** The settings page is one long scroll (board, labels, stages, lanes,
-  fields, password, history, archive/delete) and is getting hard to find your way round. Andrew likes the BirdNET-Go
-  settings design (his screenshots, open and folded: `docs/local/references/`): a collapsible left sidebar (`«` folds
-  it to a narrow rail of icons only, active one on a tinted square, `»` opens it again), groups that expand, Settings
-  opening into one entry per section, each with a line icon (General, Interface, Audio… there), a thin guide line down
-  the open group, the open group outlined in the accent colour, the version at the foot. One section shown at a time.
-  **Phone:** as BirdNET-Go does it, the sidebar is hidden behind a burger menu at the left of the top bar, beside the
-  page title, and slides in over the page; the folded rail is desktop only. For Ema: Board → General (name, purpose,
-  rules, card size, labels), Stages, Lanes, Fields, Password, History, Archive & delete; App → Account, Tokens. Mock
-  it up first. Keep deep links (`#/b/3/settings/fields`).
 
 - **Then M3:** automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP),
   live updates (board passwords shipped early, in 0.8.0).
