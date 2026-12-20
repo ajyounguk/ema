@@ -5,9 +5,7 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
-- **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested), and retake
-  the README screenshots (stages wording, the login, tokens now in app settings, the colour swatches, the new-card
-  panel, the stage panels). 0.9.0 (colour per field, new cards in the panel) released and deployed 20 Dec (migration
+- **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested). 0.9.0 (colour per field, new cards in the panel) released and deployed 20 Dec (migration
   010 rehearsed on a copy of the live DB first); film-tv can now set `colour_mode` / `field_colour`. 0.9.1 (stage
   panels, UI only) released and deployed 20 Dec.
 
