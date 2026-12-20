@@ -7,8 +7,9 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 
 - **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested), and retake
   the README screenshots (stages wording, the login, tokens now in app settings, the colour swatches, the new-card
-  panel). 0.9.0 (colour per field, new cards in the panel) released and deployed 20 Dec (migration 010
-  rehearsed on a copy of the live DB first); film-tv can now set `colour_mode` / `field_colour`.
+  panel, the stage panels). 0.9.0 (colour per field, new cards in the panel) released and deployed 20 Dec (migration
+  010 rehearsed on a copy of the live DB first); film-tv can now set `colour_mode` / `field_colour`. 0.9.1 (stage
+  panels, UI only) released 20 Dec, not deployed.
 
 - **Do next, own branch after `colour-per-field` merges (20 Dec): a board always has at least one lane.** Andrew found
   "no lanes" confusing in use: adding the first lane silently pulls every card into it, and a new lane lands far down
