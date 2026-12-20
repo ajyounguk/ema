@@ -23,9 +23,14 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 
 - **UI (20 Dec): board settings get a sidebar.** The settings page is one long scroll (board, labels, stages, lanes,
   fields, password, history, archive/delete) and is getting hard to find your way round. Andrew likes the BirdNET-Go
-  settings design: a left sidebar listing the sections, one section shown at a time, the sidebar folding into a menu on a
-  phone. Do the same for board settings, and the app settings (account, tokens) if it fits. Look at BirdNET-Go's settings
-  page again before designing; mock it up first. Keep deep links (`#/b/3/settings/fields`).
+  settings design (his screenshots, open and folded: `docs/local/references/`): a collapsible left sidebar (`«` folds
+  it to a narrow rail of icons only, active one on a tinted square, `»` opens it again), groups that expand, Settings
+  opening into one entry per section, each with a line icon (General, Interface, Audio… there), a thin guide line down
+  the open group, the open group outlined in the accent colour, the version at the foot. One section shown at a time.
+  **Phone:** as BirdNET-Go does it, the sidebar is hidden behind a burger menu at the left of the top bar, beside the
+  page title, and slides in over the page; the folded rail is desktop only. For Ema: Board → General (name, purpose,
+  rules, card size, labels), Stages, Lanes, Fields, Password, History, Archive & delete; App → Account, Tokens. Mock
+  it up first. Keep deep links (`#/b/3/settings/fields`).
 
 - **Then M3:** automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP),
   live updates (board passwords shipped early, in 0.8.0).
