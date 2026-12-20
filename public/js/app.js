@@ -153,12 +153,18 @@ function stripeFor(board) {
 const thumbField = (board, card) => board.fields.find((f) => f.type === 'image' && f.onFace && !f.retired && card.fields[f.id] != null);
 export const imgHtml = (src, cls) => `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false">`;
 
+// An option chip: tinted with its option's palette colour when the field colours its options, grey otherwise.
+function chip(f, v) {
+  const i = f.colour ? f.options.indexOf(v) : -1;
+  return i < 0 ? `<span class="chip">${esc(v)}</span>` : `<span class="chip tint" style="--chip:${colour(i)}">${esc(v)}</span>`;
+}
+
 function faceHtml(board, card, stripe) {
   return board.fields.filter((f) => f.onFace && !f.retired && f.type !== 'image' && card.fields[f.id] != null).map((f) => {
     const v = card.fields[f.id];
     switch (f.type) {
-      case 'select': return `<span class="chip${stripe.field?.id === f.id ? ' lead' : ''}">${esc(v)}</span>`;
-      case 'multiselect': return v.map((x) => `<span class="chip">${esc(x)}</span>`).join('');
+      case 'select': return stripe.field?.id === f.id ? `<span class="chip lead">${esc(v)}</span>` : chip(f, v);
+      case 'multiselect': return v.map((x) => chip(f, x)).join('');
       case 'number': return `<span class="meta">${esc(f.name)} <b>${esc(v)}</b></span>`;
       case 'date': return `<span class="meta">${esc(f.name)} <b>${day(v)}</b></span>`;
       case 'checkbox': return v ? `<span class="meta">✓ ${esc(f.name)}</span>` : '';

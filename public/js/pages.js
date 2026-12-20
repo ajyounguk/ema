@@ -57,7 +57,8 @@ export async function renderSettings(boardId, keepScroll = false) {
         <input class="input" value="${esc(f.name)}" maxlength="60" aria-label="Field name"${f.retired ? ' disabled' : ''}>
         <span class="type">${TYPES[f.type]}</span>
         ${f.retired ? '' : `<label class="check small"><input type="checkbox" data-act="required"${f.required ? ' checked' : ''}> Required</label>
-        <label class="check small"><input type="checkbox" data-act="face"${f.onFace ? ' checked' : ''}> On card</label>`}
+        <label class="check small"><input type="checkbox" data-act="face"${f.onFace ? ' checked' : ''}> On card</label>
+        ${f.options ? `<label class="check small" title="Each option a colour on the card"><input type="checkbox" data-act="colour"${f.colour ? ' checked' : ''}> Colour</label>` : ''}`}
         ${updown(i, b.fields.length)}
         ${f.retired
           ? `<button class="btn small" data-act="unretire">Bring back</button><button class="btn small danger" data-act="delete">Delete</button>`
@@ -135,6 +136,7 @@ function wireSettings(b, main) {
         if (act === 'done') run(() => api('PATCH', url(id), { done: e.target.checked }));
         if (act === 'required') run(() => api('PATCH', url(id), { required: e.target.checked }));
         if (act === 'face') run(() => api('PATCH', url(id), { onFace: e.target.checked }));
+        if (act === 'colour') run(() => api('PATCH', url(id), { colour: e.target.checked }));
         if (act === 'options') changeOptions(item, splitOpts(e.target.value), url(id), run);
       });
       li.addEventListener('click', async (e) => {

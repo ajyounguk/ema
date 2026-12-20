@@ -60,7 +60,7 @@ const tasks = core.createBoard(A, {
   fields: [
     { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], onFace: true },
     { name: 'Due', type: 'date', onFace: true },
-    { name: 'Effort', type: 'select', options: ['S', 'M', 'L'], onFace: true },
+    { name: 'Effort', type: 'select', options: ['S', 'M', 'L'], onFace: true, colour: true },
     { name: 'Steps', type: 'checklist', onFace: true },
   ],
 });

@@ -35,14 +35,15 @@ test('migration 005 keeps every field, value and id of a 0.4 database, and still
   const card = core.createCard('ui', b.id, { title: 'Salt Road', fields: { Kind: 'Film', Link: 'https://example.com/salt-road' } });
   const goneId = b.fields.find((f) => f.name === 'Gone').id;
   core.deleteField('ui', b.id, 'Gone', { confirm: true }); // the newest field id is now free, and must stay unused
-  const before = db.prepare('SELECT * FROM field ORDER BY id').all();
+  const FIELD_COLS = 'id, board_id, name, type, required, options, on_face, position, retired_at'; // as of 0.4 (later migrations add columns)
+  const before = db.prepare(`SELECT ${FIELD_COLS} FROM field ORDER BY id`).all();
   const config = db.prepare('SELECT * FROM board_config ORDER BY version').all();
   closeDb(db);
 
   db = openDb(file);
   core = createCore({ db });
   assert.deepEqual(db.pragma('foreign_key_check'), []);
-  assert.deepEqual(db.prepare('SELECT * FROM field ORDER BY id').all(), before);
+  assert.deepEqual(db.prepare(`SELECT ${FIELD_COLS} FROM field ORDER BY id`).all(), before);
   assert.deepEqual(db.prepare('SELECT * FROM board_config ORDER BY version').all(), config);
   assert.deepEqual(core.getCard('ui', card.id).fields, card.fields);
   const after = core.addField('ui', b.id, { name: 'Poster', type: 'image', onFace: true });

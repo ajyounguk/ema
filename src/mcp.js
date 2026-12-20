@@ -99,7 +99,7 @@ export function buildServer({ core, token, version }) {
       rows: b.rows.length ? b.rows.map((r) => r.name) : undefined,
       fields: b.fields.filter((f) => !f.retired).map((f) => ({
         name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}),
-        ...(f.required ? { required: true } : {}), ...(f.onFace ? { onFace: true } : {}),
+        ...(f.required ? { required: true } : {}), ...(f.onFace ? { onFace: true } : {}), ...(f.colour ? { colour: true } : {}),
       })),
       retiredFields: b.fields.some((f) => f.retired) ? b.fields.filter((f) => f.retired).map((f) => f.name) : undefined,
       configVersion: b.configVersion,
@@ -196,6 +196,7 @@ export function buildServer({ core, token, version }) {
   const fieldDef = {
     name: z.string().min(1), type: z.enum(FIELD_TYPES).describe('url: a link; image: a picture\'s web address (e.g. a poster), shown as a thumbnail on the card when on_face; checklist: a list of items to tick, shown as done/total on the card when on_face'), options: z.array(z.string()).optional().describe('select and multiselect only'),
     required: z.boolean().optional(), on_face: z.boolean().optional().describe('Show on the card face'),
+    colour: z.boolean().optional().describe('select and multiselect only: colour each option on the card face (a palette colour by its place in the option list)'),
   };
   const fieldIn = ({ on_face, ...f }) => ({ ...f, ...(on_face !== undefined ? { onFace: on_face } : {}) });
   const sizeArg = z.enum(CARD_SIZES).describe('How big cards are for everyone: small (compact, a small thumbnail beside the title), medium (a bigger thumbnail, wider columns) or large (the image across the top of the card, e.g. a poster wall)');
@@ -240,7 +241,7 @@ export function buildServer({ core, token, version }) {
       rename_options: z.record(z.string(), z.string()).optional()
         .describe('Old option → new option, e.g. {"Disney+": "Disney Plus"}. Alone it renames in place; with options, each new value must be in that list (so options can be merged)'),
       confirm: z.boolean().optional().describe('Needed to drop options that cards still hold (their values are cleared)'),
-      required: z.boolean().optional(), on_face: z.boolean().optional(), position: z.number().int().min(0).optional(), retired: z.boolean().optional(),
+      required: z.boolean().optional(), on_face: z.boolean().optional(), colour: z.boolean().optional(), position: z.number().int().min(0).optional(), retired: z.boolean().optional(),
     },
     ({ board, field, rename_options, ...input }) => {
       const b = boardId(board);

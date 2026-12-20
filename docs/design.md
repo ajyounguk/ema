@@ -111,6 +111,9 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
   not done. On the card face it shows done/total (e.g. ☑ 2/5). In the card panel ticking an item saves it straight
   away; adding, editing, reordering and removing items are saved with the card. Over MCP the whole list is sent
   (ticking one = sending it back changed, with the card's version), so there are no per-item tools or ids.
+- **Colour** (20 Dec 2026, migration 008): a switch on a select or multi-select field. When on, each option's chip on
+  the card face is tinted with a palette colour by its place in the option list (rename keeps the colour; reordering
+  options changes it). Off by default. The lead select (stripe, see Web UI) keeps its own look. Part of the setup.
 - **Changing fields on a board with cards** (same rules as the targets in Tickweek): rename freely (fields have a stable
   internal id); delete = **retire** first (hidden, values kept, can be brought back), then delete a retired field
   (asks; values gone); a field's **type is fixed once created** (retire it and add a new one). Over MCP, deleting a

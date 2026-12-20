@@ -105,7 +105,8 @@ icon deletes a card for good, after a confirm.
   multi-select, link, image, checkbox or checklist. **On card** shows a field on the card face, **Required** makes it mandatory.
   An **image** field holds a picture's web address (say, a film poster): on the card face it's a thumbnail, sized by
   the board's card size; in the card panel a preview. Ema stores only the address; the browser loads the picture from it. A
-  **checklist** is a list of items to tick: done/total on the card face; in the card panel a tick saves straight away. A
+  **checklist** is a list of items to tick: done/total on the card face; in the card panel a tick saves straight away.
+  **Colour** on a select or multi-select field tints each option's chip on the card face with its own colour. A
   field's type can't change: **Retire** it (it keeps its values and can be brought back) and add a new one. Only a
   retired field can be deleted. Select options are edited as a comma-separated list; if a change drops options that
   cards hold, Ema asks for each one whether to rename it to one of the new options (the cards follow) or clear it.

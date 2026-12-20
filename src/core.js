@@ -103,7 +103,7 @@ export function createCore({ db, now = () => new Date() }) {
   function fieldOut(f) {
     return {
       id: f.id, name: f.name, type: f.type, required: !!f.required, options: f.options ? JSON.parse(f.options) : null,
-      onFace: !!f.on_face, position: f.position, retired: !!f.retired_at,
+      onFace: !!f.on_face, colour: !!f.colour, position: f.position, retired: !!f.retired_at,
     };
   }
   function boardRow(boardId) {
@@ -151,6 +151,10 @@ export function createCore({ db, now = () => new Date() }) {
       }
     } else if (input.options != null && input.options.length) {
       throw invalid('only select fields have options');
+    }
+    if (input.colour !== undefined) { // colours its options on the card face
+      if (input.colour && type !== 'select' && type !== 'multiselect') throw invalid('only select fields can colour their options');
+      out.colour = input.colour ? 1 : 0;
     }
     return out;
   }
@@ -411,7 +415,11 @@ export function createCore({ db, now = () => new Date() }) {
         rows.forEach((n, i) => row.run(boardId, n, i + 1));
         const fld = db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, position)
           VALUES (@board, @name, @type, @required, @options, @on_face, @position)`);
-        fields.forEach((f, i) => fld.run({ board: boardId, required: 0, options: null, on_face: 0, ...f, position: i + 1 }));
+        // colour is set only when on, so this insert also works on a pre-008 schema (migration tests).
+        fields.forEach(({ colour, ...f }, i) => {
+          const id = fld.run({ board: boardId, required: 0, options: null, on_face: 0, ...f, position: i + 1 }).lastInsertRowid;
+          if (colour) db.prepare('UPDATE field SET colour = 1 WHERE id = ?').run(id);
+        });
         log(actor, 'board.created', { boardId, detail: { name, columns, rows } });
         configChanged(actor, boardId, { change: 'created' });
         return boardId;
@@ -593,9 +601,9 @@ export function createCore({ db, now = () => new Date() }) {
       const defs = q.fields.all(b.id);
       if (defs.some((f) => !f.retired_at && f.name.toLowerCase() === def.name.toLowerCase())) throw invalid(`there's already a field called ${def.name}`);
       tx(() => {
-        const newId = Number(db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, position)
-          VALUES (@board, @name, @type, @required, @options, @on_face, 0)`)
-          .run({ board: b.id, required: 0, options: null, on_face: 0, ...def }).lastInsertRowid);
+        const newId = Number(db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, colour, position)
+          VALUES (@board, @name, @type, @required, @options, @on_face, @colour, 0)`)
+          .run({ board: b.id, required: 0, options: null, on_face: 0, colour: 0, ...def }).lastInsertRowid);
         reorder('field', b.id, newId, input.position ?? defs.length);
         configChanged(actor, b.id, { change: 'field.added', name: def.name, type: def.type });
       })();
@@ -717,14 +725,14 @@ export function createCore({ db, now = () => new Date() }) {
             if (extra.length) { options = [...options, ...extra]; kept.push(...extra.map((o) => `option ${o} of ${f.name}`)); }
           }
           const row = { name: f.name, required: f.required ? 1 : 0, options: options ? JSON.stringify(options) : null,
-            on_face: f.onFace ? 1 : 0, position: f.position, retired_at: f.retired ? ts() : null };
+            on_face: f.onFace ? 1 : 0, colour: f.colour ? 1 : 0, position: f.position, retired_at: f.retired ? ts() : null };
           if (current.some((c) => c.id === f.id)) {
-            db.prepare(`UPDATE field SET name = @name, required = @required, options = @options, on_face = @on_face,
+            db.prepare(`UPDATE field SET name = @name, required = @required, options = @options, on_face = @on_face, colour = @colour,
               position = @position, retired_at = CASE WHEN @retired_at IS NULL THEN NULL ELSE COALESCE(retired_at, @retired_at) END
               WHERE id = @id`).run({ ...row, id: f.id });
           } else {
-            db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, position, retired_at)
-              VALUES (@board, @name, @type, @required, @options, @on_face, @position, @retired_at)`).run({ ...row, board: b.id, type: f.type });
+            db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, colour, position, retired_at)
+              VALUES (@board, @name, @type, @required, @options, @on_face, @colour, @position, @retired_at)`).run({ ...row, board: b.id, type: f.type });
           }
         }
         renumber('field', b.id);
@@ -961,7 +969,8 @@ export function createCore({ db, now = () => new Date() }) {
           rows: b.rows.map((r) => r.name),
           fields: b.fields.map((f) => ({
             name: fieldName.get(String(f.id)), type: f.type, ...(f.options ? { options: f.options } : {}),
-            ...(f.required ? { required: true } : {}), ...(f.onFace ? { onFace: true } : {}), ...(f.retired ? { retired: true } : {}),
+            ...(f.required ? { required: true } : {}), ...(f.onFace ? { onFace: true } : {}), ...(f.colour ? { colour: true } : {}),
+            ...(f.retired ? { retired: true } : {}),
           })),
         },
       };
