@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { openDb, closeDb, loadMigrations } from '../src/db.js';
 import { createCore } from '../src/core.js';
+import { legacy } from './legacy.js';
 
 const setup = () => {
   const core = createCore({ db: openDb(':memory:') });
@@ -47,10 +48,10 @@ test('migration 008 leaves existing fields uncoloured', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ema-test-')), 'ema.db');
   const all = loadMigrations();
   let db = openDb(file, { migrations: all.filter((m) => m.id < 8) });
-  const b = createCore({ db }).createBoard('ui', { name: 'Films', fields: [{ name: 'Kind', type: 'select', options: ['Film', 'TV'] }] });
+  const b = legacy(db).board({ name: 'Films', fields: [{ name: 'Kind', type: 'select', options: ['Film', 'TV'] }] });
   closeDb(db);
   db = openDb(file, { migrations: all });
   const after = createCore({ db }).getBoard('ui', b.id);
-  assert.deepEqual(after.fields.map((f) => [f.id, f.name, f.colour]), [[b.fields[0].id, 'Kind', false]]);
+  assert.deepEqual(after.fields.map((f) => [f.id, f.name, f.colour]), [[b.field.Kind, 'Kind', false]]);
   closeDb(db);
 });

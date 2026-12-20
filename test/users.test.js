@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { openDb, closeDb, loadMigrations } from '../src/db.js';
 import { createCore } from '../src/core.js';
+import { legacy } from './legacy.js';
 
 test('users: one default user owns every board and token; shares go with their board', () => {
   const db = openDb(':memory:');
@@ -36,13 +37,13 @@ test('migration 004 gives the boards and tokens of a 0.3 database to the default
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ema-'));
   const file = path.join(dir, 'ema.db');
   let db = openDb(file, { migrations: loadMigrations().slice(0, 3) });
-  let core = createCore({ db });
-  const b = core.createBoard('ui', { name: 'Films' });
-  const t = core.createToken('ui', { name: 'films', access: 'write', boards: [b.id] });
+  const seed = legacy(db);
+  const b = seed.board({ name: 'Films' });
+  const t = seed.token('films', 'write', [b.id]);
   closeDb(db);
 
   db = openDb(file);
-  core = createCore({ db });
+  const core = createCore({ db });
   assert.deepEqual(db.pragma('foreign_key_check'), []);
   assert.equal(db.prepare('SELECT owner_id FROM board WHERE id = ?').get(b.id).owner_id, 1);
   assert.equal(db.prepare('SELECT user_id FROM token WHERE id = ?').get(t.id).user_id, 1);

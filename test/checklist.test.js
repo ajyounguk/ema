@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { openDb, closeDb, loadMigrations } from '../src/db.js';
 import { createCore } from '../src/core.js';
+import { legacy } from './legacy.js';
 
 function setup() {
   const core = createCore({ db: openDb(':memory:') });
@@ -50,19 +51,19 @@ test('migration 007 keeps every field, its id and the id counter', () => {
   const all = loadMigrations();
   const before = all.filter((m) => m.id < 7);
   let db = openDb(file, { migrations: before });
-  let core = createCore({ db });
-  const b = core.createBoard('ui', { name: 'Films', fields: [{ name: 'Poster', type: 'image' }, { name: 'Gone', type: 'text' }] });
-  const card = core.createCard('ui', b.id, { title: 'Salt Road', fields: { Poster: 'https://images.example.com/p.jpg' } });
-  const gone = b.fields[1].id;
-  core.updateField('ui', b.id, gone, { retired: true });
-  core.deleteField('ui', b.id, gone, { confirm: true });
+  const seed = legacy(db);
+  const b = seed.board({ name: 'Films', fields: [{ name: 'Poster', type: 'image' }, { name: 'Gone', type: 'text' }] });
+  const cardId = seed.card(b, { title: 'Salt Road', fields: { Poster: 'https://images.example.com/p.jpg' } });
+  const gone = b.field.Gone;
+  seed.retireField(b, 'Gone');
+  seed.deleteField(b, 'Gone');
   closeDb(db);
 
   db = openDb(file, { migrations: all });
-  core = createCore({ db });
+  const core = createCore({ db });
   const after = core.getBoard('ui', b.id);
-  assert.deepEqual(after.fields.map((f) => [f.id, f.name, f.type]), [[b.fields[0].id, 'Poster', 'image']]);
-  assert.equal(core.getCard('ui', card.id).fields[b.fields[0].id], 'https://images.example.com/p.jpg');
+  assert.deepEqual(after.fields.map((f) => [f.id, f.name, f.type]), [[b.field.Poster, 'Poster', 'image']]);
+  assert.equal(core.getCard('ui', cardId).fields[b.field.Poster], 'https://images.example.com/p.jpg');
   const added = core.addField('ui', b.id, { name: 'Steps', type: 'checklist' });
   assert.ok(added.fields.at(-1).id > gone, 'a deleted field\'s id is not reused');
   closeDb(db);

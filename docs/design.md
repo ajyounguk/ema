@@ -7,7 +7,7 @@ Agreed 18 Dec 2026 in a design interview, then a grilling the same day. This is 
 
 A self-hosted kanban board for any kind of ticket: films and TV to watch, jobs around the house, findings from
 monitoring jobs that need a look, and later others. Each board is configured for the kind of ticket it holds: its
-columns, rows, fields, rules and automations. A built-in MCP server lets AI assistants and scheduled agents read and
+stages, lanes, fields, rules and automations. A built-in MCP server lets AI assistants and scheduled agents read and
 work the boards, e.g. a conversation about films ends with the picks on the films board.
 
 ## Why build it
@@ -18,9 +18,9 @@ AI client, or fire instructions for one, and none is designed around MCP as the 
 
 ## Principles
 
-**The boards are dumb.** Ema stores and shows; it doesn't think. Boards, columns, rows, cards, fields, comments, an
+**The boards are dumb.** Ema stores and shows; it doesn't think. Boards, stages, lanes, cards, fields, comments, an
 activity log, and each board's purpose and rules as plain text. The only things it *does* are mechanical: fire a
-webhook when a card enters a column, and hand stored instructions to whoever asks.
+webhook when a card enters a stage, and hand stored instructions to whoever asks.
 
 **The intelligence lives outside**, in the clients that call Ema over MCP: assistant sessions, scheduled agents,
 monitoring jobs. Deciding what to recommend, de-duplicating findings, closing a finding when it clears, reminding
@@ -40,7 +40,7 @@ These are reviewed over time; until then a feature that needs Ema to make a judg
 | Platform | One Docker container: web UI + MCP server, on a home server | One thing to run; one database |
 | Access | LAN + VPN only, **no port forward** | No new attack surface; MCP clients are on the LAN/VPN |
 | Transport | Plain HTTP for now | HTTPS can come later from a reverse proxy without a rewrite |
-| Users | Single user, no login for now; **optional password per board** | See Passwords. **Several users with logins later** (see Users and sharing): the model is in place, with one default user for now |
+| Users | **App login** (one user, *arr-style; 20 Dec 2026, for an open-source release) plus an **optional password per board** | See Login and passwords. **Several users and sharing later** (see Users and sharing): the model is in place, with one default user for now |
 | Stack | Node + Express, SQLite (`better-sqlite3`), MCP TypeScript SDK (`@modelcontextprotocol/sdk`), plain HTML/JS/CSS frontend, no build step | JS throughout; small container, easy to hack on |
 | Data | One SQLite file in the `/data` volume; WAL checkpointed on stop | A stopped-container copy is consistent. Backups are the host's job (its container-data backup) |
 | Schema | **Numbered migrations** (`migrations/001-init.sql`, …) applied in order at start-up and recorded in the DB; a database newer than the code is refused | Real data from the first release on; every later release keeps it |
@@ -65,8 +65,8 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
 - **One core, two thin front doors.** Every rule lives in the core: validation, version checks, field retire/delete,
   activity logging, firing automations, live events. The REST API (for the UI) and the MCP server are adapters over it
   with no logic of their own.
-- **Every core call carries an actor**: `ui`, or the name of the MCP token. From the first milestone, before MCP
-  exists, so nothing changes shape when it arrives.
+- **Every core call carries an actor**: the client (`ui`, or the name of the MCP token) and the user (the logged-in
+  user, or the token's user). From the first milestone, before MCP exists, so nothing changes shape when it arrives.
 - **MCP is the only interface for anything outside Ema.** The REST API is the UI's private API: not documented as a
   contract, free to change.
 
@@ -77,24 +77,35 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
 - **Name, purpose, rules.** Purpose = one or two lines on what the board is for. Rules = free text on how to use it
   (what a good card looks like, what not to add, how to name things). MCP returns both first, so the board itself says
   how it should be used; nothing board-specific is hard-coded in the MCP server.
-- **Columns** (the stages, e.g. To do → Doing → Done): add, rename, reorder, remove. At least one. Removing a column
-  that still has cards asks where they go. A column can be marked **done** (Done, Watched, Won't fix): shown muted, and
-  it tells clients which columns finish a card.
-- **Rows** (swimlanes, e.g. Warnings / Info / Recommendations): none, one or several; add, rename, reorder, remove.
-  A board with no rows is a plain kanban. A row is a property of the card, set by whoever creates or moves it (new
-  cards default to the first row); it is not worked out from a field. Adding the first row puts every card in it;
-  removing the last takes them out again; removing any other row with cards asks where they go.
+- **Stages and lanes** (20 Dec 2026, migration 009; were columns and rows, renamed everywhere: UI, REST, MCP, export,
+  database). The two directions of a board mean different things:
+  - a **stage** is a card's **state**, and moving it to another stage is a **transition** (To do → Doing → Done,
+    Suggested → Watched). Shown as columns, left to right;
+  - a **lane** is a **group or kind** of card that it mostly keeps (Film / TV, Warnings / Info). Shown as bands across.
+  
+  The test for a board's setup: if a card changes it often, it's a stage; if rarely, a lane; if it's only a label to
+  read or filter on, a select field.
+- **Stages**: add, rename, reorder, remove. At least one. Removing a stage that still has cards asks where they go. A
+  stage can be marked **done** (Done, Watched, Won't fix): shown muted, and it tells clients which stages finish a card.
+- **Lanes**: none, one or several; add, rename, reorder, remove. A board with no lanes is a plain kanban. A lane is a
+  property of the card, set by whoever creates or moves it (new cards default to the first lane); it is not worked out
+  from a field. Adding the first lane puts every card in it; removing the last takes them out again; removing any other
+  lane with cards asks where they go.
+- **Labels**: a board may name its stages and its lanes (up to 40 characters each, e.g. "Watch status" and "Who for";
+  empty for the plain words). Shown in settings and on the card panel's pickers, and given to clients in `get_board`, so
+  a client knows what a move means without reading the rules. Part of the setup.
 - **Fields**: the board's ticket type. One kind of ticket per board; a field list per board rather than shared ticket
   types (a board can be exported as a template to reuse its setup).
 - **Card size** (19 Dec 2026, migration 006): small, medium or large, for everyone who opens the board. Small is the
-  compact look (a 40px thumbnail beside the title); medium has a 72px thumbnail and wider columns (at least 280px);
-  large puts the image across the top of the card (a poster wall) with columns of at least 320px. Part of the setup:
+  compact look (a 40px thumbnail beside the title); medium has a 72px thumbnail and wider stages (at least 280px);
+  large puts the image across the top of the card (a poster wall) with stages of at least 320px. Part of the setup:
   versioned, rolled back and exported with it.
-- **Automations**, **password**: see below.
+- **Automations**, **password**: see below (Login and passwords).
 - Archive a board (hidden, kept) or delete it (asks first). Board config changes are versioned and can be rolled back:
-  the name, purpose, rules, columns, rows and fields go back as they were; columns and rows added since are removed if
-  empty and kept if they hold cards; fields added since are retired; cards stay where they are.
-- Columns, rows and fields can be named by id or by name in calls (names are case-insensitive), so clients needn't
+  the name, purpose, rules, card size, labels, stages, lanes and fields go back as they were; stages and lanes added
+  since are removed if empty and kept if they hold cards; fields added since are retired; cards stay where they are.
+  The board password is not part of the setup.
+- Stages, lanes and fields can be named by id or by name in calls (names are case-insensitive), so clients needn't
   look ids up first.
 
 ### Fields
@@ -125,19 +136,24 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
 ### Card
 
 - Title (always), description (Markdown), the board's fields.
-- Column, row (if the board has rows), position in its cell (drag to reorder; new cards go to the top).
-- **External id** (optional, unique per board): a client's own key, e.g. a finding id. Creating a card with an
-  external id that exists updates that card instead, so clients can re-send without duplicates.
+- Stage, lane (if the board has lanes), position in its cell (drag to reorder; new cards go to the top).
+- **External id** (optional, unique per board): a client's own key, one it can work out again without storing a
+  mapping (an IMDb id, a finding id), so not a random GUID. Set by the client; a card made in the UI has none unless
+  typed in. Creating a card with an external id that exists updates that card instead, so clients can re-send without
+  duplicates. **An archived card stays archived** when its id is re-sent (20 Dec 2026): it is updated, the reply says
+  `archived: true`, and a given stage or lane is not applied; restoring it is the client's call (a returning finding
+  should come back, a film already put away shouldn't). Matching cards that have no external id (e.g. by title) is
+  the client's job too.
 - **Version**: goes up on every change. A change made from an older version is refused ("this card changed since you
   opened it, reload"), for the UI and MCP alike, so nobody overwrites anybody.
 - Comments, created / updated times, archived flag. Links and image addresses only, no attachments or uploads.
 - Delete a card (asks first; over MCP needs an explicit confirm). Archiving is the usual way to put one away.
 
-### Long columns and the archive
+### Long stages and the archive
 
-- A column shows its first 25 cards and "show 25 more (n left)". Nothing moves.
+- A stage shows its first 25 cards and "show 25 more (n left)". Nothing moves.
 - **Archive per board:** archived cards leave the board but stay in the board's archive view (search, restore).
-  Archiving is done by hand (a card, or "archive cards in this column older than N days" as a button) or by a client
+  Archiving is done by hand (a card, or "archive cards in this stage older than N days" as a button) or by a client
   over MCP. Ema never archives by itself.
 
 ### Activity log
@@ -152,40 +168,58 @@ settings (with cards, or the setup only as a template).
 
 - `format: "ema-board"`, `formatVersion` (the export's own, independent of the database schema; changes only when
   the export's shape does), `emaVersion`, `exportedAt`.
-- `board`: name, purpose, rules, columns (with done), rows, fields (type, options, required, onFace, retired).
-- `cards` (unless the setup only): every card, archived ones flagged, in board order (column, row, position;
-  archived last): id, title, column, row, description, fields **by name**, external id, created / updated / archived
+- `board`: name, purpose, rules, card size, stage and lane labels (when set), stages (with done), lanes, fields
+  (type, options, required, onFace, colour, retired). `formatVersion` 2 since 0.8 (stages and lanes; 1 had columns
+  and rows).
+- `cards` (unless the setup only): every card, archived ones flagged, in board order (stage, lane, position;
+  archived last): id, title, stage, lane, description, fields **by name**, external id, created / updated / archived
   times, comments. A retired field that shares a live field's name is exported as `Name (retired)`.
-- Not in it: the activity log, the setup history, card versions, tokens, image files (only their addresses).
+- Not in it: the activity log, the setup history, card versions, tokens, the board password, image files (only their
+  addresses).
 - **Import** comes later (backlog), designed against real exports: cards matched on external id.
 
-## Passwords
+## Login and passwords
 
-- Any board can have a password, set and cleared in the UI only (never over MCP). Stored as a salted `scrypt` hash
-  (`node:crypto`).
-- Entering it unlocks that board for the browser session (cookie, idle timeout). A locked board shows only its name in
-  the board list.
-- MCP tokens are scoped by board instead (below), so a client can be given a locked board.
-- Over plain HTTP on the LAN this keeps out casual eyes. It is not real security.
+Agreed 20 Dec 2026 (to build with the stages and lanes refactor, backlog). Light but safe: enforced on the server,
+with its limits stated in the README.
+
+- **App login**, like Radarr and Sonarr: one user (the default user) with a username and password, set on the first
+  visit (an existing install too). Always required, including from local addresses (behind Docker's port mapping
+  "local" can't be trusted). A session cookie (random, HttpOnly, SameSite=Strict) lasts 30 days and renews while in
+  use; logout in the header. Every REST route except login and `/health` needs a session.
+- **Board passwords**, inside the login: any board can have one, set and cleared in the UI only (never over MCP).
+  Entering it unlocks that board for the session (idle timeout); a locked board shows only its name, with a lock, in
+  the board list, and every REST route touching it (cards, settings, export, activity) is refused until unlocked.
+  Changing the password ends its unlocks.
+- Passwords are stored as salted `scrypt` hashes (`node:crypto`). Wrong guesses are slowed (a delay each, a pause
+  after 5). Unlocks live in memory: a restart locks the boards again.
+- **Forgotten:** a script run inside the container resets the login or clears a board's password.
+- **MCP tokens** are unaffected (like *arr API keys): scoped by board, so a client can be given a locked board.
+- **Limits:** plain HTTP, so anyone capturing LAN or VPN traffic sees passwords and data; no encryption at rest
+  (whoever reads the database file or a backup sees everything); a token for every board reads locked ones too.
 
 ## Users and sharing
 
-The model is in place; logins and sharing are not built yet, so there is **one default user** (19 Dec 2026).
+The model is in place and the default user has a login (0.8); more users and sharing are not built yet, so there is
+**one user** (20 Dec 2026).
 
 - **Several users, each with a login**, each owning a set of boards.
 - **The owner shares a board** with other users and can take it back at any time. A user a board is shared with
   **works its cards** (add, edit, move, comment, archive) but **can't change the board itself** (name, purpose, rules,
-  columns, rows, fields, history, rollback, archive, delete) or share it on, and can **leave** it.
+  stages, lanes, fields, history, rollback, archive, delete) or share it on, and can **leave** it.
 - **Model (migration 004):** a `user` table (name, login and `scrypt` hash, both empty until logins exist; users are
   disabled, never deleted); `board.owner_id`; `board_member` (board, user, the member's own order, who shared it,
   when; goes with its board); `token.user_id`. The default user (id 1) owns every board and token, through the column
   defaults, until the core sets them.
-- **Still to build:** logins and sessions; a sharing UI; the core taking the calling user and checking it (a member
+- **Still to build:** more users (adding them, each with a login); a sharing UI; the core taking the calling user and checking it (a member
   gets the card tools only; a token never sees more than its user's boards, owned or shared, within its own scope);
   board lists per user (the owner's order is `board.position`, a member's is in `board_member`); board names resolved
   within what the caller can see; the activity actor as user plus client (e.g. a user via the `films` token), with a
   migration giving the existing log to the default user.
-- Board passwords (below) would mostly be overtaken by logins.
+- Board passwords stay alongside logins: they lock a board inside a logged-in browser.
+- **In place since 0.8 (migration 009):** the app login for the default user, sessions, and the user next to the
+  client on every change (`user_id` on `activity`, `comment`, `board_config`; the actor stays the client: `ui` or a
+  token's name).
 
 ## MCP tokens
 
@@ -195,7 +229,7 @@ The model is in place; logins and sharing are not built yet, so there is **one d
   revoked name can be reused (same client, new secret).
 - Each token is **scoped**: which boards (every board, or a list) and an access level: **read** (boards, cards,
   activity), **write** (also cards: add, edit, move, comment, archive, delete) or **config** (also boards: create,
-  change, archive, columns, rows, fields, history and rollback). A token only gets the tools its level allows, and
+  change, archive, stages, lanes, fields, history and rollback). A token only gets the tools its level allows, and
   boards outside its list answer "not found". A board created by a list-scoped config token joins its list.
 - The activity log names the token, so it shows which client did what. "Last used" is noted at most once a minute.
 - Ids are never reused (`AUTOINCREMENT`, migration 002), so a deleted board's id can't pass its history, or a token's
@@ -203,7 +237,7 @@ The model is in place; logins and sharing are not built yet, so there is **one d
 
 ## Automations
 
-A trigger is **a card entering a column** (optionally only in a given row); creating a card in a column counts as
+A trigger is **a card entering a stage** (optionally only in a given lane); creating a card in a stage counts as
 entering it. Whoever moved the card, the same automations fire.
 
 | Action | What happens |
@@ -223,46 +257,50 @@ within a second. Together with card versions, nothing is silently overwritten.
 
 Stateless (a fresh server per request, JSON responses, POST only), so nothing to resume or expire. The server's
 instructions tell the client to read `get_board` (purpose and rules) before writing, to use external ids, and to send
-card versions; they end with the token's own name, access and boards. Boards are named by id or name; columns, rows
+card versions, explain stages (states) and lanes (groups), and say an archived card stays archived when its external
+id is re-sent; they end with the token's own name, access and boards. Boards are named by id or name; stages, lanes
 and fields too; card fields are read and written **by name** (Ema stores them by field id).
 
 | Access | Tools |
 |---|---|
-| read | `list_boards` (purpose, counts), `get_board` (purpose, rules, columns with done flags and counts, rows, fields), `list_cards` (column, row, text, updated since, archived; paged), `get_card` (with comments and recent activity), `get_activity` (per board or across its boards, since a time), `export_board` (above) |
-| write | `create_card` (with an external id already on the board: updates, and moves if a column or row is given), `update_card` (needs the version), `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (needs `confirm: true`) |
-| config | `create_board`, `update_board` (name, purpose, rules, card size), `archive_board`, `restore_board`, `add_/update_/remove_column`, `add_/update_/remove_row`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`), `get_board_history`, `rollback_board` |
+| read | `list_boards` (purpose, counts), `get_board` (purpose, rules, labels, stages with done flags and counts, lanes, fields), `list_cards` (stage, lane, text, updated since, archived; paged), `get_card` (with comments and recent activity), `get_activity` (per board or across its boards, since a time), `export_board` (above) |
+| write | `create_card` (with an external id already on the board: updates, and moves if a stage or lane is given, unless archived), `update_card` (needs the version), `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (needs `confirm: true`) |
+| config | `create_board`, `update_board` (name, purpose, rules, card size, labels), `archive_board`, `restore_board`, `add_/update_/remove_stage`, `add_/update_/remove_lane`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`), `get_board_history`, `rollback_board` |
 
-Not over MCP: tokens, passwords, deleting a board. Still to come: `list_instructions` / `ack_instruction` (with
+Not over MCP: tokens, the login, board passwords, deleting a board. Tokens bypass the login and board passwords. Still to come: `list_instructions` / `ack_instruction` (with
 automations, M3) and `import_board` (backlog).
 
 ## Web UI
 
-- Board view with columns across and rows down (no rows = one band); cards show the title and the fields marked for the
-  card face; drag and drop between cells; quick add per column; filter on the board.
+- Board view with stages as columns across and lanes as bands down (no lanes = one band); cards show the title and the
+  fields marked for the card face; drag and drop between cells; quick add per stage; filter on the board.
 - Switching boards: the board title is a dropdown listing the boards (locked ones with a lock), plus New board and
   Archived boards. No board tabs or sidebar.
-- Card detail: a side panel with column and row pickers, fields, description, comments, activity (actor on each line)
+- Card detail: a side panel with stage and lane pickers (named by the board's labels), fields, description, comments, activity (actor on each line)
   and any pending instruction.
-- Board settings: purpose, card size, rules, columns, rows, fields, export, automations, password. Tokens page.
-- Archive view per board. Works on a phone (one column per screen, swipe between them), light and dark.
-- **Look: compact** (picked from three mockups, 18 Dec 2026). A thin top bar (name, Tokens, light/dark), then the board
-  header (title dropdown, purpose, filter, Archive, Settings). Column titles bold and in sentence case with a count;
-  thin column dividers; cards with a 1px border, square-ish corners and a 3px colour stripe on the left (the card's row
-  on a board with rows, otherwise a select field such as Film / TV). **On a board with rows**, each row has its own
-  header line (row name, then the column titles with that row's counts), which stays at the top while you scroll
-  through that row; rows are separated by a thick divider. Done columns are muted. System font, one blue accent.
+- Board settings: purpose, card size, rules, labels, stages, lanes, fields, history, export, password, automations,
+  archive or delete. **App settings** (from the login name in the top bar): the account (change password, log out) and
+  the MCP tokens.
+- Login page (first visit: set up the login), unlock page for a board with a password, a Lock button on an unlocked one.
+- Archive view per board. Works on a phone (one stage per screen, swipe between them), light and dark.
+- **Look: compact** (picked from three mockups, 18 Dec 2026). A thin top bar (name, login name for app settings, light/dark), then the board
+  header (title dropdown, purpose, filter, Archive, Settings). Stage titles bold and in sentence case with a count;
+  thin dividers between stages; cards with a 1px border, square-ish corners and a 3px colour stripe on the left (the
+  card's lane on a board with lanes, otherwise a select field such as Film / TV). **On a board with lanes**, each lane
+  has its own header line (lane name, then the stage titles with that lane's counts), which stays at the top while you
+  scroll through that lane; lanes are separated by a thick divider. Done stages are muted. System font, one blue accent.
 
 ## Public repo
 
 Code only. No real board data in any tracked file, screenshot or test: the database, exports and anything with real
-cards are git-ignored. Examples stay generic: a "Films & TV to watch" or "Tasks" board is fine as a shape (columns,
-rows, fields), but demo and screenshot data uses made-up titles and tasks, never real ones.
+cards are git-ignored. Examples stay generic: a "Films & TV to watch" or "Tasks" board is fine as a shape (stages,
+lanes, fields), but demo and screenshot data uses made-up titles and tasks, never real ones.
 
 ## Example boards
 
 Shapes only. The real boards are set up after the first deploy, in the UI or over MCP, and are not in the code.
 
-| Board | Columns | Rows | Fields | Automations |
+| Board | Stages | Lanes | Fields | Automations |
 |---|---|---|---|---|
 | Films & TV to watch | Suggested → Want to watch → Watching → Watched · Not for us | none | kind (Film / TV), year, where to watch, recommended by, why, rating, verdict | Watched → instruction: ask for a rating and a verdict |
 | Tasks | To do → This week → Doing → Done | none | area, due, effort (S / M / L), notes | none |
@@ -277,5 +315,5 @@ UI first, with MCP soon after (the core is built for it from the start):
 | M0 | Mockups (2–3 looks, a films board and a findings board) → pick one. Scaffold: repo, Express, migrations, core with actors, `/health`, Dockerfile |
 | M1 | The board app by hand: boards, columns, rows, fields, cards, comments, pagination, archive, activity log. GitHub repo + GHCR action; **first deploy** |
 | M2 | MCP server + named, scoped tokens (done 19 Dec 2026, v0.3.0) |
-| M3 | Passwords, automations (webhook, instruction), live updates + card versions in the UI |
+| M3 | Automations (webhook, instruction), live updates + card versions in the UI (login and passwords moved to 0.8.0, 20 Dec) |
 | M4 | Real boards set up; first clients connected |

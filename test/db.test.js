@@ -18,7 +18,7 @@ test('a fresh database gets every migration, recorded in order', () => {
   const db = openDb(':memory:');
   assert.deepEqual(applied(db).map((m) => m.name), loadMigrations().map((m) => m.name));
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name);
-  for (const t of ['board', 'board_column', 'board_row', 'field', 'card', 'comment', 'board_config', 'activity']) {
+  for (const t of ['board', 'stage', 'lane', 'field', 'card', 'comment', 'board_config', 'activity', 'user', 'session', 'token']) {
     assert.ok(tables.includes(t), `table ${t}`);
   }
 });

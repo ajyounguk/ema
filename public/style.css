@@ -94,13 +94,13 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .colhead .n { background: var(--chip-bg); color: var(--muted); border-radius: 4px; padding: 0 6px; font-size: 11.5px; font-weight: 600; }
 .colhead .qadd { margin-left: auto; width: 26px; height: 26px; }
 .lane { min-width: var(--minw); }
-.has-rows .lane + .lane { border-top: 3px solid var(--line-strong); }
+.has-lanes .lane + .lane { border-top: 3px solid var(--line-strong); }
 .lanetop { position: sticky; top: 0; z-index: 3; background: var(--bg); }
 .lanehead { position: sticky; left: 0; display: inline-flex; align-items: center; gap: 8px; padding: 14px 6px 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--lane); }
 .lanehead .n { color: var(--muted); font-weight: 500; }
 .cell { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-right: 1px solid var(--line); min-height: 44px; min-width: 0; }
 .cell:last-child { border-right: 0; }
-.board:not(.has-rows) .cell { min-height: calc(100dvh - 160px); }
+.board:not(.has-lanes) .cell { min-height: calc(100dvh - 160px); }
 .cell.drop { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .dropline { height: 3px; border-radius: 2px; background: var(--accent); margin: -2px 0; }
 
@@ -238,7 +238,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .board { padding: 0 12px 70px; }
   .colheads, .cells { grid-template-columns: repeat(var(--ncols), calc(100vw - 48px)); }
   .colhead, .cell { scroll-snap-align: start; }
-  .board:not(.has-rows) .cell { min-height: 50vh; }
+  .board:not(.has-lanes) .cell { min-height: 50vh; }
   .dfields { grid-template-columns: 1fr; gap: 2px; }
   .dfields > label { margin-top: 6px; }
 }
@@ -259,3 +259,16 @@ fieldset.scope label.check, .form fieldset.scope label.check { display: inline-f
 .secretrow { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
 .secretrow .tok { flex: 1; padding: 6px 8px; background: var(--chip-bg); border-radius: 4px; word-break: break-all; user-select: all; }
 .snippet { background: var(--chip-bg); border-radius: 4px; padding: 8px 10px; font-family: var(--mono); font-size: 12px; overflow-x: auto; margin: 0 0 10px; user-select: all; }
+
+/* login, setup and board unlock: a small box in the middle */
+.authbox { max-width: 360px; margin: 10vh auto; padding: 22px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.authbox .brand { margin-bottom: 14px; }
+.authbox h2 { font-size: 17px; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+.authbox .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+.form .error { color: var(--danger); margin: 0; min-height: 1em; }
+.form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 600px) { .form .two { grid-template-columns: 1fr; } }
+/* app settings: the tokens page sits under the account section */
+.pagehead { font-size: 15px; margin: 22px 0 10px; }
+.embedded > .page { padding: 0; max-width: none; }
+.menu .n svg { vertical-align: -2px; margin-right: 4px; }

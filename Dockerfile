@@ -16,6 +16,7 @@ COPY package.json ./
 COPY src ./src
 COPY migrations ./migrations
 COPY public ./public
+COPY bin ./bin
 VOLUME /data
 EXPOSE 3000
 HEALTHCHECK --interval=60s --timeout=5s --start-period=10s \

@@ -57,7 +57,7 @@ test('mcp: no token, a bad token or GET are refused', async () => {
 test('mcp: a write token works its boards by name, signs its changes, and cannot see other boards', async () => {
   const films = core.createBoard('ui', {
     name: 'Films', purpose: 'To watch', rules: 'One card per title.',
-    columns: ['Suggested', { name: 'Watched', done: true }],
+    stages: ['Suggested', { name: 'Watched', done: true }],
     fields: [{ name: 'Kind', type: 'select', options: ['Film', 'TV'], onFace: true }, { name: 'Year', type: 'number' }],
   });
   const secret = core.createBoard('ui', { name: 'Secret plans' });
@@ -66,28 +66,28 @@ test('mcp: a write token works its boards by name, signs its changes, and cannot
 
   const tools = (await client.listTools()).tools.map((x) => x.name);
   assert.ok(tools.includes('create_card') && tools.includes('get_board'));
-  assert.ok(!tools.includes('create_board') && !tools.includes('add_column'), 'no config tools for a write token');
+  assert.ok(!tools.includes('create_board') && !tools.includes('add_stage'), 'no config tools for a write token');
 
   assert.deepEqual((await call(client, 'list_boards')).map((b) => b.name), ['Films']);
   const board = await call(client, 'get_board', { board: 'films' });
   assert.equal(board.rules, 'One card per title.');
-  assert.deepEqual(board.columns, [{ name: 'Suggested', cards: 0 }, { name: 'Watched', done: true, cards: 0 }]);
+  assert.deepEqual(board.stages, [{ name: 'Suggested', cards: 0 }, { name: 'Watched', done: true, cards: 0 }]);
   assert.match((await call(client, 'get_board', { board: secret.id })).error, /not_found/);
   assert.match((await call(client, 'get_board', { board: 'Secret plans' })).error, /not_found/);
 
   const card = await call(client, 'create_card', { board: 'Films', title: 'Salt Road', fields: { kind: 'Film', Year: 2024 }, external_id: 'tt1' });
-  assert.deepEqual([card.column, card.fields], ['Suggested', { Kind: 'Film', Year: 2024 }]);
-  const again = await call(client, 'create_card', { board: films.id, title: 'Salt Road', fields: { Year: 2025 }, external_id: 'tt1', column: 'Watched' });
+  assert.deepEqual([card.stage, card.fields], ['Suggested', { Kind: 'Film', Year: 2024 }]);
+  const again = await call(client, 'create_card', { board: films.id, title: 'Salt Road', fields: { Year: 2025 }, external_id: 'tt1', stage: 'Watched' });
   assert.equal(again.id, card.id);
   assert.equal(again.upserted, true);
-  assert.equal(again.column, 'Watched');
+  assert.equal(again.stage, 'Watched');
   assert.match((await call(client, 'update_card', { card: card.id, version: card.version, title: 'Stale' })).error, /conflict/);
-  const moved = await call(client, 'move_card', { card: card.id, column: 'suggested' });
+  const moved = await call(client, 'move_card', { card: card.id, stage: 'suggested' });
   await call(client, 'comment_card', { card: card.id, body: 'Recommended by a friend' });
   const got = await call(client, 'get_card', { card: card.id });
   assert.equal(got.commentList[0].actor, 'films');
   assert.ok(got.version > moved.version - 1);
-  assert.equal((await call(client, 'list_cards', { board: 'Films', column: 'Suggested' })).total, 1);
+  assert.equal((await call(client, 'list_cards', { board: 'Films', stage: 'Suggested' })).total, 1);
   assert.match((await call(client, 'delete_card', { card: card.id, confirm: false })).error ?? '', /confirm|Invalid|literal|expected/i);
 
   const other = core.createCard('ui', secret.id, { title: 'hidden' });
@@ -109,18 +109,18 @@ test('mcp: a read token has read tools only; a config token can build a board an
   const seed = core.createBoard('ui', { name: 'Seed' });
   const builder = await connect(core.createToken('ui', { name: 'builder', access: 'config', boards: [seed.id] }).secret);
   const made = await call(builder, 'create_board', {
-    name: 'Findings', purpose: 'Things to look at', columns: ['New', { name: 'Resolved', done: true }],
-    rows: ['Warnings', 'Info'], fields: [{ name: 'Source', type: 'text', on_face: true }],
+    name: 'Findings', purpose: 'Things to look at', stages: ['New', { name: 'Resolved', done: true }],
+    lanes: ['Warnings', 'Info'], fields: [{ name: 'Source', type: 'text', on_face: true }],
   });
-  assert.deepEqual(made.rows, ['Warnings', 'Info']);
+  assert.deepEqual(made.lanes, ['Warnings', 'Info']);
   assert.equal(made.fields[0].onFace, true);
-  await call(builder, 'add_column', { board: 'Findings', name: 'Waiting', position: 1 });
-  await call(builder, 'update_column', { board: 'Findings', column: 'waiting', name: 'Parked' });
-  const card = await call(builder, 'create_card', { board: 'Findings', title: 'Disk warning', row: 'Info', column: 'Parked' });
-  assert.match((await call(builder, 'remove_column', { board: 'Findings', column: 'Parked' })).error, /moveTo|cards/);
-  const after = await call(builder, 'remove_column', { board: 'Findings', column: 'Parked', move_to: 'New' });
-  assert.deepEqual(after.columns.map((c) => c.name), ['New', 'Resolved']);
-  assert.equal((await call(builder, 'get_card', { card: card.id })).column, 'New');
+  await call(builder, 'add_stage', { board: 'Findings', name: 'Waiting', position: 1 });
+  await call(builder, 'update_stage', { board: 'Findings', stage: 'waiting', name: 'Parked' });
+  const card = await call(builder, 'create_card', { board: 'Findings', title: 'Disk warning', lane: 'Info', stage: 'Parked' });
+  assert.match((await call(builder, 'remove_stage', { board: 'Findings', stage: 'Parked' })).error, /moveTo|cards/);
+  const after = await call(builder, 'remove_stage', { board: 'Findings', stage: 'Parked', move_to: 'New' });
+  assert.deepEqual(after.stages.map((c) => c.name), ['New', 'Resolved']);
+  assert.equal((await call(builder, 'get_card', { card: card.id })).stage, 'New');
   await call(builder, 'update_field', { board: 'Findings', field: 'Source', retired: true });
   await call(builder, 'delete_field', { board: 'Findings', field: 'Source', confirm: true });
   const history = await call(builder, 'get_board_history', { board: 'Findings' });

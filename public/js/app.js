@@ -1,22 +1,23 @@
 // Ema web UI: routing, the board header and the board view. Card panel: card.js. Settings and archive pages: pages.js.
+// Login, board unlock and the app settings page: auth.js.
 import { api, esc, I, day, toast, fail, dialog } from './util.js';
 import { openCard, closeCard } from './card.js';
 import { renderSettings, renderArchive, renderArchivedBoards } from './pages.js';
-import { renderTokens } from './tokens.js';
+import { renderLogin, renderUnlock, renderAppSettings } from './auth.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
-export const state = { boards: [], view: null, route: {}, filter: '', quick: null, extra: {} };
+export const state = { auth: null, boards: [], view: null, route: {}, filter: '', quick: null, extra: {} };
 
 // ---------- theme ----------
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 document.documentElement.dataset.theme = store.get('ema-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
-// ---------- routes: #/b/3, #/b/3/card/7, #/b/3/settings, #/b/3/archive, #/archived, #/tokens ----------
+// ---------- routes: #/b/3, #/b/3/card/7, #/b/3/settings, #/b/3/archive, #/archived, #/settings (app: account, tokens) ----------
 function parse() {
   const p = location.hash.replace(/^#\/?/, '').split('/');
   if (p[0] === 'archived') return { page: 'archived' };
-  if (p[0] === 'tokens') return { page: 'tokens' };
+  if (p[0] === 'settings' || p[0] === 'tokens') return { page: 'app-settings' };
   if (p[0] === 'b' && /^\d+$/.test(p[1])) {
     const r = { page: 'board', board: Number(p[1]) };
     if (p[2] === 'card' && /^\d+$/.test(p[3])) r.card = Number(p[3]);
@@ -33,6 +34,16 @@ async function route() {
   const r = parse();
   state.route = r;
   try {
+    if (!state.auth?.loggedIn) {
+      state.auth = await api('GET', 'auth');
+      if (!state.auth.loggedIn) {
+        closeCard();
+        await renderLogin(app, state.auth);
+        state.auth = await api('GET', 'auth');
+        lastKey = '';
+        return route();
+      }
+    }
     state.boards = await api('GET', 'boards');
     if (r.page === 'home') {
       const last = Number(store.get('ema-board'));
@@ -41,8 +52,10 @@ async function route() {
       return renderEmpty();
     }
     if (r.page === 'archived') return renderArchivedBoards(shell('Archived boards'));
-    if (r.page === 'tokens') { closeCard(); state.view = null; lastKey = ''; return renderTokens(shell('MCP tokens')); }
+    if (r.page === 'app-settings') { closeCard(); state.view = null; lastKey = ''; return renderAppSettings(shell('Settings'), state.auth); }
     store.set('ema-board', String(r.board));
+    const listed = state.boards.find((b) => b.id === r.board);
+    if (listed?.locked && !listed.unlocked) return unlockFirst(listed);
     const key = `${r.page}:${r.board}`;
     if (r.page === 'board' && key === lastKey && state.view && r.card) return openCard(r.card); // keep the board, just open the card
     if (key !== lastKey) { state.extra = {}; state.quick = null; }
@@ -53,18 +66,31 @@ async function route() {
     await loadBoard(r.board);
     if (r.card) openCard(r.card); else closeCard();
   } catch (e) {
+    if (e.status === 401) return; // logged out: the login page takes over
+    if (e.status === 423) return unlockFirst(state.boards.find((b) => b.id === e.data.boardId) ?? { id: e.data.boardId, name: 'This board' });
     if (e.status === 404) { toast('That board or card no longer exists'); store.set('ema-board', ''); return go('#/'); }
     fail(e);
   }
 }
 addEventListener('hashchange', route);
+// The session is gone (logged out, password changed elsewhere, expired): back to the login page.
+addEventListener('ema:logged-out', () => { state.auth = null; state.view = null; lastKey = ''; closeCard(); route(); });
+
+// A board with a password that this browser hasn't unlocked: ask, then carry on to where we were going.
+async function unlockFirst(board) {
+  closeCard();
+  state.view = null;
+  lastKey = '';
+  await renderUnlock(shell(board.name), board);
+  route();
+}
 
 // ---------- frame ----------
 function topBar() {
   return `<header class="top">
     <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span>Ema<span class="stage"
       title="Alpha: everything is subject to change, and upgrades won't be backwards compatible until the beta">alpha</span></a>
-    <a class="toplink" href="#/tokens" title="MCP tokens">${I.key}<span class="label">Tokens</span></a>
+    <a class="toplink" href="#/settings" title="Settings: your account and MCP tokens">${I.user}<span class="label">${esc(state.auth?.login ?? 'Settings')}</span></a>
     <button class="toplink" id="theme" title="Light / dark">${I.moon}<span class="label">Light / dark</span></button>
   </header>`;
 }
@@ -79,7 +105,7 @@ export function shell(title, boardId) {
 }
 function switcher(activeId, label) {
   const items = state.boards.map((b) => `<li><a href="${boardHash(b.id)}" class="${b.id === activeId ? 'active' : ''}">
-    <span>${esc(b.name)}</span><span class="n">${b.cards}</span></a></li>`).join('');
+    <span>${esc(b.name)}</span><span class="n">${b.locked ? `<span title="Has a password${b.unlocked ? '; unlocked here' : ''}">${I.lock}</span>` : ''}${b.cards ?? ''}</span></a></li>`).join('');
   return `<div class="bswitch"><h1><button class="bsbtn" aria-haspopup="true" aria-expanded="false" title="Switch board">${esc(label)}${I.caret}</button></h1>
     <ul class="menu" hidden>${items || '<li><span class="dim small" style="padding:7px 10px;display:block">No boards yet</span></li>'}
       <li class="sep"><button data-act="new-board">${I.plus}<span>New board</span></button></li>
@@ -114,16 +140,16 @@ export async function newBoard() {
     title: 'New board', ok: 'Create',
     body: `<label>Name<input class="input" name="name" required maxlength="80"></label>
       <label>Purpose <span class="muted">(one line: what it's for)</span><input class="input" name="purpose" maxlength="500"></label>
-      <label>Columns <span class="muted">(one per line)</span><textarea class="textarea" name="columns" rows="3">To do\nDoing\nDone</textarea></label>
-      <label>Rows <span class="muted">(optional, one per line)</span><textarea class="textarea" name="rows" rows="2"></textarea></label>`,
+      <label>Stages <span class="muted">(the states a card moves through, left to right; one per line)</span><textarea class="textarea" name="stages" rows="3">To do\nDoing\nDone</textarea></label>
+      <label>Lanes <span class="muted">(optional groups or kinds of card, across the board; one per line)</span><textarea class="textarea" name="lanes" rows="2"></textarea></label>`,
   });
   if (!v) return;
   const lines = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
   try {
-    const cols = lines(v.columns);
+    const stages = lines(v.stages);
     const b = await api('POST', 'boards', {
-      name: v.name, purpose: v.purpose, rows: lines(v.rows),
-      columns: cols.map((name, i) => ({ name, done: i === cols.length - 1 && cols.length > 1 && /^done$/i.test(name) })),
+      name: v.name, purpose: v.purpose, lanes: lines(v.lanes),
+      stages: stages.map((name, i) => ({ name, done: i === stages.length - 1 && stages.length > 1 && /^done$/i.test(name) })),
     });
     go(boardHash(b.id));
   } catch (e) { fail(e); }
@@ -133,17 +159,17 @@ export async function newBoard() {
 export async function loadBoard(id = state.route.board) {
   state.view = await api('GET', `boards/${id}/view`);
   for (const [key, cards] of Object.entries(state.extra)) { // keep "show more" pages that were open
-    const cell = state.view.cells.find((c) => cellKey(c.columnId, c.rowId) === key);
+    const cell = state.view.cells.find((c) => cellKey(c.stageId, c.laneId) === key);
     if (cell) cell.cards.push(...cards.filter((x) => !cell.cards.some((y) => y.id === x.id)));
   }
   renderBoard();
 }
-const cellKey = (col, row) => `${col}:${row ?? ''}`;
+const cellKey = (stage, lane) => `${stage}:${lane ?? ''}`;
 const COLOURS = 7;
 const colour = (i) => `var(--c${(i % COLOURS) + 1})`;
 
 function stripeFor(board) {
-  if (board.rows.length) return { lane: (rowId) => colour(board.rows.findIndex((r) => r.id === rowId)) };
+  if (board.lanes.length) return { lane: (laneId) => colour(board.lanes.findIndex((l) => l.id === laneId)) };
   const f = board.fields.find((x) => x.onFace && !x.retired && x.type === 'select');
   return f ? { field: f, of: (card) => (card.fields[f.id] != null ? colour(f.options.indexOf(card.fields[f.id])) : null) } : {};
 }
@@ -176,7 +202,7 @@ function faceHtml(board, card, stripe) {
 }
 
 function cardHtml(board, card, stripe) {
-  const c = stripe.lane ? stripe.lane(card.rowId) : stripe.of?.(card);
+  const c = stripe.lane ? stripe.lane(card.laneId) : stripe.of?.(card);
   const thumb = thumbField(board, card);
   return `<article class="card${thumb ? ' withthumb' : ''}" draggable="true" tabindex="0" data-id="${card.id}" data-version="${card.version}"${c ? ` style="--stripe:${c}"` : ''}>
     ${thumb ? imgHtml(card.fields[thumb.id], 'thumb') : ''}
@@ -190,35 +216,35 @@ function cardHtml(board, card, stripe) {
 function renderBoard() {
   const { board, cells, archivedCards } = state.view;
   const stripe = stripeFor(board);
-  const cols = board.columns;
-  const lanes = board.rows.length ? board.rows : [null];
-  const byKey = new Map(cells.map((c) => [cellKey(c.columnId, c.rowId), c]));
-  const colTotal = (colId) => cells.filter((c) => c.columnId === colId).reduce((n, c) => n + c.total, 0);
-  const head = (col, rowId, n) => `<div class="colhead${col.done ? ' done' : ''}"><span class="cname" title="${esc(col.name)}">${esc(col.name)}</span><span class="n">${n}</span>
-    <button class="iconbtn qadd" data-col="${col.id}" data-row="${rowId ?? ''}" data-at="top" title="Add a card">${I.plus}</button></div>`;
+  const stages = board.stages;
+  const lanes = board.lanes.length ? board.lanes : [null];
+  const byKey = new Map(cells.map((c) => [cellKey(c.stageId, c.laneId), c]));
+  const stageTotal = (stageId) => cells.filter((c) => c.stageId === stageId).reduce((n, c) => n + c.total, 0);
+  const head = (stage, laneId, n) => `<div class="colhead${stage.done ? ' done' : ''}"><span class="cname" title="${esc(stage.name)}">${esc(stage.name)}</span><span class="n">${n}</span>
+    <button class="iconbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="top" title="Add a card">${I.plus}</button></div>`;
 
   const lanesHtml = lanes.map((lane, li) => {
-    const rowId = lane?.id ?? null;
-    const cellsHtml = cols.map((col) => {
-      const cell = byKey.get(cellKey(col.id, rowId)) ?? { cards: [], total: 0 };
+    const laneId = lane?.id ?? null;
+    const cellsHtml = stages.map((stage) => {
+      const cell = byKey.get(cellKey(stage.id, laneId)) ?? { cards: [], total: 0 };
       const left = cell.total - cell.cards.length;
-      const quick = state.quick && state.quick.col === col.id && (state.quick.row ?? null) === rowId;
+      const quick = state.quick && state.quick.stage === stage.id && (state.quick.lane ?? null) === laneId;
       const form = quick ? `<form class="quick"><input class="input" name="title" placeholder="Card title" maxlength="300" autocomplete="off">
         <span class="hint">Enter to add, Esc to close</span></form>` : '';
-      return `<div class="cell${col.done ? ' done' : ''}" data-col="${col.id}" data-row="${rowId ?? ''}">
+      return `<div class="cell${stage.done ? ' done' : ''}" data-stage="${stage.id}" data-lane="${laneId ?? ''}">
         ${quick && state.quick.at === 'top' ? form : ''}
         ${cell.cards.map((c) => cardHtml(board, c, stripe)).join('')}
-        ${left > 0 ? `<button class="cellbtn more" data-col="${col.id}" data-row="${rowId ?? ''}" data-offset="${cell.cards.length}">Show ${Math.min(25, left)} more (${left} left)</button>` : ''}
+        ${left > 0 ? `<button class="cellbtn more" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-offset="${cell.cards.length}">Show ${Math.min(25, left)} more (${left} left)</button>` : ''}
         ${quick && state.quick.at === 'end' ? form : ''}
-        ${!col.done && li === 0 && !quick ? `<button class="cellbtn qadd" data-col="${col.id}" data-row="${rowId ?? ''}" data-at="end">${I.plus} Add a card</button>` : ''}
+        ${!stage.done && li === 0 && !quick ? `<button class="cellbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="end">${I.plus} Add a card</button>` : ''}
       </div>`;
     }).join('');
     if (!lane) return `<section class="lane"><div class="cells">${cellsHtml}</div></section>`;
-    const laneTotal = cells.filter((c) => c.rowId === rowId).reduce((n, c) => n + c.total, 0);
-    const counts = (colId) => byKey.get(cellKey(colId, rowId))?.total ?? 0;
+    const laneTotal = cells.filter((c) => c.laneId === laneId).reduce((n, c) => n + c.total, 0);
+    const counts = (colId) => byKey.get(cellKey(colId, laneId))?.total ?? 0;
     return `<section class="lane" style="--lane:${colour(li)}"><div class="lanetop">
         <header class="lanehead"><span>${esc(lane.name)}</span><span class="n">${laneTotal}</span></header>
-        <div class="colheads">${cols.map((c) => head(c, rowId, counts(c.id))).join('')}</div></div>
+        <div class="colheads">${stages.map((c) => head(c, laneId, counts(c.id))).join('')}</div></div>
       <div class="cells">${cellsHtml}</div></section>`;
   }).join('');
 
@@ -228,12 +254,13 @@ function renderBoard() {
         ${board.rules ? `<details class="rules"><summary>Rules for clients</summary><p>${esc(board.rules)}</p></details>` : ''}</div>
       <div class="bactions">
         <label class="filter">${I.search}<input type="search" placeholder="Filter" aria-label="Filter cards" value="${esc(state.filter)}"></label>
+        ${board.locked ? `<button class="btn" id="lock" title="Lock this board in this browser now">${I.lock} Lock</button>` : ''}
         <a class="btn" href="#/b/${board.id}/archive">Archive${archivedCards ? ` <span class="muted">${archivedCards}</span>` : ''}</a>
         <a class="btn" href="#/b/${board.id}/settings">Settings</a>
       </div>
     </div>
-    <main class="main"><div class="board size-${board.cardSize}${board.rows.length ? ' has-rows' : ''}" style="--ncols:${cols.length}">
-      ${board.rows.length ? '' : `<div class="colheads">${cols.map((c) => head(c, null, colTotal(c.id))).join('')}</div>`}
+    <main class="main"><div class="board size-${board.cardSize}${board.lanes.length ? ' has-lanes' : ''}" style="--ncols:${stages.length}">
+      ${board.lanes.length ? '' : `<div class="colheads">${stages.map((c) => head(c, null, stageTotal(c.id))).join('')}</div>`}
       ${lanesHtml}
     </div></main></div>`;
   wireFrame();
@@ -249,23 +276,29 @@ function wireBoard() {
   };
   filter.oninput = () => { state.filter = filter.value; applyFilter(); };
   applyFilter();
+  const lock = $('#lock');
+  if (lock) {
+    lock.onclick = async () => {
+      try { await api('POST', `boards/${state.view.board.id}/lock`); toast('Locked in this browser'); lastKey = ''; route(); } catch (e) { fail(e); }
+    };
+  }
 
   board.addEventListener('click', async (e) => {
     const t = e.target.closest('button, .card');
     if (!t) return;
     if (t.classList.contains('card')) return go(`#/b/${state.view.board.id}/card/${t.dataset.id}`);
-    const col = Number(t.dataset.col);
-    const row = t.dataset.row ? Number(t.dataset.row) : null;
+    const stage = Number(t.dataset.stage);
+    const lane = t.dataset.lane ? Number(t.dataset.lane) : null;
     if (t.classList.contains('qadd')) {
-      state.quick = { col, row, at: t.dataset.at };
+      state.quick = { stage, lane, at: t.dataset.at };
       renderBoard();
       return $('.quick input')?.focus();
     }
     if (t.classList.contains('more')) {
       try {
-        const page = await api('GET', `boards/${state.view.board.id}/cards?column=${col}&row=${row ?? 'none'}&offset=${t.dataset.offset}&limit=25`);
-        const key = cellKey(col, row);
-        const cell = state.view.cells.find((c) => cellKey(c.columnId, c.rowId) === key);
+        const page = await api('GET', `boards/${state.view.board.id}/cards?stage=${stage}&lane=${lane ?? 'none'}&offset=${t.dataset.offset}&limit=25`);
+        const key = cellKey(stage, lane);
+        const cell = state.view.cells.find((c) => cellKey(c.stageId, c.laneId) === key);
         cell.cards.push(...page.cards);
         (state.extra[key] ??= []).push(...page.cards);
         renderBoard();
@@ -284,10 +317,10 @@ function wireBoard() {
       e.preventDefault();
       const title = input.value.trim();
       if (!title) return;
-      const { col, row, at } = state.quick;
-      const cell = state.view.cells.find((c) => c.columnId === col && (c.rowId ?? null) === row);
+      const { stage, lane, at } = state.quick;
+      const cell = state.view.cells.find((c) => c.stageId === stage && (c.laneId ?? null) === lane);
       try {
-        await api('POST', `boards/${state.view.board.id}/cards`, { title, column: col, row: row ?? undefined, index: at === 'end' ? (cell?.total ?? 0) : 0 });
+        await api('POST', `boards/${state.view.board.id}/cards`, { title, stage, lane: lane ?? undefined, index: at === 'end' ? (cell?.total ?? 0) : 0 });
         await loadBoard();
         $('.quick input')?.focus();
       } catch (err) { fail(err); }
@@ -341,7 +374,7 @@ function wireDrag(board) {
     const version = Number(dragged.dataset.version);
     line.remove();
     try {
-      await api('POST', `cards/${id}/move`, { column: Number(cell.dataset.col), row: cell.dataset.row ? Number(cell.dataset.row) : null, index, version });
+      await api('POST', `cards/${id}/move`, { stage: Number(cell.dataset.stage), lane: cell.dataset.lane ? Number(cell.dataset.lane) : null, index, version });
     } catch (err) {
       fail(err.status === 409 ? new Error('That card changed since the board loaded: reloaded it') : err);
     }

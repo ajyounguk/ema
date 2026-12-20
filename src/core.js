@@ -1,6 +1,7 @@
 // The core: every rule lives here. The REST API (for the UI) and the MCP server are thin adapters over it.
-// Every call takes the actor first: "ui", or the name of the MCP token making the call. Writes are logged with it.
-import { createHash, randomBytes } from 'node:crypto';
+// Every call takes the actor first: the client ("ui", or the name of the MCP token making the call), alone or as
+// { client, userId } with the user it acts for (the default user when left out). Writes are logged with both.
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export class CoreError extends Error {
   constructor(code, message, extra) {
@@ -11,17 +12,37 @@ export class CoreError extends Error {
 }
 
 const ACTOR = /^(ui|[a-z0-9][a-z0-9-]{0,39})$/;
-const DEFAULT_COLUMNS = ['To do', 'Doing', 'Done'];
+const DEFAULT_STAGES = ['To do', 'Doing', 'Done'];
+export const DEFAULT_USER = 1;
 export const FIELD_TYPES = ['text', 'longtext', 'number', 'date', 'select', 'multiselect', 'url', 'image', 'checkbox', 'checklist'];
 export const CARD_SIZES = ['small', 'medium', 'large']; // board-wide: how big cards and their thumbnails are
 export const CHECKLIST_MAX = 100;
 export const EXPORT_FORMAT = 'ema-board';
-export const EXPORT_VERSION = 1; // the export's own format version, independent of the database schema
+export const EXPORT_VERSION = 2; // the export's own format version, independent of the database schema (2: stages and lanes)
 export const PAGE = 25;
 export const ACCESS = ['read', 'write', 'config']; // a token's access; each level includes the ones before
 // An export with the app version that wrote it, next to the format version (for the reader; not checked on import).
 export const withVersion = (out, emaVersion) => ({ format: out.format, formatVersion: out.formatVersion, emaVersion, ...out });
 const hashSecret = (secret) => createHash('sha256').update(secret).digest('hex');
+export const SESSION_DAYS = 30; // a login lasts this long, and is pushed on while in use
+export const LOGIN_MIN = 8; // the login password's minimum length
+export const BOARD_PASSWORD_MIN = 4; // a board password's: it only keeps a board shut inside a logged-in browser
+
+// Passwords: salted scrypt (node:crypto), stored as scrypt$N$r$p$salt$hash (base64url).
+const SCRYPT = { N: 16384, r: 8, p: 1 };
+export function hashPassword(password) {
+  const salt = randomBytes(16);
+  const hash = scryptSync(password, salt, 32, SCRYPT);
+  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64url')}$${hash.toString('base64url')}`;
+}
+export function checkPassword(password, stored) {
+  if (typeof password !== 'string' || typeof stored !== 'string') return false;
+  const [kind, N, r, p, salt, hash] = stored.split('$');
+  if (kind !== 'scrypt' || !hash) return false;
+  const want = Buffer.from(hash, 'base64url');
+  const got = scryptSync(password, Buffer.from(salt, 'base64url'), want.length, { N: Number(N), r: Number(r), p: Number(p) });
+  return timingSafeEqual(got, want);
+}
 
 const invalid = (msg) => new CoreError('invalid', msg);
 const notFound = (msg) => new CoreError('not_found', msg);
@@ -30,13 +51,18 @@ export function createCore({ db, now = () => new Date() }) {
   const ts = () => now().toISOString();
 
   // ---------- input checks ----------
-  function checkActor(actor) {
-    if (typeof actor !== 'string' || !ACTOR.test(actor)) {
+  // The actor as { client, userId }: a bare client name acts for the default user.
+  function who(actor) {
+    const client = actor && typeof actor === 'object' ? actor.client : actor;
+    if (typeof client !== 'string' || !ACTOR.test(client)) {
       throw invalid('every core call needs an actor: "ui" or a token name (a-z, 0-9, -)');
     }
+    const userId = actor && typeof actor === 'object' && actor.userId != null ? Number(actor.userId) : DEFAULT_USER;
+    return { client, userId };
   }
-  function checkUi(actor) {
-    if (actor !== 'ui') throw invalid('tokens are managed in the web UI only');
+  const checkActor = (actor) => { who(actor); };
+  function checkUi(actor, what = 'tokens are') {
+    if (who(actor).client !== 'ui') throw invalid(`${what} managed in the web UI only`);
   }
   function checkScope({ access, boards }) {
     if (!ACCESS.includes(access)) throw invalid(`access must be one of ${ACCESS.join(', ')}`);
@@ -54,7 +80,7 @@ export function createCore({ db, now = () => new Date() }) {
   function tokenOut(t) {
     return {
       id: t.id, name: t.name, hint: t.hint, access: t.access, boards: t.boards ? JSON.parse(t.boards) : null,
-      createdAt: t.created_at, lastUsedAt: t.last_used_at,
+      userId: t.user_id, createdAt: t.created_at, lastUsedAt: t.last_used_at,
     };
   }
   function text(value, what, { required = false, max = 200 } = {}) {
@@ -79,24 +105,25 @@ export function createCore({ db, now = () => new Date() }) {
 
   // ---------- statements ----------
   const q = {
-    activity: db.prepare(`INSERT INTO activity (at, actor, board_id, card_id, action, detail)
-      VALUES (@at, @actor, @boardId, @cardId, @action, @detail)`),
+    activity: db.prepare(`INSERT INTO activity (at, actor, user_id, board_id, card_id, action, detail)
+      VALUES (@at, @actor, @userId, @boardId, @cardId, @action, @detail)`),
     board: db.prepare('SELECT * FROM board WHERE id = ?'),
-    columns: db.prepare('SELECT id, name, position, done FROM board_column WHERE board_id = ? ORDER BY position, id'),
-    rows: db.prepare('SELECT id, name, position FROM board_row WHERE board_id = ? ORDER BY position, id'),
+    stages: db.prepare('SELECT id, name, position, done FROM stage WHERE board_id = ? ORDER BY position, id'),
+    lanes: db.prepare('SELECT id, name, position FROM lane WHERE board_id = ? ORDER BY position, id'),
     fields: db.prepare('SELECT * FROM field WHERE board_id = ? ORDER BY position, id'),
     card: db.prepare('SELECT * FROM card WHERE id = ?'),
     cardByExt: db.prepare('SELECT * FROM card WHERE board_id = ? AND external_id = ?'),
-    cell: db.prepare(`SELECT id, position FROM card WHERE board_id = @board AND column_id = @column AND row_id IS @row
+    cell: db.prepare(`SELECT id, position FROM card WHERE board_id = @board AND stage_id = @stage AND lane_id IS @lane
       AND archived_at IS NULL AND id != @except ORDER BY position, id`),
     lastConfig: db.prepare('SELECT MAX(version) AS v FROM board_config WHERE board_id = ?'),
-    insertConfig: db.prepare('INSERT INTO board_config (board_id, version, config, actor, at) VALUES (?, ?, ?, ?, ?)'),
+    insertConfig: db.prepare('INSERT INTO board_config (board_id, version, config, actor, user_id, at) VALUES (?, ?, ?, ?, ?, ?)'),
     touchBoard: db.prepare('UPDATE board SET updated_at = ? WHERE id = ?'),
     commentCount: db.prepare('SELECT COUNT(*) AS n FROM comment WHERE card_id = ?'),
   };
 
   function log(actor, action, { boardId = null, cardId = null, detail = null } = {}) {
-    q.activity.run({ at: ts(), actor, boardId, cardId, action, detail: detail && JSON.stringify(detail) });
+    const { client, userId } = who(actor);
+    q.activity.run({ at: ts(), actor: client, userId, boardId, cardId, action, detail: detail && JSON.stringify(detail) });
   }
 
   // ---------- boards ----------
@@ -114,17 +141,19 @@ export function createCore({ db, now = () => new Date() }) {
   function boardOut(boardId) {
     const b = boardRow(boardId);
     return {
-      id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.card_size, archived: !!b.archived_at,
+      id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.card_size,
+      stageLabel: b.stage_label, laneLabel: b.lane_label, locked: b.password_hash != null, archived: !!b.archived_at,
       createdAt: b.created_at, updatedAt: b.updated_at,
       configVersion: q.lastConfig.get(b.id).v ?? 0,
-      columns: q.columns.all(b.id).map((c) => ({ ...c, done: !!c.done })), rows: q.rows.all(b.id), fields: q.fields.all(b.id).map(fieldOut),
+      stages: q.stages.all(b.id).map((x) => ({ ...x, done: !!x.done })), lanes: q.lanes.all(b.id), fields: q.fields.all(b.id).map(fieldOut),
     };
   }
   // A snapshot of the board's setup after every config change, for rollback.
   function configChanged(actor, boardId, change) {
-    const { name, purpose, rules, cardSize, columns, rows, fields } = boardOut(boardId);
+    const { name, purpose, rules, cardSize, stageLabel, laneLabel, stages, lanes, fields } = boardOut(boardId);
     const version = (q.lastConfig.get(boardId).v ?? 0) + 1;
-    q.insertConfig.run(boardId, version, JSON.stringify({ name, purpose, rules, cardSize, columns, rows, fields }), actor, ts());
+    const { client, userId } = who(actor);
+    q.insertConfig.run(boardId, version, JSON.stringify({ name, purpose, rules, cardSize, stageLabel, laneLabel, stages, lanes, fields }), client, userId, ts());
     q.touchBoard.run(ts(), boardId);
     log(actor, 'board.config', { boardId, detail: { version, ...change } });
     return version;
@@ -300,7 +329,7 @@ export function createCore({ db, now = () => new Date() }) {
   // ---------- cards: helpers ----------
   function cardOut(c, extra = {}) {
     return {
-      id: c.id, boardId: c.board_id, columnId: c.column_id, rowId: c.row_id, position: c.position,
+      id: c.id, boardId: c.board_id, stageId: c.stage_id, laneId: c.lane_id, position: c.position,
       title: c.title, description: c.description, fields: JSON.parse(c.fields), externalId: c.external_id,
       version: c.version, archived: !!c.archived_at, createdAt: c.created_at, updatedAt: c.updated_at,
       comments: c.n_comments ?? q.commentCount.get(c.id).n, ...extra,
@@ -320,32 +349,32 @@ export function createCore({ db, now = () => new Date() }) {
       throw new CoreError('conflict', 'this card changed since you opened it: reload it and try again', { current: c.version });
     }
   }
-  // Where a card lands: the column (default: the first) and the row (default: the first, if the board has rows).
-  function place(boardId, columnId, rowId) {
-    const cols = q.columns.all(boardId);
-    const rows = q.rows.all(boardId);
+  // Where a card lands: the stage (default: the first) and the lane (default: the first, if the board has lanes).
+  function place(boardId, stageKey, laneKey) {
+    const stages = q.stages.all(boardId);
+    const lanes = q.lanes.all(boardId);
     const pick = (list, key) => (typeof key === 'string' && !/^\d+$/.test(key)
       ? list.find((x) => x.name.toLowerCase() === key.trim().toLowerCase())
       : list.find((x) => x.id === Number(key)));
-    const col = columnId == null ? cols[0] : pick(cols, columnId);
-    if (!col) throw invalid(`column ${columnId} is not on this board`);
-    let row = null;
-    if (rows.length) {
-      row = rowId == null ? rows[0] : pick(rows, rowId);
-      if (!row) throw invalid(`row ${rowId} is not on this board`);
-    } else if (rowId != null) {
-      throw invalid('this board has no rows');
+    const stage = stageKey == null ? stages[0] : pick(stages, stageKey);
+    if (!stage) throw invalid(`stage ${stageKey} is not on this board`);
+    let lane = null;
+    if (lanes.length) {
+      lane = laneKey == null ? lanes[0] : pick(lanes, laneKey);
+      if (!lane) throw invalid(`lane ${laneKey} is not on this board`);
+    } else if (laneKey != null) {
+      throw invalid('this board has no lanes');
     }
-    return { col, row };
+    return { stage, lane };
   }
   // A position for slot `index` (0 = top) in a cell, not counting the card itself.
-  function positionAt(boardId, colId, rowId, index, except = 0) {
-    let cell = q.cell.all({ board: boardId, column: colId, row: rowId, except });
+  function positionAt(boardId, stageId, laneId, index, except = 0) {
+    let cell = q.cell.all({ board: boardId, stage: stageId, lane: laneId, except });
     const tight = cell.some((c, i) => i && c.position - cell[i - 1].position < 1e-6);
     if (tight) { // renumber the cell so there's room again
       const set = db.prepare('UPDATE card SET position = ? WHERE id = ?');
       cell.forEach((c, i) => set.run(i, c.id));
-      cell = q.cell.all({ board: boardId, column: colId, row: rowId, except });
+      cell = q.cell.all({ board: boardId, stage: stageId, lane: laneId, except });
     }
     const i = Math.max(0, Math.min(index ?? 0, cell.length));
     if (!cell.length) return 0;
@@ -353,9 +382,9 @@ export function createCore({ db, now = () => new Date() }) {
     if (i === cell.length) return cell.at(-1).position + 1;
     return (cell[i - 1].position + cell[i].position) / 2;
   }
-  // A column, row or field named by id or by name (case-insensitive). Field names match live fields first.
+  // A stage, lane or field named by id or by name (case-insensitive). Field names match live fields first.
   function item(kind, boardId, key) {
-    const list = kind === 'column' ? q.columns.all(boardId) : kind === 'row' ? q.rows.all(boardId) : q.fields.all(boardId);
+    const list = kind === 'stage' ? q.stages.all(boardId) : kind === 'lane' ? q.lanes.all(boardId) : q.fields.all(boardId);
     let found;
     if (typeof key === 'number' || (typeof key === 'string' && /^\d+$/.test(key.trim()))) {
       found = list.find((x) => x.id === Number(key));
@@ -368,9 +397,9 @@ export function createCore({ db, now = () => new Date() }) {
     if (!found) throw notFound(`${kind} ${key} is not on this board`);
     return found;
   }
-  const where = (boardId, colId, rowId) => ({
-    column: q.columns.all(boardId).find((c) => c.id === colId)?.name,
-    row: rowId == null ? null : q.rows.all(boardId).find((r) => r.id === rowId)?.name,
+  const where = (boardId, stageId, laneId) => ({
+    stage: q.stages.all(boardId).find((x) => x.id === stageId)?.name,
+    lane: laneId == null ? null : q.lanes.all(boardId).find((x) => x.id === laneId)?.name,
   });
 
   // ---------- the API ----------
@@ -378,10 +407,10 @@ export function createCore({ db, now = () => new Date() }) {
     // ===== boards =====
     listBoards(actor, { archived = false } = {}) {
       checkActor(actor);
-      return db.prepare(`SELECT b.id, b.name, b.purpose, b.archived_at IS NOT NULL AS archived,
+      return db.prepare(`SELECT b.id, b.name, b.purpose, b.archived_at IS NOT NULL AS archived, b.password_hash IS NOT NULL AS locked,
           (SELECT COUNT(*) FROM card c WHERE c.board_id = b.id AND c.archived_at IS NULL) AS cards
         FROM board b WHERE (b.archived_at IS NOT NULL) = ? ORDER BY b.position, b.id`).all(archived ? 1 : 0)
-        .map((b) => ({ ...b, archived: !!b.archived }));
+        .map((b) => ({ ...b, archived: !!b.archived, locked: !!b.locked }));
     },
 
     getBoard(actor, boardId) {
@@ -395,32 +424,28 @@ export function createCore({ db, now = () => new Date() }) {
       const purpose = text(input.purpose, 'Purpose', { max: 500 });
       const rules = text(input.rules, 'Rules', { max: 10000 });
       const size = input.cardSize === undefined ? 'small' : cardSize(input.cardSize);
-      const colInput = input.columns ?? DEFAULT_COLUMNS;
-      if (!Array.isArray(colInput)) throw invalid('Columns must be a list of names');
-      const columns = names(colInput.map((c) => (c && typeof c === 'object' ? c.name : c)), 'Columns', { min: 1 });
-      const doneCols = colInput.map((c) => (c && typeof c === 'object' && c.done ? 1 : 0));
-      const rows = names(input.rows ?? [], 'Rows');
+      const stageInput = input.stages ?? DEFAULT_STAGES;
+      if (!Array.isArray(stageInput)) throw invalid('Stages must be a list of names');
+      const stages = names(stageInput.map((x) => (x && typeof x === 'object' ? x.name : x)), 'Stages', { min: 1 });
+      const doneStages = stageInput.map((x) => (x && typeof x === 'object' && x.done ? 1 : 0));
+      const lanes = names(input.lanes ?? [], 'Lanes');
+      const stageLabel = text(input.stageLabel, 'Stage label', { max: 40 });
+      const laneLabel = text(input.laneLabel, 'Lane label', { max: 40 });
       const fields = (input.fields ?? []).map((f) => checkFieldDef(f ?? {}));
       if (new Set(fields.map((f) => f.name.toLowerCase())).size !== fields.length) throw invalid('field names must be different');
       const newId = tx(() => {
         const at = ts();
         const position = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM board').get().p;
-        const boardId = Number(db.prepare(`INSERT INTO board (name, purpose, rules, position, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?)`).run(name, purpose, rules, position, at, at).lastInsertRowid);
-        // Small is the column default; set only otherwise, so this insert also works on a pre-006 schema (migration tests).
-        if (size !== 'small') db.prepare('UPDATE board SET card_size = ? WHERE id = ?').run(size, boardId);
-        const col = db.prepare('INSERT INTO board_column (board_id, name, position, done) VALUES (?, ?, ?, ?)');
-        columns.forEach((n, i) => col.run(boardId, n, i + 1, doneCols[i]));
-        const row = db.prepare('INSERT INTO board_row (board_id, name, position) VALUES (?, ?, ?)');
-        rows.forEach((n, i) => row.run(boardId, n, i + 1));
-        const fld = db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, position)
-          VALUES (@board, @name, @type, @required, @options, @on_face, @position)`);
-        // colour is set only when on, so this insert also works on a pre-008 schema (migration tests).
-        fields.forEach(({ colour, ...f }, i) => {
-          const id = fld.run({ board: boardId, required: 0, options: null, on_face: 0, ...f, position: i + 1 }).lastInsertRowid;
-          if (colour) db.prepare('UPDATE field SET colour = 1 WHERE id = ?').run(id);
-        });
-        log(actor, 'board.created', { boardId, detail: { name, columns, rows } });
+        const boardId = Number(db.prepare(`INSERT INTO board (name, purpose, rules, card_size, stage_label, lane_label, owner_id, position, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(name, purpose, rules, size, stageLabel, laneLabel, who(actor).userId, position, at, at).lastInsertRowid);
+        const st = db.prepare('INSERT INTO stage (board_id, name, position, done) VALUES (?, ?, ?, ?)');
+        stages.forEach((n, i) => st.run(boardId, n, i + 1, doneStages[i]));
+        const ln = db.prepare('INSERT INTO lane (board_id, name, position) VALUES (?, ?, ?)');
+        lanes.forEach((n, i) => ln.run(boardId, n, i + 1));
+        const fld = db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, colour, position)
+          VALUES (@board, @name, @type, @required, @options, @on_face, @colour, @position)`);
+        fields.forEach((f, i) => fld.run({ board: boardId, required: 0, options: null, on_face: 0, colour: 0, ...f, position: i + 1 }));
+        log(actor, 'board.created', { boardId, detail: { name, stages, lanes } });
         configChanged(actor, boardId, { change: 'created' });
         return boardId;
       })();
@@ -435,6 +460,8 @@ export function createCore({ db, now = () => new Date() }) {
       if (input.purpose !== undefined) set.purpose = text(input.purpose, 'Purpose', { max: 500 });
       if (input.rules !== undefined) set.rules = text(input.rules, 'Rules', { max: 10000 });
       if (input.cardSize !== undefined) set.card_size = cardSize(input.cardSize);
+      if (input.stageLabel !== undefined) set.stage_label = text(input.stageLabel, 'Stage label', { max: 40 });
+      if (input.laneLabel !== undefined) set.lane_label = text(input.laneLabel, 'Lane label', { max: 40 });
       const changed = Object.keys(set).filter((k) => set[k] !== b[k]);
       if (!changed.length) return boardOut(b.id);
       tx(() => {
@@ -472,123 +499,123 @@ export function createCore({ db, now = () => new Date() }) {
       if (confirm !== true) throw invalid('deleting a board removes all its cards: send confirm: true');
       tx(() => {
         const cards = db.prepare('SELECT COUNT(*) AS n FROM card WHERE board_id = ?').get(b.id).n;
-        db.prepare('DELETE FROM card WHERE board_id = ?').run(b.id); // cards first: they reference columns and rows
+        db.prepare('DELETE FROM card WHERE board_id = ?').run(b.id); // cards first: they reference stages and lanes
         db.prepare('DELETE FROM board WHERE id = ?').run(b.id);
         log(actor, 'board.deleted', { boardId: b.id, detail: { name: b.name, cards } });
       })();
       return { deleted: true };
     },
 
-    // ===== columns =====
-    addColumn(actor, boardId, { name, position, done } = {}) {
+    // ===== stages =====
+    // The states a card moves through, left to right. At least one per board; "done" ones finish a card.
+    addStage(actor, boardId, { name, position, done } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const n = text(name, 'Column name', { required: true, max: 60 });
-      const cols = q.columns.all(b.id);
-      if (cols.some((c) => c.name.toLowerCase() === n.toLowerCase())) throw invalid(`there's already a column called ${n}`);
+      const n = text(name, 'Stage name', { required: true, max: 60 });
+      const stages = q.stages.all(b.id);
+      if (stages.some((x) => x.name.toLowerCase() === n.toLowerCase())) throw invalid(`there's already a stage called ${n}`);
       tx(() => {
-        const newId = Number(db.prepare('INSERT INTO board_column (board_id, name, position, done) VALUES (?, ?, 0, ?)').run(b.id, n, done ? 1 : 0).lastInsertRowid);
-        reorder('board_column', b.id, newId, position ?? cols.length);
-        configChanged(actor, b.id, { change: 'column.added', name: n });
+        const newId = Number(db.prepare('INSERT INTO stage (board_id, name, position, done) VALUES (?, ?, 0, ?)').run(b.id, n, done ? 1 : 0).lastInsertRowid);
+        reorder('stage', b.id, newId, position ?? stages.length);
+        configChanged(actor, b.id, { change: 'stage.added', name: n });
       })();
       return boardOut(b.id);
     },
 
-    updateColumn(actor, boardId, columnId, { name, position, done } = {}) {
+    updateStage(actor, boardId, stageId, { name, position, done } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const col = item('column', b.id, columnId);
+      const stage = item('stage', b.id, stageId);
       tx(() => {
         const change = [];
         if (name !== undefined) {
-          const n = text(name, 'Column name', { required: true, max: 60 });
-          if (q.columns.all(b.id).some((c) => c.id !== col.id && c.name.toLowerCase() === n.toLowerCase())) throw invalid(`there's already a column called ${n}`);
-          if (n !== col.name) { db.prepare('UPDATE board_column SET name = ? WHERE id = ?').run(n, col.id); change.push(`renamed ${col.name} → ${n}`); }
+          const n = text(name, 'Stage name', { required: true, max: 60 });
+          if (q.stages.all(b.id).some((x) => x.id !== stage.id && x.name.toLowerCase() === n.toLowerCase())) throw invalid(`there's already a stage called ${n}`);
+          if (n !== stage.name) { db.prepare('UPDATE stage SET name = ? WHERE id = ?').run(n, stage.id); change.push(`renamed ${stage.name} → ${n}`); }
         }
-        if (position !== undefined) { reorder('board_column', b.id, col.id, position); change.push('moved'); }
-        if (done !== undefined && (done ? 1 : 0) !== col.done) {
-          db.prepare('UPDATE board_column SET done = ? WHERE id = ?').run(done ? 1 : 0, col.id);
+        if (position !== undefined) { reorder('stage', b.id, stage.id, position); change.push('moved'); }
+        if (done !== undefined && (done ? 1 : 0) !== stage.done) {
+          db.prepare('UPDATE stage SET done = ? WHERE id = ?').run(done ? 1 : 0, stage.id);
           change.push(done ? 'marked done' : 'not done');
         }
-        if (change.length) configChanged(actor, b.id, { change: 'column.updated', name: col.name, what: change });
+        if (change.length) configChanged(actor, b.id, { change: 'stage.updated', name: stage.name, what: change });
       })();
       return boardOut(b.id);
     },
 
-    removeColumn(actor, boardId, columnId, { moveTo } = {}) {
+    removeStage(actor, boardId, stageId, { moveTo } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const col = item('column', b.id, columnId);
-      const cols = q.columns.all(b.id);
-      if (cols.length === 1) throw invalid('a board needs at least one column');
-      const cards = db.prepare('SELECT COUNT(*) AS n FROM card WHERE column_id = ?').get(col.id).n;
+      const stage = item('stage', b.id, stageId);
+      if (q.stages.all(b.id).length === 1) throw invalid('a board needs at least one stage');
+      const cards = db.prepare('SELECT COUNT(*) AS n FROM card WHERE stage_id = ?').get(stage.id).n;
       let target = null;
       if (cards) {
-        if (moveTo == null) throw new CoreError('invalid', `column ${col.name} has ${cards} cards: say which column they move to (moveTo)`, { cards });
-        target = item('column', b.id, moveTo);
-        if (target.id === col.id) throw invalid('moveTo must be another column on this board');
+        if (moveTo == null) throw new CoreError('invalid', `stage ${stage.name} has ${cards} cards: say which stage they move to (moveTo)`, { cards });
+        target = item('stage', b.id, moveTo);
+        if (target.id === stage.id) throw invalid('moveTo must be another stage on this board');
       }
       tx(() => {
-        if (target) db.prepare('UPDATE card SET column_id = ? WHERE column_id = ?').run(target.id, col.id);
-        db.prepare('DELETE FROM board_column WHERE id = ?').run(col.id);
-        renumber('board_column', b.id);
-        configChanged(actor, b.id, { change: 'column.removed', name: col.name, cards, movedTo: target?.name ?? null });
+        if (target) db.prepare('UPDATE card SET stage_id = ? WHERE stage_id = ?').run(target.id, stage.id);
+        db.prepare('DELETE FROM stage WHERE id = ?').run(stage.id);
+        renumber('stage', b.id);
+        configChanged(actor, b.id, { change: 'stage.removed', name: stage.name, cards, movedTo: target?.name ?? null });
       })();
       return boardOut(b.id);
     },
 
-    // ===== rows =====
-    // A board without rows is a plain kanban. Adding the first row puts every card in it; removing the last takes
-    // every card out of rows again.
-    addRow(actor, boardId, { name, position } = {}) {
+    // ===== lanes =====
+    // Groups or kinds of card, across the board. Optional: a board without lanes is a plain kanban. Adding the first
+    // lane puts every card in it; removing the last takes every card out of lanes again.
+    addLane(actor, boardId, { name, position } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const n = text(name, 'Row name', { required: true, max: 60 });
-      const rows = q.rows.all(b.id);
-      if (rows.some((r) => r.name.toLowerCase() === n.toLowerCase())) throw invalid(`there's already a row called ${n}`);
+      const n = text(name, 'Lane name', { required: true, max: 60 });
+      const lanes = q.lanes.all(b.id);
+      if (lanes.some((x) => x.name.toLowerCase() === n.toLowerCase())) throw invalid(`there's already a lane called ${n}`);
       tx(() => {
-        const newId = Number(db.prepare('INSERT INTO board_row (board_id, name, position) VALUES (?, ?, 0)').run(b.id, n).lastInsertRowid);
-        reorder('board_row', b.id, newId, position ?? rows.length);
-        if (!rows.length) db.prepare('UPDATE card SET row_id = ? WHERE board_id = ?').run(newId, b.id);
-        configChanged(actor, b.id, { change: 'row.added', name: n });
+        const newId = Number(db.prepare('INSERT INTO lane (board_id, name, position) VALUES (?, ?, 0)').run(b.id, n).lastInsertRowid);
+        reorder('lane', b.id, newId, position ?? lanes.length);
+        if (!lanes.length) db.prepare('UPDATE card SET lane_id = ? WHERE board_id = ?').run(newId, b.id);
+        configChanged(actor, b.id, { change: 'lane.added', name: n });
       })();
       return boardOut(b.id);
     },
 
-    updateRow(actor, boardId, rowId, { name, position } = {}) {
+    updateLane(actor, boardId, laneId, { name, position } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const row = item('row', b.id, rowId);
+      const lane = item('lane', b.id, laneId);
       tx(() => {
         const change = [];
         if (name !== undefined) {
-          const n = text(name, 'Row name', { required: true, max: 60 });
-          if (q.rows.all(b.id).some((r) => r.id !== row.id && r.name.toLowerCase() === n.toLowerCase())) throw invalid(`there's already a row called ${n}`);
-          if (n !== row.name) { db.prepare('UPDATE board_row SET name = ? WHERE id = ?').run(n, row.id); change.push(`renamed ${row.name} → ${n}`); }
+          const n = text(name, 'Lane name', { required: true, max: 60 });
+          if (q.lanes.all(b.id).some((x) => x.id !== lane.id && x.name.toLowerCase() === n.toLowerCase())) throw invalid(`there's already a lane called ${n}`);
+          if (n !== lane.name) { db.prepare('UPDATE lane SET name = ? WHERE id = ?').run(n, lane.id); change.push(`renamed ${lane.name} → ${n}`); }
         }
-        if (position !== undefined) { reorder('board_row', b.id, row.id, position); change.push('moved'); }
-        if (change.length) configChanged(actor, b.id, { change: 'row.updated', name: row.name, what: change });
+        if (position !== undefined) { reorder('lane', b.id, lane.id, position); change.push('moved'); }
+        if (change.length) configChanged(actor, b.id, { change: 'lane.updated', name: lane.name, what: change });
       })();
       return boardOut(b.id);
     },
 
-    removeRow(actor, boardId, rowId, { moveTo } = {}) {
+    removeLane(actor, boardId, laneId, { moveTo } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const row = item('row', b.id, rowId);
-      const rows = q.rows.all(b.id);
-      const cards = db.prepare('SELECT COUNT(*) AS n FROM card WHERE row_id = ?').get(row.id).n;
+      const lane = item('lane', b.id, laneId);
+      const lanes = q.lanes.all(b.id);
+      const cards = db.prepare('SELECT COUNT(*) AS n FROM card WHERE lane_id = ?').get(lane.id).n;
       let target = null;
-      if (cards && rows.length > 1) {
-        if (moveTo == null) throw new CoreError('invalid', `row ${row.name} has ${cards} cards: say which row they move to (moveTo)`, { cards });
-        target = item('row', b.id, moveTo);
-        if (target.id === row.id) throw invalid('moveTo must be another row on this board');
+      if (cards && lanes.length > 1) {
+        if (moveTo == null) throw new CoreError('invalid', `lane ${lane.name} has ${cards} cards: say which lane they move to (moveTo)`, { cards });
+        target = item('lane', b.id, moveTo);
+        if (target.id === lane.id) throw invalid('moveTo must be another lane on this board');
       }
       tx(() => {
-        db.prepare('UPDATE card SET row_id = ? WHERE row_id = ?').run(target?.id ?? null, row.id);
-        db.prepare('DELETE FROM board_row WHERE id = ?').run(row.id);
-        renumber('board_row', b.id);
-        configChanged(actor, b.id, { change: 'row.removed', name: row.name, cards, movedTo: target?.name ?? null });
+        db.prepare('UPDATE card SET lane_id = ? WHERE lane_id = ?').run(target?.id ?? null, lane.id);
+        db.prepare('DELETE FROM lane WHERE id = ?').run(lane.id);
+        renumber('lane', b.id);
+        configChanged(actor, b.id, { change: 'lane.removed', name: lane.name, cards, movedTo: target?.name ?? null });
       })();
       return boardOut(b.id);
     },
@@ -681,9 +708,9 @@ export function createCore({ db, now = () => new Date() }) {
       return entries.map((a) => ({ version: a.version, at: a.at, actor: a.actor, change: JSON.parse(a.detail) }));
     },
 
-    // Puts back the board's name, purpose, rules, columns, rows and fields as they were at `version`.
-    // Columns and rows added since are removed if they hold no cards, otherwise kept. Fields added since are retired
-    // (values kept); fields deleted since come back empty.
+    // Puts back the board's name, purpose, rules, card size, labels, stages, lanes and fields as they were at `version`.
+    // Stages and lanes added since are removed if they hold no cards, otherwise kept. Fields added since are retired
+    // (values kept); fields deleted since come back empty. A board password is not part of the setup: it stays.
     rollbackConfig(actor, boardId, version) {
       checkActor(actor);
       const b = boardRow(boardId);
@@ -692,33 +719,34 @@ export function createCore({ db, now = () => new Date() }) {
       const cfg = JSON.parse(snap.config);
       const kept = [];
       tx(() => {
-        db.prepare('UPDATE board SET name = ?, purpose = ?, rules = ?, card_size = ? WHERE id = ?').run(cfg.name, cfg.purpose, cfg.rules, cfg.cardSize ?? 'small', b.id);
-        for (const [table, list, what] of [['board_column', cfg.columns, 'column'], ['board_row', cfg.rows, 'row']]) {
+        db.prepare('UPDATE board SET name = ?, purpose = ?, rules = ?, card_size = ?, stage_label = ?, lane_label = ? WHERE id = ?')
+          .run(cfg.name, cfg.purpose, cfg.rules, cfg.cardSize ?? 'small', cfg.stageLabel ?? '', cfg.laneLabel ?? '', b.id);
+        for (const [table, list] of [['stage', cfg.stages], ['lane', cfg.lanes]]) {
           const current = db.prepare(`SELECT id, name FROM ${table} WHERE board_id = ?`).all(b.id);
           const ids = new Set(list.map((x) => x.id));
-          const ref = table === 'board_column' ? 'column_id' : 'row_id';
+          const ref = `${table}_id`;
           let extra = 1000;
           for (const x of current.filter((c) => !ids.has(c.id))) {
             const used = db.prepare(`SELECT COUNT(*) AS n FROM card WHERE ${ref} = ?`).get(x.id).n;
-            if (used) { kept.push(`${what} ${x.name}`); db.prepare(`UPDATE ${table} SET position = ? WHERE id = ?`).run(extra++, x.id); }
+            if (used) { kept.push(`${table} ${x.name}`); db.prepare(`UPDATE ${table} SET position = ? WHERE id = ?`).run(extra++, x.id); }
             else db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(x.id);
           }
           for (const x of list) {
             if (current.some((c) => c.id === x.id)) db.prepare(`UPDATE ${table} SET name = ?, position = ? WHERE id = ?`).run(x.name, x.position, x.id);
             else x.id = Number(db.prepare(`INSERT INTO ${table} (board_id, name, position) VALUES (?, ?, ?)`).run(b.id, x.name, x.position).lastInsertRowid);
-            if (table === 'board_column') db.prepare('UPDATE board_column SET done = ? WHERE id = ?').run(x.done ? 1 : 0, x.id);
+            if (table === 'stage') db.prepare('UPDATE stage SET done = ? WHERE id = ?').run(x.done ? 1 : 0, x.id);
           }
           renumber(table, b.id);
         }
-        const rows = q.rows.all(b.id);
-        if (rows.length) db.prepare('UPDATE card SET row_id = ? WHERE board_id = ? AND row_id IS NULL').run(rows[0].id, b.id);
+        const lanes = q.lanes.all(b.id);
+        if (lanes.length) db.prepare('UPDATE card SET lane_id = ? WHERE board_id = ? AND lane_id IS NULL').run(lanes[0].id, b.id);
         const current = q.fields.all(b.id);
         const ids = new Set(cfg.fields.map((f) => f.id));
         for (const f of current.filter((c) => !ids.has(c.id) && !c.retired_at)) {
           db.prepare('UPDATE field SET retired_at = ?, position = ? WHERE id = ?').run(ts(), 1000 + f.position, f.id);
         }
         for (const f of cfg.fields) {
-          // An option renamed or added since stays while cards still hold it, as columns and rows with cards do.
+          // An option renamed or added since stays while cards still hold it, as stages and lanes with cards do.
           let options = f.options;
           if (options) {
             const extra = [...optionUse(b.id, f).keys()].filter((o) => !options.includes(o));
@@ -742,7 +770,7 @@ export function createCore({ db, now = () => new Date() }) {
     },
 
     // ===== cards =====
-    // The board as the UI shows it: each cell (column × row) with its first `perCell` cards and its total.
+    // The board as the UI shows it: each cell (stage × lane) with its first `perCell` cards and its total.
     boardView(actor, boardId, { perCell = PAGE } = {}) {
       checkActor(actor);
       const board = boardOut(boardId);
@@ -750,8 +778,8 @@ export function createCore({ db, now = () => new Date() }) {
         FROM card c WHERE board_id = ? AND archived_at IS NULL ORDER BY position, id`).all(board.id);
       const cells = new Map();
       for (const c of cards) {
-        const key = `${c.column_id}:${c.row_id ?? ''}`;
-        if (!cells.has(key)) cells.set(key, { columnId: c.column_id, rowId: c.row_id, total: 0, cards: [] });
+        const key = `${c.stage_id}:${c.lane_id ?? ''}`;
+        if (!cells.has(key)) cells.set(key, { stageId: c.stage_id, laneId: c.lane_id, total: 0, cards: [] });
         const cell = cells.get(key);
         cell.total++;
         if (cell.cards.length < perCell) cell.cards.push(c);
@@ -763,13 +791,13 @@ export function createCore({ db, now = () => new Date() }) {
       };
     },
 
-    listCards(actor, boardId, { column, row, archived = false, text: search, updatedSince, limit = PAGE, offset = 0 } = {}) {
+    listCards(actor, boardId, { stage, lane, archived = false, text: search, updatedSince, limit = PAGE, offset = 0 } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
       const where = ['board_id = @board', archived ? 'archived_at IS NOT NULL' : 'archived_at IS NULL'];
       const p = { board: b.id };
-      if (column != null) { where.push('column_id = @column'); p.column = item('column', b.id, column).id; }
-      if (row != null) { where.push('row_id IS @row'); p.row = row === 'none' ? null : item('row', b.id, row).id; }
+      if (stage != null) { where.push('stage_id = @stage'); p.stage = item('stage', b.id, stage).id; }
+      if (lane != null) { where.push('lane_id IS @lane'); p.lane = lane === 'none' ? null : item('lane', b.id, lane).id; }
       if (search) { where.push("(title LIKE @s ESCAPE '\\' OR description LIKE @s ESCAPE '\\' OR external_id LIKE @s ESCAPE '\\')"); p.s = `%${String(search).replace(/[\\%_]/g, '\\$&')}%`; }
       if (updatedSince) { where.push('updated_at > @since'); p.since = String(updatedSince); }
       const w = where.join(' AND ');
@@ -786,14 +814,15 @@ export function createCore({ db, now = () => new Date() }) {
       checkActor(actor);
       const c = cardRow(cardId);
       return cardOut(c, {
-        commentList: db.prepare('SELECT id, actor, body, created_at AS at FROM comment WHERE card_id = ? ORDER BY id').all(c.id),
-        activity: db.prepare(`SELECT id, at, actor, action, detail FROM activity WHERE card_id = ? ORDER BY id DESC LIMIT 50`)
+        commentList: db.prepare('SELECT id, actor, user_id AS userId, body, created_at AS at FROM comment WHERE card_id = ? ORDER BY id').all(c.id),
+        activity: db.prepare(`SELECT id, at, actor, user_id AS userId, action, detail FROM activity WHERE card_id = ? ORDER BY id DESC LIMIT 50`)
           .all(c.id).map((a) => ({ ...a, detail: a.detail ? JSON.parse(a.detail) : null })),
       });
     },
 
     // With an external id that's already on the board, this updates that card instead (no version needed), so
-    // clients can re-send without making duplicates.
+    // clients can re-send without making duplicates. An archived card stays archived (the reply says so): restoring
+    // it is the client's call.
     createCard(actor, boardId, input = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
@@ -803,21 +832,22 @@ export function createCore({ db, now = () => new Date() }) {
         const existing = q.cardByExt.get(b.id, externalId);
         if (existing) {
           const updated = core.updateCard(actor, existing.id, { ...input, externalId: undefined, version: existing.version, _upsert: true });
-          const placed = input.column != null || input.row != null ? core.moveCard(actor, existing.id, { column: input.column, row: input.row }) : updated;
+          const placed = (input.stage != null || input.lane != null) && !existing.archived_at
+            ? core.moveCard(actor, existing.id, { stage: input.stage, lane: input.lane }) : updated;
           return { ...placed, upserted: true };
         }
       }
       const title = text(input.title, 'Title', { required: true, max: 300 });
       const description = text(input.description, 'Description', { max: 50000 });
       const { fields } = mergeFields(b.id, {}, input.fields, { creating: true });
-      const { col, row } = place(b.id, input.column, input.row);
+      const { stage, lane } = place(b.id, input.stage, input.lane);
       const newId = tx(() => {
         const at = ts();
-        const position = positionAt(b.id, col.id, row?.id ?? null, input.index ?? 0);
-        const cardId = Number(db.prepare(`INSERT INTO card (board_id, column_id, row_id, position, title, description, fields,
+        const position = positionAt(b.id, stage.id, lane?.id ?? null, input.index ?? 0);
+        const cardId = Number(db.prepare(`INSERT INTO card (board_id, stage_id, lane_id, position, title, description, fields,
             external_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-          .run(b.id, col.id, row?.id ?? null, position, title, description, JSON.stringify(fields), externalId, at, at).lastInsertRowid);
-        log(actor, 'card.created', { boardId: b.id, cardId, detail: { title, column: col.name, row: row?.name ?? null } });
+          .run(b.id, stage.id, lane?.id ?? null, position, title, description, JSON.stringify(fields), externalId, at, at).lastInsertRowid);
+        log(actor, 'card.created', { boardId: b.id, cardId, detail: { title, stage: stage.name, lane: lane?.name ?? null } });
         return cardId;
       })();
       return cardOut(q.card.get(newId));
@@ -853,22 +883,22 @@ export function createCore({ db, now = () => new Date() }) {
       return cardOut(q.card.get(c.id));
     },
 
-    // Column and row default to where the card is now; index is the slot in the target cell (0 = top).
-    moveCard(actor, cardId, { column, row, index, version } = {}) {
+    // Stage and lane default to where the card is now; index is the slot in the target cell (0 = top).
+    moveCard(actor, cardId, { stage, lane, index, version } = {}) {
       checkActor(actor);
       const c = cardRow(cardId);
       checkVersion(c, version, { required: false });
       if (c.archived_at) throw invalid('this card is archived: restore it first');
-      const { col, row: r } = place(c.board_id, column ?? c.column_id, row === undefined ? c.row_id : row);
-      const rowId = r?.id ?? null;
-      const sameCell = col.id === c.column_id && rowId === c.row_id;
+      const to = place(c.board_id, stage ?? c.stage_id, lane === undefined ? c.lane_id : lane);
+      const laneId = to.lane?.id ?? null;
+      const sameCell = to.stage.id === c.stage_id && laneId === c.lane_id;
       if (sameCell && index == null) return cardOut(c);
       tx(() => {
-        const position = positionAt(c.board_id, col.id, rowId, index ?? 0, c.id);
-        db.prepare('UPDATE card SET column_id = ?, row_id = ?, position = ?, version = version + 1, updated_at = ? WHERE id = ?')
-          .run(col.id, rowId, position, ts(), c.id);
+        const position = positionAt(c.board_id, to.stage.id, laneId, index ?? 0, c.id);
+        db.prepare('UPDATE card SET stage_id = ?, lane_id = ?, position = ?, version = version + 1, updated_at = ? WHERE id = ?')
+          .run(to.stage.id, laneId, position, ts(), c.id);
         if (!sameCell) {
-          log(actor, 'card.moved', { boardId: c.board_id, cardId: c.id, detail: { title: c.title, from: where(c.board_id, c.column_id, c.row_id), to: where(c.board_id, col.id, rowId) } });
+          log(actor, 'card.moved', { boardId: c.board_id, cardId: c.id, detail: { title: c.title, from: where(c.board_id, c.stage_id, c.lane_id), to: where(c.board_id, to.stage.id, laneId) } });
         }
       })();
       return cardOut(q.card.get(c.id));
@@ -892,7 +922,7 @@ export function createCore({ db, now = () => new Date() }) {
       const c = cardRow(cardId);
       if (!c.archived_at) return cardOut(c);
       tx(() => {
-        const position = positionAt(c.board_id, c.column_id, c.row_id, 0, c.id);
+        const position = positionAt(c.board_id, c.stage_id, c.lane_id, 0, c.id);
         db.prepare('UPDATE card SET archived_at = NULL, position = ?, version = version + 1, updated_at = ? WHERE id = ?').run(position, ts(), c.id);
         log(actor, 'card.restored', { boardId: c.board_id, cardId: c.id, detail: { title: c.title } });
       })();
@@ -910,15 +940,15 @@ export function createCore({ db, now = () => new Date() }) {
       return { deleted: true };
     },
 
-    // The "archive cards in this column older than N days" button: by last change.
-    archiveOlderThan(actor, boardId, columnId, days) {
+    // The "archive cards in this stage older than N days" button: by last change.
+    archiveOlderThan(actor, boardId, stageId, days) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const col = item('column', b.id, columnId);
+      const stage = item('stage', b.id, stageId);
       const d = Number(days);
       if (!Number.isInteger(d) || d < 0) throw invalid('days must be a whole number');
       const before = new Date(now().getTime() - d * 86400000).toISOString();
-      const cards = db.prepare('SELECT id, title FROM card WHERE column_id = ? AND archived_at IS NULL AND updated_at < ?').all(col.id, before);
+      const cards = db.prepare('SELECT id, title FROM card WHERE stage_id = ? AND archived_at IS NULL AND updated_at < ?').all(stage.id, before);
       tx(() => {
         const set = db.prepare('UPDATE card SET archived_at = ?, version = version + 1, updated_at = ? WHERE id = ?');
         for (const c of cards) {
@@ -934,7 +964,8 @@ export function createCore({ db, now = () => new Date() }) {
       const c = cardRow(cardId);
       const t = text(body, 'Comment', { required: true, max: 10000 });
       tx(() => {
-        db.prepare('INSERT INTO comment (card_id, actor, body, created_at) VALUES (?, ?, ?, ?)').run(c.id, actor, t, ts());
+        const { client, userId } = who(actor);
+        db.prepare('INSERT INTO comment (card_id, actor, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)').run(c.id, client, userId, t, ts());
         db.prepare('UPDATE card SET updated_at = ? WHERE id = ?').run(ts(), c.id);
         log(actor, 'card.commented', { boardId: c.board_id, cardId: c.id, detail: { title: c.title } });
       })();
@@ -943,9 +974,9 @@ export function createCore({ db, now = () => new Date() }) {
 
     // ===== export =====
     // A board as a JSON document that stands on its own, apart from the database: its setup and, unless cards is
-    // false, every card (archived ones too, flagged) with its comments, in board order. Columns, rows and fields are
+    // false, every card (archived ones too, flagged) with its comments, in board order. Stages, lanes and fields are
     // named, not given by id. formatVersion changes only when this shape does, not with the database schema. Not
-    // included: the activity log, the setup history, card versions, MCP tokens.
+    // included: the activity log, the setup history, card versions, MCP tokens, the board password.
     exportBoard(actor, boardId, { cards = true } = {}) {
       checkActor(actor);
       const b = boardOut(boardId);
@@ -965,8 +996,9 @@ export function createCore({ db, now = () => new Date() }) {
         format: EXPORT_FORMAT, formatVersion: EXPORT_VERSION, exportedAt: ts(),
         board: {
           name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.cardSize, archived: b.archived || undefined,
-          columns: b.columns.map((c) => ({ name: c.name, ...(c.done ? { done: true } : {}) })),
-          rows: b.rows.map((r) => r.name),
+          ...(b.stageLabel ? { stageLabel: b.stageLabel } : {}), ...(b.laneLabel ? { laneLabel: b.laneLabel } : {}),
+          stages: b.stages.map((x) => ({ name: x.name, ...(x.done ? { done: true } : {}) })),
+          lanes: b.lanes.map((x) => x.name),
           fields: b.fields.map((f) => ({
             name: fieldName.get(String(f.id)), type: f.type, ...(f.options ? { options: f.options } : {}),
             ...(f.required ? { required: true } : {}), ...(f.onFace ? { onFace: true } : {}), ...(f.colour ? { colour: true } : {}),
@@ -975,21 +1007,21 @@ export function createCore({ db, now = () => new Date() }) {
         },
       };
       if (!cards) return out;
-      const colName = new Map(b.columns.map((c) => [c.id, c.name]));
-      const rowName = new Map(b.rows.map((r) => [r.id, r.name]));
+      const stageName = new Map(b.stages.map((x) => [x.id, x.name]));
+      const laneName = new Map(b.lanes.map((x) => [x.id, x.name]));
       const comments = new Map();
       for (const m of db.prepare(`SELECT m.card_id, m.actor, m.body, m.created_at FROM comment m JOIN card c ON c.id = m.card_id
           WHERE c.board_id = ? ORDER BY m.id`).all(b.id)) {
         if (!comments.has(m.card_id)) comments.set(m.card_id, []);
         comments.get(m.card_id).push({ actor: m.actor, body: m.body, at: m.created_at });
       }
-      const rows = db.prepare(`SELECT c.* FROM card c JOIN board_column bc ON bc.id = c.column_id LEFT JOIN board_row br ON br.id = c.row_id
-        WHERE c.board_id = ? ORDER BY c.archived_at IS NOT NULL, bc.position, br.position, c.position, c.id`).all(b.id);
+      const rows = db.prepare(`SELECT c.* FROM card c JOIN stage s ON s.id = c.stage_id LEFT JOIN lane l ON l.id = c.lane_id
+        WHERE c.board_id = ? ORDER BY c.archived_at IS NOT NULL, s.position, l.position, c.position, c.id`).all(b.id);
       out.cards = rows.map((c) => {
         const fields = {};
         for (const [fid, v] of Object.entries(JSON.parse(c.fields))) if (fieldName.has(fid)) fields[fieldName.get(fid)] = v;
         return {
-          id: c.id, title: c.title, column: colName.get(c.column_id), ...(b.rows.length ? { row: rowName.get(c.row_id) ?? null } : {}),
+          id: c.id, title: c.title, stage: stageName.get(c.stage_id), ...(b.lanes.length ? { lane: laneName.get(c.lane_id) ?? null } : {}),
           ...(c.description ? { description: c.description } : {}), fields,
           ...(c.external_id ? { externalId: c.external_id } : {}),
           ...(c.archived_at ? { archived: true, archivedAt: c.archived_at } : {}),
@@ -1022,8 +1054,8 @@ export function createCore({ db, now = () => new Date() }) {
       const { access, boards } = checkScope(input);
       const secret = `ema_${randomBytes(32).toString('base64url')}`;
       const newId = tx(() => {
-        const tokenId = Number(db.prepare(`INSERT INTO token (name, hash, hint, access, boards, created_at)
-          VALUES (?, ?, ?, ?, ?, ?)`).run(name, hashSecret(secret), secret.slice(-4), access, boards && JSON.stringify(boards), ts()).lastInsertRowid);
+        const tokenId = Number(db.prepare(`INSERT INTO token (name, hash, hint, access, boards, user_id, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`).run(name, hashSecret(secret), secret.slice(-4), access, boards && JSON.stringify(boards), who(actor).userId, ts()).lastInsertRowid);
         log(actor, 'token.created', { detail: { name, access, boards } });
         return tokenId;
       })();
@@ -1074,19 +1106,144 @@ export function createCore({ db, now = () => new Date() }) {
       }
     },
 
+    // ===== login =====
+    // One login for the app (the default user's, for now), set on the first visit. Sessions are stored hashed, like
+    // tokens; the browser holds the secret in a cookie. Throttling wrong guesses is the web layer's job.
+    loginState() {
+      const u = db.prepare('SELECT login FROM user WHERE id = ?').get(DEFAULT_USER);
+      return { setUp: !!u?.login, login: u?.login ?? null };
+    },
+
+    // The first visit: sets the login and password, and starts a session. Refused once a login exists.
+    setupLogin({ login, password } = {}, { agent } = {}) {
+      if (core.loginState().setUp) throw invalid('the login is already set up: log in instead');
+      const name = loginName(login);
+      checkNewPassword(password, LOGIN_MIN, 'The password');
+      db.prepare('UPDATE user SET login = ?, password_hash = ? WHERE id = ?').run(name, hashPassword(password), DEFAULT_USER);
+      log({ client: 'ui', userId: DEFAULT_USER }, 'login.set-up', { detail: { login: name } });
+      return startSession(DEFAULT_USER, agent);
+    },
+
+    // A session for a right login and password, or null.
+    login({ login, password } = {}, { agent } = {}) {
+      const u = typeof login === 'string' && login.trim()
+        ? db.prepare('SELECT * FROM user WHERE login = ? COLLATE NOCASE AND disabled_at IS NULL').get(login.trim()) : null;
+      if (!u?.password_hash || !checkPassword(password, u.password_hash)) return null;
+      return startSession(u.id, agent);
+    },
+
+    // The session for a cookie's secret, or null. Pushes the expiry on (at most once a minute, to spare writes).
+    session(secret) {
+      if (typeof secret !== 'string' || !secret) return null;
+      const s = db.prepare(`SELECT s.*, u.login FROM session s JOIN user u ON u.id = s.user_id
+        WHERE s.hash = ? AND u.disabled_at IS NULL`).get(hashSecret(secret));
+      if (!s) return null;
+      const at = now();
+      if (Date.parse(s.expires_at) <= at.getTime()) { db.prepare('DELETE FROM session WHERE id = ?').run(s.id); return null; }
+      if (at.getTime() - Date.parse(s.last_seen_at) > 60000) {
+        db.prepare('UPDATE session SET last_seen_at = ?, expires_at = ? WHERE id = ?').run(at.toISOString(), expiry(at), s.id);
+      }
+      return { id: s.id, userId: s.user_id, login: s.login };
+    },
+
+    logout(secret) {
+      if (typeof secret === 'string') db.prepare('DELETE FROM session WHERE hash = ?').run(hashSecret(secret));
+    },
+
+    // Changing the password ends every session of that user; the caller gets a new one.
+    changePassword(userId, { current, password } = {}, { agent } = {}) {
+      const u = db.prepare('SELECT * FROM user WHERE id = ?').get(Number(userId));
+      if (!u?.password_hash || !checkPassword(current, u.password_hash)) throw invalid('the current password is wrong');
+      checkNewPassword(password, LOGIN_MIN, 'The new password');
+      return tx(() => {
+        db.prepare('UPDATE user SET password_hash = ? WHERE id = ?').run(hashPassword(password), u.id);
+        db.prepare('DELETE FROM session WHERE user_id = ?').run(u.id);
+        log({ client: 'ui', userId: u.id }, 'login.password-changed');
+        return startSession(u.id, agent);
+      })();
+    },
+
+    // For the reset script (run on the server): forget the login, so the next visit sets it up again.
+    resetLogin() {
+      tx(() => {
+        db.prepare('UPDATE user SET login = NULL, password_hash = NULL WHERE id = ?').run(DEFAULT_USER);
+        db.prepare('DELETE FROM session WHERE user_id = ?').run(DEFAULT_USER);
+        log({ client: 'ui', userId: DEFAULT_USER }, 'login.reset');
+      })();
+    },
+
+    // Expired sessions, removed at start-up.
+    sweepSessions() {
+      return db.prepare('DELETE FROM session WHERE expires_at <= ?').run(ts()).changes;
+    },
+
+    // ===== board passwords =====
+    // Inside the login: a board with a password needs it once per session (the web layer keeps the unlocks). Set and
+    // cleared in the UI only; MCP tokens are scoped by board instead. Not part of the setup (no version, no export).
+    setBoardPassword(actor, boardId, password) {
+      checkUi(actor, 'board passwords are');
+      const b = boardRow(boardId);
+      const clear = password == null || password === '';
+      if (!clear) checkNewPassword(password, BOARD_PASSWORD_MIN, 'A board password');
+      tx(() => {
+        db.prepare('UPDATE board SET password_hash = ? WHERE id = ?').run(clear ? null : hashPassword(password), b.id);
+        log(actor, clear ? 'board.password-cleared' : 'board.password-set', { boardId: b.id, detail: { name: b.name } });
+      })();
+      return boardOut(b.id);
+    },
+
+    checkBoardPassword(boardId, password) {
+      const b = boardRow(boardId);
+      return b.password_hash == null || checkPassword(password, b.password_hash);
+    },
+
+    // The boards that have a password (ids).
+    lockedBoards() {
+      return new Set(db.prepare('SELECT id FROM board WHERE password_hash IS NOT NULL').all().map((b) => b.id));
+    },
+
+    // For the clear script: by id or name.
+    clearBoardPassword(key) {
+      const k = String(key).trim();
+      const hits = /^\d+$/.test(k) ? [q.board.get(Number(k))].filter(Boolean)
+        : db.prepare('SELECT * FROM board WHERE name = ? COLLATE NOCASE').all(k);
+      if (!hits.length) throw notFound(`no board ${key}`);
+      if (hits.length > 1) throw invalid(`more than one board is called ${key}: use its id (${hits.map((b) => b.id).join(', ')})`);
+      return core.setBoardPassword('ui', hits[0].id, null);
+    },
+
     // ===== activity =====
     // What changed since a time, per board or overall, newest first.
     getActivity(actor, { boardId = null, since = null, limit = 100 } = {}) {
       checkActor(actor);
       limit = Math.min(Math.max(Number(limit) || 100, 1), 500);
-      return db.prepare(`SELECT id, at, actor, board_id AS boardId, card_id AS cardId, action, detail FROM activity
+      return db.prepare(`SELECT id, at, actor, user_id AS userId, board_id AS boardId, card_id AS cardId, action, detail FROM activity
         WHERE (@boardId IS NULL OR board_id = @boardId) AND (@since IS NULL OR at > @since)
         ORDER BY id DESC LIMIT @limit`).all({ boardId, since, limit })
         .map((a) => ({ ...a, detail: a.detail ? JSON.parse(a.detail) : null }));
     },
   };
 
-  // Put item `itemId` at slot `index` among its board's columns/rows/fields, then number them 1..n.
+  // ---------- login helpers ----------
+  const expiry = (at) => new Date(at.getTime() + SESSION_DAYS * 86400000).toISOString();
+  function startSession(userId, agent) {
+    const secret = randomBytes(32).toString('base64url');
+    const at = now();
+    db.prepare('INSERT INTO session (user_id, hash, created_at, last_seen_at, expires_at, agent) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(userId, hashSecret(secret), at.toISOString(), at.toISOString(), expiry(at), agent ? String(agent).slice(0, 120) : null);
+    return { secret, expiresAt: expiry(at) };
+  }
+  function loginName(value) {
+    const name = text(value, 'Login', { required: true, max: 40 });
+    if (!/^[A-Za-z0-9._@-]+$/.test(name)) throw invalid('a login is letters, digits and . _ @ - (no spaces)');
+    return name;
+  }
+  function checkNewPassword(password, min, what) {
+    if (typeof password !== 'string' || password.length < min) throw invalid(`${what} needs at least ${min} characters`);
+    if (password.length > 200) throw invalid(`${what} is longer than 200 characters`);
+  }
+
+  // Put item `itemId` at slot `index` among its board's stages/lanes/fields, then number them 1..n.
   function reorder(table, boardId, itemId, index) {
     const list = db.prepare(`SELECT id FROM ${table} WHERE board_id = ? AND id != ? ORDER BY position, id`).all(boardId, itemId).map((x) => x.id);
     const i = Math.max(0, Math.min(Number(index), list.length));

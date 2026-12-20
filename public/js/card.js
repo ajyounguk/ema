@@ -121,8 +121,8 @@ function render() {
       <div class="conflict"></div>
       <textarea class="dtitle" rows="1" maxlength="300" aria-label="Title">${esc(c.title)}</textarea>
       <div class="dplace">
-        <label>Column <select class="select" name="column"${c.archived ? ' disabled' : ''}>${opt(board.columns, c.columnId)}</select></label>
-        ${board.rows.length ? `<label>Row <select class="select" name="row"${c.archived ? ' disabled' : ''}>${opt(board.rows, c.rowId)}</select></label>` : ''}
+        <label>${esc(board.stageLabel || 'Stage')} <select class="select" name="stage"${c.archived ? ' disabled' : ''}>${opt(board.stages, c.stageId)}</select></label>
+        ${board.lanes.length ? `<label>${esc(board.laneLabel || 'Lane')} <select class="select" name="lane"${c.archived ? ' disabled' : ''}>${opt(board.lanes, c.laneId)}</select></label>` : ''}
       </div>
       <div class="dfields">
         ${live().map((f) => `<label class="${f.required ? 'req' : ''}" for="f${f.id}">${esc(f.name)}</label><div>${input(f, c.fields[f.id])}</div>`).join('')}
@@ -234,7 +234,7 @@ function wire() {
     } catch (err) { handle(err); }
   });
 
-  for (const sel of ['column', 'row']) {
+  for (const sel of ['stage', 'lane']) {
     const el = $(`[name=${sel}]`, d);
     if (!el) continue;
     el.onchange = async () => {

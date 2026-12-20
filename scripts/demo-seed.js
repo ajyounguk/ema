@@ -1,5 +1,6 @@
 // Seeds a demo database with example boards and cards. Everything is made up: titles, services, hosts and findings.
 // Skips a database that already has boards. Usage: node scripts/demo-seed.js <data dir>  (npm run demo does this)
+// Demo login: demo / demo-password. The made-up "Presents" board has the password "sleigh".
 import path from 'node:path';
 import { openDb, closeDb } from '../src/db.js';
 import { createCore } from '../src/core.js';
@@ -21,7 +22,8 @@ const films = core.createBoard(A, {
   purpose: 'Films and series we might watch. Suggestions come in from chats; we move them along as we watch.',
   rules: 'One card per title, as released (no year in the title: use the Year field). Say why in one line. '
     + "Don't add anything already in Watched or Not for us. A series is one card, not one per season.",
-  columns: ['Suggested', 'Want to watch', 'Watching', { name: 'Watched', done: true }, { name: 'Not for us', done: true }],
+  stages: ['Suggested', 'Want to watch', 'Watching', { name: 'Watched', done: true }, { name: 'Not for us', done: true }],
+  stageLabel: 'Watch status',
   fields: [
     { name: 'Kind', type: 'select', options: ['Film', 'TV'], onFace: true, required: true },
     { name: 'Poster', type: 'image', onFace: true },
@@ -33,7 +35,7 @@ const films = core.createBoard(A, {
     { name: 'Verdict', type: 'text' },
   ],
 });
-const film = (column, title, f, extra = {}) => core.createCard(A, films.id, { title, column, index: 999, fields: f, ...extra });
+const film = (stage, title, f, extra = {}) => core.createCard(A, films.id, { title, stage, index: 999, fields: f, ...extra });
 film('Suggested', 'Salt Road', { Kind: 'Film', Year: 2024, Where: 'Flicker+', 'Recommended by': 'Claude', Why: 'Slow-burn road film, two strangers and a broken-down van' });
 film('Suggested', 'Kestrel Point', { Kind: 'TV', Year: 2023, Where: 'NorthTV', 'Recommended by': 'Claude', Why: 'Coastal mystery, 2 series of 6' });
 film('Suggested', 'The Glass Orchard', { Kind: 'Film', Year: 2022, Where: 'Rent £3.49', 'Recommended by': 'Sam' });
@@ -56,7 +58,7 @@ film('Not for us', 'Velvet Thunder', { Kind: 'Film', Year: 2019, Where: 'Flicker
 const tasks = core.createBoard(A, {
   name: 'Tasks',
   purpose: 'Jobs around the house.',
-  columns: ['To do', 'This week', 'Doing', { name: 'Done', done: true }],
+  stages: ['To do', 'This week', 'Doing', { name: 'Done', done: true }],
   fields: [
     { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], onFace: true },
     { name: 'Due', type: 'date', onFace: true },
@@ -64,7 +66,7 @@ const tasks = core.createBoard(A, {
     { name: 'Steps', type: 'checklist', onFace: true },
   ],
 });
-const task = (column, title, f) => core.createCard(A, tasks.id, { title, column, index: 999, fields: f });
+const task = (stage, title, f) => core.createCard(A, tasks.id, { title, stage, index: 999, fields: f });
 task('To do', 'Clear the gutters', { Area: 'Garden', Effort: 'M' });
 task('To do', 'Fix the dripping tap', { Area: 'Inside', Effort: 'S' });
 task('This week', 'Book the car service', { Area: 'Car', Due: '2026-12-22', Effort: 'S' });
@@ -77,8 +79,9 @@ const fb = core.createBoard(A, {
   purpose: 'Things the monitoring jobs found that need a human look. One card per finding id; jobs update the card when they see it again.',
   rules: 'External id = the finding id. Re-send to update (bump Last seen and Times seen), never a second card. '
     + 'Warnings: something is wrong or about to be. Info: worth knowing. Recommendations: a change to consider.',
-  columns: ['New', 'Looking at it', 'Waiting', { name: 'Resolved', done: true }, { name: "Won't fix", done: true }],
-  rows: ['Warnings', 'Info', 'Recommendations'],
+  stages: ['New', 'Looking at it', 'Waiting', { name: 'Resolved', done: true }, { name: "Won't fix", done: true }],
+  lanes: ['Warnings', 'Info', 'Recommendations'],
+  stageLabel: 'Triage', laneLabel: 'Severity',
   fields: [
     { name: 'Source', type: 'select', options: ['Nightly', 'Weekly review', 'Storage review', 'Network review', 'Security review'], onFace: true },
     { name: 'Area', type: 'select', options: ['Storage', 'Backups', 'Network', 'Security', 'Power', 'Containers', 'Monitoring'], onFace: true },
@@ -88,8 +91,8 @@ const fb = core.createBoard(A, {
     { name: 'Report', type: 'url' },
   ],
 });
-const finding = (column, row, externalId, title, [source, area, first, last, times], extra = {}) => core.createCard('monitoring', fb.id, {
-  title, column, row, externalId, index: 999,
+const finding = (stage, lane, externalId, title, [source, area, first, last, times], extra = {}) => core.createCard('monitoring', fb.id, {
+  title, stage, lane, externalId, index: 999,
   fields: { Source: source, Area: area, 'First seen': `2026-${first}`, 'Last seen': `2026-${last}`, 'Times seen': times, ...extra.fields },
   description: extra.description,
 });
@@ -112,5 +115,15 @@ finding('Looking at it', 'Recommendations', 'REC-LOG-RET', 'Keep logs for 30 day
 finding('Waiting', 'Recommendations', 'REC-NET-DNS', 'Point the guest network at the local DNS resolver', ['Network review', 'Network', '12-08', '12-08', 1]);
 finding("Won't fix", 'Recommendations', 'REC-NET-VLAN', 'Split smart-home devices onto their own network', ['Network review', 'Network', '11-01', '12-01', 3]);
 
-console.log(`demo-seed: 3 example boards with made-up cards created in ${dir}`);
+// ---------- Presents (a board with a password) ----------
+const gifts = core.createBoard(A, {
+  name: 'Presents', purpose: 'Gift ideas (made up), kept behind a board password.',
+  stages: ['Ideas', 'Bought', { name: 'Wrapped', done: true }], lanes: ['Sam', 'Alex'], laneLabel: 'For',
+});
+core.createCard(A, gifts.id, { title: 'Board game', lane: 'Sam' });
+core.createCard(A, gifts.id, { title: 'Bike lights', stage: 'Bought', lane: 'Alex' });
+core.setBoardPassword('ui', gifts.id, 'sleigh');
+
+if (!core.loginState().setUp) core.setupLogin({ login: 'demo', password: 'demo-password' });
+console.log(`demo-seed: 4 example boards with made-up cards created in ${dir}. Log in as demo / demo-password; Presents has the password "sleigh".`);
 closeDb(db);

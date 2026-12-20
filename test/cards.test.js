@@ -9,8 +9,8 @@ function setup() {
   const core = createCore({ db: openDb(':memory:'), now: () => clock });
   const board = core.createBoard('ui', {
     name: 'Findings',
-    columns: ['New', 'Looking', 'Done'],
-    rows: ['Warnings', 'Info'],
+    stages: ['New', 'Looking', 'Done'],
+    lanes: ['Warnings', 'Info'],
     fields: [
       { name: 'Area', type: 'select', options: ['Storage', 'Network'], onFace: true, required: true },
       { name: 'Times seen', type: 'number' },
@@ -20,20 +20,20 @@ function setup() {
       { name: 'Checked', type: 'checkbox' },
     ],
   });
-  const col = Object.fromEntries(board.columns.map((c) => [c.name, c.id]));
-  const row = Object.fromEntries(board.rows.map((r) => [r.name, r.id]));
+  const col = Object.fromEntries(board.stages.map((c) => [c.name, c.id]));
+  const row = Object.fromEntries(board.lanes.map((r) => [r.name, r.id]));
   const field = Object.fromEntries(board.fields.map((f) => [f.name, f.id]));
   return { core, board, col, row, field };
 }
-const titles = (core, boardId, colId, rowId) =>
-  core.listCards('ui', boardId, { column: colId, row: rowId }).cards.map((c) => c.title);
+const titles = (core, boardId, colId, laneId) =>
+  core.listCards('ui', boardId, { stage: colId, lane: laneId }).cards.map((c) => c.title);
 
-test('a new card goes to the top of the first column and first row', () => {
+test('a new card goes to the top of the first stage and first lane', () => {
   const { core, board, col, row, field } = setup();
   const a = core.createCard('ui', board.id, { title: 'A', fields: { Area: 'Storage' } });
   core.createCard('ui', board.id, { title: 'B', fields: { area: 'Network' } }); // names are case-insensitive
-  assert.equal(a.columnId, col.New);
-  assert.equal(a.rowId, row.Warnings);
+  assert.equal(a.stageId, col.New);
+  assert.equal(a.laneId, row.Warnings);
   assert.deepEqual(a.fields, { [field.Area]: 'Storage' });
   assert.equal(a.version, 1);
   assert.deepEqual(titles(core, board.id, col.New, row.Warnings), ['B', 'A']);
@@ -71,10 +71,10 @@ test('updates need the current version; a stale one is a conflict', () => {
 test('an existing external id updates that card instead of adding one', () => {
   const { core, board, col } = setup();
   const first = core.createCard('monitoring', board.id, { title: 'Disk 4 sectors', externalId: 'STO-1', fields: { Area: 'Storage', 'Times seen': 1 } });
-  const again = core.createCard('monitoring', board.id, { title: 'Disk 4 sectors', externalId: 'STO-1', fields: { 'Times seen': 2 }, column: 'Looking' });
+  const again = core.createCard('monitoring', board.id, { title: 'Disk 4 sectors', externalId: 'STO-1', fields: { 'Times seen': 2 }, stage: 'Looking' });
   assert.equal(again.id, first.id);
   assert.equal(again.upserted, true);
-  assert.equal(again.columnId, col.Looking);
+  assert.equal(again.stageId, col.Looking);
   assert.equal(core.listCards('ui', board.id).total, 1);
   const other = core.createCard('ui', board.id, { title: 'Other', fields: { Area: 'Storage' } });
   assert.throws(() => core.updateCard('ui', other.id, { version: 1, externalId: 'STO-1' }), (e) => e.code === 'conflict');
@@ -82,18 +82,18 @@ test('an existing external id updates that card instead of adding one', () => {
 
 test('moving places the card at a slot and logs from → to', () => {
   const { core, board, col, row } = setup();
-  const mk = (t) => core.createCard('ui', board.id, { title: t, fields: { Area: 'Storage' }, column: col.Looking, row: row.Info });
+  const mk = (t) => core.createCard('ui', board.id, { title: t, fields: { Area: 'Storage' }, stage: col.Looking, lane: row.Info });
   mk('C'); mk('B'); mk('A'); // top-first: A B C
   const x = core.createCard('ui', board.id, { title: 'X', fields: { Area: 'Storage' } });
-  core.moveCard('ui', x.id, { column: col.Looking, row: row.Info, index: 2 });
+  core.moveCard('ui', x.id, { stage: col.Looking, lane: row.Info, index: 2 });
   assert.deepEqual(titles(core, board.id, col.Looking, row.Info), ['A', 'B', 'X', 'C']);
   core.moveCard('ui', x.id, { index: 0 }); // same cell, new slot
   assert.deepEqual(titles(core, board.id, col.Looking, row.Info), ['X', 'A', 'B', 'C']);
   core.moveCard('ui', x.id, { index: 99 });
   assert.deepEqual(titles(core, board.id, col.Looking, row.Info), ['A', 'B', 'C', 'X']);
   const moved = core.getCard('ui', x.id).activity.find((a) => a.action === 'card.moved');
-  assert.deepEqual(moved.detail.from, { column: 'New', row: 'Warnings' });
-  assert.deepEqual(moved.detail.to, { column: 'Looking', row: 'Info' });
+  assert.deepEqual(moved.detail.from, { stage: 'New', lane: 'Warnings' });
+  assert.deepEqual(moved.detail.to, { stage: 'Looking', lane: 'Info' });
   assert.throws(() => core.moveCard('ui', x.id, { version: 1, index: 0 }), (e) => e.code === 'conflict');
 });
 
@@ -102,10 +102,10 @@ test('many moves into the same gap keep the order (cell renumbering)', () => {
   const a = core.createCard('ui', board.id, { title: 'A', fields: { Area: 'Storage' } });
   core.createCard('ui', board.id, { title: 'B', fields: { Area: 'Storage' } });
   for (let i = 0; i < 60; i++) {
-    const c = core.createCard('ui', board.id, { title: `n${i}`, fields: { Area: 'Storage' }, column: col.Done });
-    core.moveCard('ui', c.id, { column: col.New, row: row.Warnings, index: 1 });
+    const c = core.createCard('ui', board.id, { title: `n${i}`, fields: { Area: 'Storage' }, stage: col.Done });
+    core.moveCard('ui', c.id, { stage: col.New, lane: row.Warnings, index: 1 });
   }
-  const list = core.listCards('ui', board.id, { column: col.New, limit: 200 }).cards.map((c) => c.title);
+  const list = core.listCards('ui', board.id, { stage: col.New, limit: 200 }).cards.map((c) => c.title);
   assert.equal(list[0], 'B');
   assert.equal(list[1], 'n59');
   assert.equal(list.at(-1), 'A');
@@ -115,9 +115,9 @@ test('many moves into the same gap keep the order (cell renumbering)', () => {
 
 test('archive, restore, archive older than N days, and the archive search', () => {
   const { core, board, col } = setup();
-  const old = core.createCard('ui', board.id, { title: 'Old finding', fields: { Area: 'Storage' }, column: col.Done });
+  const old = core.createCard('ui', board.id, { title: 'Old finding', fields: { Area: 'Storage' }, stage: col.Done });
   clock = new Date('2026-12-28T10:00:00Z');
-  core.createCard('ui', board.id, { title: 'Recent finding', fields: { Area: 'Storage' }, column: col.Done });
+  core.createCard('ui', board.id, { title: 'Recent finding', fields: { Area: 'Storage' }, stage: col.Done });
   assert.deepEqual(core.archiveOlderThan('ui', board.id, col.Done, 7), { archived: 1 });
   assert.equal(core.getCard('ui', old.id).archived, true);
   assert.deepEqual(core.listCards('ui', board.id, { archived: true, text: 'old' }).cards.map((c) => c.title), ['Old finding']);
@@ -143,12 +143,12 @@ test('comments are kept with their actor; delete needs confirm', () => {
 test('the board view gives each cell its first cards and its total', () => {
   const { core, board, col, row } = setup();
   for (let i = 0; i < 30; i++) core.createCard('ui', board.id, { title: `c${i}`, fields: { Area: 'Storage' } });
-  core.createCard('ui', board.id, { title: 'info', fields: { Area: 'Storage' }, row: row.Info });
+  core.createCard('ui', board.id, { title: 'info', fields: { Area: 'Storage' }, lane: row.Info });
   const { cells } = core.boardView('ui', board.id);
-  const warn = cells.find((c) => c.columnId === col.New && c.rowId === row.Warnings);
+  const warn = cells.find((c) => c.stageId === col.New && c.laneId === row.Warnings);
   assert.equal(warn.total, 30);
   assert.equal(warn.cards.length, 25);
   assert.equal(warn.cards[0].title, 'c29');
-  const page2 = core.listCards('ui', board.id, { column: col.New, row: row.Warnings, offset: 25 });
+  const page2 = core.listCards('ui', board.id, { stage: col.New, lane: row.Warnings, offset: 25 });
   assert.deepEqual(page2.cards.map((c) => c.title), ['c4', 'c3', 'c2', 'c1', 'c0']);
 });

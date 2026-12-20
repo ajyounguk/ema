@@ -23,31 +23,35 @@ export async function renderSettings(boardId, keepScroll = false) {
       <form class="form" id="board-form">
         <label>Name<input class="input" name="name" value="${esc(b.name)}" maxlength="80" required></label>
         <label>Purpose<input class="input" name="purpose" value="${esc(b.purpose)}" maxlength="500" placeholder="One or two lines: what this board is for"></label>
-        <label>Card size<select class="select" name="cardSize">${[['small', 'Small: compact, a small picture beside the title'], ['medium', 'Medium: a bigger picture, wider columns'], ['large', 'Large: the picture across the top of the card']].map(([v, t]) => `<option value="${v}"${b.cardSize === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>Card size<select class="select" name="cardSize">${[['small', 'Small: compact, a small picture beside the title'], ['medium', 'Medium: a bigger picture, wider stages'], ['large', 'Large: the picture across the top of the card']].map(([v, t]) => `<option value="${v}"${b.cardSize === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>Rules<textarea class="textarea" name="rules" rows="4" placeholder="How to use it: what a good card looks like, what not to add, how to name things">${esc(b.rules)}</textarea></label>
+        <div class="two">
+          <label>What this board calls its stages <span class="muted">(optional)</span><input class="input" name="stageLabel" value="${esc(b.stageLabel)}" maxlength="40" placeholder="e.g. Watch status"></label>
+          <label>…and its lanes <span class="muted">(optional)</span><input class="input" name="laneLabel" value="${esc(b.laneLabel)}" maxlength="40" placeholder="e.g. Who for"></label>
+        </div>
         <div class="actions"><button class="btn primary">Save</button></div>
       </form>
     </section>
 
-    <section data-kind="columns">
-      <h2>Columns</h2>
-      <p class="hint">The stages, left to right. Mark the finishing ones as done (they're shown muted).</p>
-      <ul class="items">${b.columns.map((c, i) => `<li data-id="${c.id}">
-        <input class="input" value="${esc(c.name)}" maxlength="60" aria-label="Column name">
-        <label class="check small"><input type="checkbox" data-act="done"${c.done ? ' checked' : ''}> Done</label>
-        ${updown(i, b.columns.length)}
-        <button class="iconbtn" data-act="remove" aria-label="Remove column"${b.columns.length === 1 ? ' disabled' : ''}>${I.trash}</button></li>`).join('')}</ul>
-      <form class="addrow"><input class="input" name="name" placeholder="New column" maxlength="60" required><button class="btn">${I.plus} Add column</button></form>
+    <section data-kind="stages">
+      <h2>Stages${b.stageLabel ? ` <span class="muted">(${esc(b.stageLabel)})</span>` : ''}</h2>
+      <p class="hint">The states a card moves through, left to right: moving a card is a step from one to the next. Mark the finishing ones as done (they're shown muted).</p>
+      <ul class="items">${b.stages.map((x, i) => `<li data-id="${x.id}">
+        <input class="input" value="${esc(x.name)}" maxlength="60" aria-label="Stage name">
+        <label class="check small"><input type="checkbox" data-act="done"${x.done ? ' checked' : ''}> Done</label>
+        ${updown(i, b.stages.length)}
+        <button class="iconbtn" data-act="remove" aria-label="Remove stage"${b.stages.length === 1 ? ' disabled' : ''}>${I.trash}</button></li>`).join('')}</ul>
+      <form class="addrow"><input class="input" name="name" placeholder="New stage" maxlength="60" required><button class="btn">${I.plus} Add stage</button></form>
     </section>
 
-    <section data-kind="rows">
-      <h2>Rows</h2>
-      <p class="hint">Optional bands across the board (e.g. Warnings, Info). With no rows the board is one band.</p>
-      ${b.rows.length ? `<ul class="items">${b.rows.map((r, i) => `<li data-id="${r.id}">
-        <input class="input" value="${esc(r.name)}" maxlength="60" aria-label="Row name">
-        ${updown(i, b.rows.length)}
-        <button class="iconbtn" data-act="remove" aria-label="Remove row">${I.trash}</button></li>`).join('')}</ul>` : ''}
-      <form class="addrow"><input class="input" name="name" placeholder="New row" maxlength="60" required><button class="btn">${I.plus} Add row</button></form>
+    <section data-kind="lanes">
+      <h2>Lanes${b.laneLabel ? ` <span class="muted">(${esc(b.laneLabel)})</span>` : ''}</h2>
+      <p class="hint">Optional groups or kinds of card, in bands across the board (e.g. Film and TV, or Warnings and Info). A card mostly stays in its lane. With no lanes the board is one band.</p>
+      ${b.lanes.length ? `<ul class="items">${b.lanes.map((x, i) => `<li data-id="${x.id}">
+        <input class="input" value="${esc(x.name)}" maxlength="60" aria-label="Lane name">
+        ${updown(i, b.lanes.length)}
+        <button class="iconbtn" data-act="remove" aria-label="Remove lane">${I.trash}</button></li>`).join('')}</ul>` : ''}
+      <form class="addrow"><input class="input" name="name" placeholder="New lane" maxlength="60" required><button class="btn">${I.plus} Add lane</button></form>
     </section>
 
     <section data-kind="fields">
@@ -75,7 +79,7 @@ export async function renderSettings(boardId, keepScroll = false) {
 
     <section>
       <h2>History</h2>
-      <p class="hint">Every change to the board's setup. Rolling back puts the name, purpose, rules, columns, rows and fields back as they were; cards stay where they are.</p>
+      <p class="hint">Every change to the board's setup. Rolling back puts the name, purpose, rules, card size, labels, stages, lanes and fields back as they were; cards stay where they are. The board password isn't part of the setup.</p>
       <ul class="items history">${history.slice(0, 30).map((h) => `<li>
         <span class="when">${when(h.at)}</span> ${actorHtml(h.actor)} <span>${esc(describe(h.change))}</span>
         ${h.version !== latest ? `<button class="btn small" data-rollback="${h.version}">Roll back to this</button>` : '<span class="small muted" style="margin-left:auto">current</span>'}</li>`).join('')}</ul>
@@ -85,6 +89,17 @@ export async function renderSettings(boardId, keepScroll = false) {
       <h2>Export</h2>
       <p class="hint">The board as a JSON file: its setup and, if you like, every card (archived ones too) with its comments. Not included: the activity log, the setup history, images (only their addresses are stored).</p>
       <div class="form actions"><a class="btn" href="api/boards/${b.id}/export" download>Download with cards</a><a class="btn" href="api/boards/${b.id}/export?cards=0" download>Download setup only</a></div>
+    </section>
+
+    <section>
+      <h2>Password</h2>
+      <p class="hint">${b.locked ? 'This board has a password: each browser needs it once (after logging in), and locks it again after 30 minutes unused.' : 'Optional: a password that keeps this board shut inside a logged-in browser, e.g. on a shared screen.'}
+        MCP tokens aren't affected: give a client the board, or not, in its token. Over plain HTTP this keeps out casual eyes; it isn't strong security.</p>
+      <form class="addrow" id="board-password">
+        <input class="input" type="password" name="password" minlength="4" required placeholder="${b.locked ? 'New password' : 'Password (at least 4 characters)'}" autocomplete="new-password">
+        <button class="btn">${b.locked ? 'Change password' : 'Set password'}</button>
+        ${b.locked ? '<button type="button" class="btn danger" id="clear-password">Remove password</button>' : ''}
+      </form>
     </section>
 
     <section>
@@ -117,12 +132,26 @@ function wireSettings(b, main) {
   $('#board-form', main).onsubmit = (e) => {
     e.preventDefault();
     const f = e.target.elements;
-    run(() => api('PATCH', `boards/${b.id}`, { name: f.name.value, purpose: f.purpose.value, rules: f.rules.value, cardSize: f.cardSize.value }), 'Saved');
+    run(() => api('PATCH', `boards/${b.id}`, {
+      name: f.name.value, purpose: f.purpose.value, rules: f.rules.value, cardSize: f.cardSize.value,
+      stageLabel: f.stageLabel.value, laneLabel: f.laneLabel.value,
+    }), 'Saved');
   };
+  $('#board-password', main).onsubmit = (e) => {
+    e.preventDefault();
+    run(() => api('PUT', `boards/${b.id}/password`, { password: e.target.elements.password.value }), b.locked ? 'Password changed; other browsers are locked out again' : 'Password set');
+  };
+  const clear = $('#clear-password', main);
+  if (clear) {
+    clear.onclick = async () => {
+      if (!(await confirmDialog('Remove the password?', 'Anyone logged in can then open this board.', 'Remove'))) return;
+      run(() => api('PUT', `boards/${b.id}/password`, { password: null }), 'Password removed');
+    };
+  }
 
-  for (const kind of ['columns', 'rows', 'fields']) {
+  for (const kind of ['stages', 'lanes', 'fields']) {
     const sec = $(`[data-kind=${kind}]`, main);
-    const list = kind === 'columns' ? b.columns : kind === 'rows' ? b.rows : b.fields;
+    const list = kind === 'stages' ? b.stages : kind === 'lanes' ? b.lanes : b.fields;
     const url = (id) => `boards/${b.id}/${kind}/${id}`;
     sec.querySelectorAll('.items li').forEach((li) => {
       const id = Number(li.dataset.id);
@@ -171,7 +200,7 @@ function wireSettings(b, main) {
 
   main.querySelectorAll('[data-rollback]').forEach((btn) => {
     btn.onclick = async () => {
-      if (!(await confirmDialog('Roll back the board setup?', 'Name, purpose, rules, columns, rows and fields go back to how they were then. Columns and rows added since are removed if empty; fields added since are retired.', 'Roll back'))) return;
+      if (!(await confirmDialog('Roll back the board setup?', 'Name, purpose, rules, card size, labels, stages, lanes and fields go back to how they were then. Stages and lanes added since are removed if empty; fields added since are retired.', 'Roll back'))) return;
       run(async () => {
         const r = await api('POST', `boards/${b.id}/config/${btn.dataset.rollback}/rollback`);
         if (r.kept.length) toast(`Rolled back; kept ${r.kept.join(', ')} because they hold cards`);
@@ -217,7 +246,7 @@ async function removeItem(kind, b, item, run) {
     return run(async () => {});
   } catch (e) {
     if (!e.data?.cards) return fail(e);
-    const others = (kind === 'columns' ? b.columns : b.rows).filter((x) => x.id !== item.id);
+    const others = (kind === 'stages' ? b.stages : b.lanes).filter((x) => x.id !== item.id);
     const v = await dialog({
       title: `Remove ${item.name}?`, ok: 'Move and remove', danger: true,
       text: `It holds ${e.data.cards} card${e.data.cards === 1 ? '' : 's'} (archived ones included). Where should they go?`,
@@ -243,9 +272,9 @@ export async function renderArchive(boardId) {
   const b = await api('GET', `boards/${boardId}`);
   const main = shell(b.name, b.id);
   const where = (c) => {
-    const col = b.columns.find((x) => x.id === c.columnId)?.name ?? '';
-    const row = b.rows.find((x) => x.id === c.rowId)?.name;
-    return row ? `${col} · ${row}` : col;
+    const stage = b.stages.find((x) => x.id === c.stageId)?.name ?? '';
+    const lane = b.lanes.find((x) => x.id === c.laneId)?.name;
+    return lane ? `${stage} · ${lane}` : stage;
   };
   main.innerHTML = `<div class="page">
     <section>
@@ -256,10 +285,10 @@ export async function renderArchive(boardId) {
       <button class="cellbtn more" id="more" hidden>Show more</button>
     </section>
     <section>
-      <h2>Tidy a column</h2>
-      <p class="hint">Archive the cards in a column that haven't changed for a while.</p>
+      <h2>Tidy a stage</h2>
+      <p class="hint">Archive the cards in a stage that haven't changed for a while.</p>
       <form class="addrow" id="tidy">
-        <select class="select" name="column">${b.columns.map((c) => `<option value="${c.id}"${c.done ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+        <select class="select" name="stage">${b.stages.map((x) => `<option value="${x.id}"${x.done ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
         <span style="align-self:center">not changed for</span>
         <input class="input" type="number" name="days" min="0" value="30" style="flex:0 0 80px">
         <span style="align-self:center">days</span>
@@ -296,10 +325,10 @@ export async function renderArchive(boardId) {
   $('#tidy', main).onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target.elements;
-    const col = b.columns.find((c) => c.id === Number(f.column.value));
-    if (!(await confirmDialog(`Archive old cards in ${col.name}?`, `Every card in ${esc(col.name)} not changed for ${Number(f.days.value)} days moves to the archive.`, 'Archive them'))) return;
+    const stage = b.stages.find((x) => x.id === Number(f.stage.value));
+    if (!(await confirmDialog(`Archive old cards in ${stage.name}?`, `Every card in ${esc(stage.name)} not changed for ${Number(f.days.value)} days moves to the archive.`, 'Archive them'))) return;
     try {
-      const r = await api('POST', `boards/${b.id}/columns/${col.id}/archive-older`, { days: Number(f.days.value) });
+      const r = await api('POST', `boards/${b.id}/stages/${stage.id}/archive-older`, { days: Number(f.days.value) });
       toast(`${r.archived} card${r.archived === 1 ? '' : 's'} archived`);
       load(true);
     } catch (err) { fail(err); }

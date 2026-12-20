@@ -5,7 +5,7 @@ import { state } from './app.js';
 const ACCESS = {
   read: 'Read: boards, cards, activity',
   write: 'Write: also add, edit, move, comment, archive cards',
-  config: 'Config: also make boards and change columns, rows and fields',
+  config: 'Config: also make boards and change stages, lanes and fields',
 };
 
 const boardNames = (ids) => (ids ? ids.map((id) => state.boards.find((b) => b.id === id)?.name ?? `board ${id} (archived or deleted)`).join(', ') : 'every board');

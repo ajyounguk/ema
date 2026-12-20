@@ -17,22 +17,22 @@ test('every call needs a valid actor', () => {
 
 test('createBoard stores the setup, snapshots the config and logs the actor', () => {
   const core = fresh();
-  const b = core.createBoard('films', { name: ' Films ', purpose: 'Things to watch', columns: ['Suggested', 'Watched'] });
+  const b = core.createBoard('films', { name: ' Films ', purpose: 'Things to watch', stages: ['Suggested', 'Watched'] });
   assert.equal(b.name, 'Films');
-  assert.deepEqual(b.columns.map((c) => c.name), ['Suggested', 'Watched']);
-  assert.deepEqual(b.rows, []);
+  assert.deepEqual(b.stages.map((c) => c.name), ['Suggested', 'Watched']);
+  assert.deepEqual(b.lanes, []);
   const entry = core.getActivity('ui', { boardId: b.id }).find((a) => a.action === 'board.created');
   assert.equal(entry.actor, 'films');
   assert.equal(entry.action, 'board.created');
   assert.equal(entry.at, clock.toISOString());
-  assert.deepEqual(entry.detail.columns, ['Suggested', 'Watched']);
+  assert.deepEqual(entry.detail.stages, ['Suggested', 'Watched']);
 });
 
-test('a board gets default columns, and may have rows', () => {
+test('a board gets default stages, and may have lanes', () => {
   const core = fresh();
-  assert.deepEqual(core.createBoard('ui', { name: 'Tasks' }).columns.map((c) => c.name), ['To do', 'Doing', 'Done']);
-  const f = core.createBoard('ui', { name: 'Findings', rows: ['Warnings', 'Info'] });
-  assert.deepEqual(f.rows.map((r) => r.name), ['Warnings', 'Info']);
+  assert.deepEqual(core.createBoard('ui', { name: 'Tasks' }).stages.map((c) => c.name), ['To do', 'Doing', 'Done']);
+  const f = core.createBoard('ui', { name: 'Findings', lanes: ['Warnings', 'Info'] });
+  assert.deepEqual(f.lanes.map((r) => r.name), ['Warnings', 'Info']);
   assert.deepEqual(core.listBoards('ui').map((x) => [x.name, x.cards]), [['Tasks', 0], ['Findings', 0]]);
 });
 
@@ -40,9 +40,9 @@ test('createBoard validates its input', () => {
   const core = fresh();
   const invalid = (input, msg) => assert.throws(() => core.createBoard('ui', input), (e) => e.code === 'invalid' && msg.test(e.message));
   invalid({}, /Name is required/);
-  invalid({ name: 'X', columns: [] }, /at least 1/);
-  invalid({ name: 'X', columns: ['A', 'a'] }, /must be different/);
-  invalid({ name: 'X', rows: 'Warnings' }, /list of names/);
+  invalid({ name: 'X', stages: [] }, /at least 1/);
+  invalid({ name: 'X', stages: ['A', 'a'] }, /must be different/);
+  invalid({ name: 'X', lanes: 'Warnings' }, /list of names/);
   invalid({ name: 'X'.repeat(81) }, /longer than 80/);
 });
 

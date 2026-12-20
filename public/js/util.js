@@ -1,5 +1,6 @@
 // Shared helpers: API calls, escaping, icons, dates, a small Markdown renderer, dialogs and toasts.
 
+// A call that finds the session gone (401) tells the app, which shows the login page.
 export async function api(method, url, body) {
   const res = await fetch(`api/${url}`, {
     method,
@@ -7,6 +8,7 @@ export async function api(method, url, body) {
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !url.startsWith('auth')) dispatchEvent(new Event('ema:logged-out'));
   if (!res.ok) throw Object.assign(new Error(data.message || `${res.status} ${res.statusText}`), { status: res.status, data });
   return data;
 }
@@ -29,6 +31,8 @@ export const I = {
   gear: svg(`<circle cx="8" cy="8" r="2.2" ${st}/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" ${st}/>`),
   key: svg(`<circle cx="5.5" cy="10.5" r="3" ${st}/><path d="M7.7 8.3 13.5 2.5M11.5 4.5l1.5 1.5M10 6l1.2 1.2" ${st}/>`),
   box: svg(`<path d="M2.5 5.5h11v8h-11zM1.5 2.5h13v3h-13zM6.5 8h3" ${st}/>`),
+  lock: svg(`<rect x="3.5" y="7" width="9" height="6.5" rx="1" ${st}/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" ${st}/>`, 13),
+  user: svg(`<circle cx="8" cy="5.5" r="2.5" ${st}/><path d="M3 13.5c.8-2.4 2.7-3.5 5-3.5s4.2 1.1 5 3.5" ${st}/>`),
 };
 
 // ---------- dates (shown dd/mm, local time) ----------
@@ -61,12 +65,12 @@ export function md(src) {
 export function actorHtml(a) {
   return a === 'ui' ? '<span class="actor">you</span>' : `<span class="actor token" title="MCP token">${esc(a)}</span>`;
 }
-const place = (p) => (p ? esc(p.row ? `${p.column} · ${p.row}` : p.column) : '');
+const place = (p) => (p ? esc(p.lane ? `${p.stage} · ${p.lane}` : p.stage) : '');
 export function activityText(a, { withTitle = false } = {}) {
   const d = a.detail || {};
   const t = withTitle && d.title ? ` <b>${esc(d.title)}</b>` : '';
   switch (a.action) {
-    case 'card.created': return `created${t} in <b>${place({ column: d.column, row: d.row })}</b>`;
+    case 'card.created': return `created${t} in <b>${place({ stage: d.stage, lane: d.lane })}</b>`;
     case 'card.updated': return `changed${t} ${esc((d.changed || []).join(', '))}${d.by ? ' (re-sent by external id)' : ''}`;
     case 'card.moved': return `moved${t} <b>${place(d.from)} → ${place(d.to)}</b>`;
     case 'card.commented': return `commented${t ? ` on${t}` : ''}`;
@@ -74,6 +78,8 @@ export function activityText(a, { withTitle = false } = {}) {
     case 'card.restored': return `restored${t}`;
     case 'card.deleted': return `deleted${t}`;
     case 'board.config': return `changed the board setup: ${esc(String(d.change || '').replace('.', ' '))}${d.name ? ` ${esc(d.name)}` : ''}`;
+    case 'board.password-set': return 'set the board password';
+    case 'board.password-cleared': return 'removed the board password';
     default: return esc(a.action);
   }
 }

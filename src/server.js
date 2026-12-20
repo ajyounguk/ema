@@ -13,7 +13,9 @@ try {
   console.error(`ema: ${e.message}`); // e.g. a database from a newer version: say so, don't dump a stack
   process.exit(1);
 }
-const app = createApp({ core: createCore({ db }) });
+const core = createCore({ db });
+core.sweepSessions(); // expired logins
+const app = createApp({ core });
 
 const server = app.listen(PORT, () => {
   console.log(`ema ${version} listening on :${PORT} (data ${DATA_DIR}, tz ${process.env.TZ || 'system'})`);
