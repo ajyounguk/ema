@@ -30,17 +30,21 @@ const films = core.createBoard(A, {
     { name: 'Year', type: 'number', onFace: true },
     { name: 'Where', type: 'text', onFace: true },
     { name: 'Rating', type: 'number', onFace: true },
+    { name: 'Synopsis', type: 'longtext', onFace: true },
     { name: 'Recommended by', type: 'text' },
     { name: 'Why', type: 'text' },
     { name: 'Verdict', type: 'text' },
   ],
 });
 const film = (stage, title, f, extra = {}) => core.createCard(A, films.id, { title, stage, index: 999, fields: f, ...extra });
-film('Suggested', 'Salt Road', { Kind: 'Film', Year: 2024, Where: 'Flicker+', 'Recommended by': 'Claude', Why: 'Slow-burn road film, two strangers and a broken-down van' });
-film('Suggested', 'Kestrel Point', { Kind: 'TV', Year: 2023, Where: 'NorthTV', 'Recommended by': 'Claude', Why: 'Coastal mystery, 2 series of 6' });
+film('Suggested', 'Salt Road', { Kind: 'Film', Year: 2024, Where: 'Flicker+', 'Recommended by': 'Claude', Why: 'Slow-burn road film, two strangers and a broken-down van',
+  Synopsis: 'A retired surveyor and a runaway teenager share a broken-down van across the salt flats, each hiding why they *cannot* go home. Somewhere past the last petrol station, the road starts asking questions.' });
+film('Suggested', 'Kestrel Point', { Kind: 'TV', Year: 2023, Where: 'NorthTV', 'Recommended by': 'Claude', Why: 'Coastal mystery, 2 series of 6',
+  Synopsis: 'When a lighthouse keeper vanishes, a detective sergeant returns to the island she left at sixteen.' });
 film('Suggested', 'The Glass Orchard', { Kind: 'Film', Year: 2022, Where: 'Rent £3.49', 'Recommended by': 'Sam' });
 film('Want to watch', 'Northern Static', { Kind: 'TV', Year: 2025, Where: 'NorthTV', 'Recommended by': 'A podcast' });
-film('Want to watch', 'Paper Moons', { Kind: 'Film', Year: 2021, Where: 'Flicker+', Why: 'Animated, 88 minutes' });
+film('Want to watch', 'Paper Moons', { Kind: 'Film', Year: 2021, Where: 'Flicker+', Why: 'Animated, 88 minutes',
+  Synopsis: 'A paper-folding girl builds a moon out of old letters, and it **floats**. Hand-drawn animation about grief, glue and getting the corners right.' });
 film('Want to watch', 'A Year of Small Weather', { Kind: 'Film', Year: 2023, Where: 'Cinema' }, { description: 'Back in cinemas for **one week** in January.' });
 film('Want to watch', 'Low Tide Club', { Kind: 'TV', Year: 2024, Where: 'Flicker+', Why: 'Light comedy, 20-minute episodes' });
 film('Watching', 'The Cartographer', { Kind: 'TV', Year: 2024, Where: 'NorthTV' });

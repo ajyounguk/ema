@@ -6,8 +6,8 @@ Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mocku
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
 - **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested), and retake
-  the README screenshots (stages wording, the login, tokens now in app settings). 0.8.1 released 20 Dec (baseline);
-  Samurai runs 0.8.0, which has the same schema.
+  the README screenshots (stages wording, the login, tokens now in app settings). 0.8.2 (long text on the card face)
+  released and deployed 20 Dec.
 
 - **From the data model review (19 Dec):**
   - `list_cards` can't filter by a field's value (e.g. a select or a date before X); clients page through all cards.
@@ -20,6 +20,12 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   in exports and `get_board`, settable in board settings and over MCP (`create_board` / `update_board`). The id stays
   editable in the card panel either way. Keep the board Filter matching it when hidden (it matches the card's visible
   text today, so carry the id in a data attribute).
+
+- **UI (20 Dec): board settings get a sidebar.** The settings page is one long scroll (board, labels, stages, lanes,
+  fields, password, history, archive/delete) and is getting hard to find your way round. Andrew likes the BirdNET-Go
+  settings design: a left sidebar listing the sections, one section shown at a time, the sidebar folding into a menu on a
+  phone. Do the same for board settings, and the app settings (account, tokens) if it fits. Look at BirdNET-Go's settings
+  page again before designing; mock it up first. Keep deep links (`#/b/3/settings/fields`).
 
 - **Then M3:** automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP),
   live updates (board passwords shipped early, in 0.8.0).

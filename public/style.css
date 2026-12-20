@@ -114,6 +114,9 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .card .xid { font-family: var(--mono); font-size: 10.5px; color: var(--muted); overflow-wrap: anywhere; }
 .face { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--muted); }
 .face:empty { display: none; }
+/* a long-text field on the card face: plain text, cut to 2 / 3 / 4 lines by card size (full text on hover) */
+.blurb { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 /* a thumbnail (an image field on the card face): a small portrait on the left, the rest beside it */
 .card.withthumb { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 9px; row-gap: 4px; align-content: start; }
 .card.withthumb > :not(.thumb) { grid-column: 2; }
@@ -128,6 +131,8 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .size-large .card { padding: 10px 12px; gap: 6px; }
 .size-large .card .title { font-size: 15px; }
 .size-large .face { font-size: 12.5px; }
+.size-medium .blurb { -webkit-line-clamp: 3; line-clamp: 3; }
+.size-large .blurb { font-size: 12.5px; -webkit-line-clamp: 4; line-clamp: 4; }
 .size-large .card.withthumb { display: flex; }
 .size-large .thumb { width: 100%; border-radius: 3px; margin-bottom: 2px; }
 /* a checklist field in the card panel; done/total on the card face */

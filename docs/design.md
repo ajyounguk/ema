@@ -113,6 +113,8 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
 - Types: text, long text (Markdown), number, date, select (fixed options), multi-select / tags, URL, image, checkbox,
   checklist.
   Each field: name, type, required or not, options (selects), shown on the card face or only in the card detail.
+- **Long text on the card face** (20 Dec 2026): a paragraph under the chips, Markdown dropped, cut to 2 / 3 / 4 lines
+  for small / medium / large cards, with the whole text on hover (e.g. a film's synopsis).
 - **Image** (19 Dec 2026, migration 005): a picture's web address (http/https), e.g. a film poster. On the card face
   the first image field with a value is a portrait thumbnail (its size follows the board's card size); the card panel shows a preview.
   Ema stores the address only, never the file; the browser loads it directly, with no referrer. Getting the address
