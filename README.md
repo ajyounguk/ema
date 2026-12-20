@@ -10,7 +10,7 @@ The name: an *ema* (絵馬) is a small wooden plaque people write a wish on and 
 > **Alpha.** Everything is subject to change, and upgrades won't be backwards compatible until the beta: a new
 > version may need a fresh database. Don't keep anything in it you can't lose.
 
-**Status:** v0.8.0 in progress, alpha (v0.7.0 is the latest release). The board app (boards with stages, lanes and
+**Status:** v0.8.0, alpha. The board app (boards with stages, lanes and
 fields, cards with drag and drop, a card panel, comments, an archive, settings with a history you can roll back), image
 fields shown as thumbnails, checklists, coloured option chips, a board-wide card size, board export to JSON, an app
 login and optional board passwords, and the MCP server with named, scoped tokens. Automations and live updates come
@@ -236,7 +236,7 @@ Images are built by GitHub Actions on each version tag and published to GitHub C
 (ideally with its digest); there is no `latest` tag.
 
 ```sh
-docker run -d --name ema -p 3000:3000 -v ema-data:/data ghcr.io/ajyounguk/ema:0.7.0
+docker run -d --name ema -p 3000:3000 -v ema-data:/data ghcr.io/ajyounguk/ema:0.8.0
 ```
 
 Or build your own: `docker build -t ema .`

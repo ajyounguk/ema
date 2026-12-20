@@ -8,7 +8,7 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 - **Small (18 Dec):** the image workflow warns that `docker/metadata-action@v5` targets Node 20 (deprecated on GitHub
   runners); move to its next major when there is one.
 
-- **Next: release and deploy 0.8.0** (stages and lanes, login, board passwords; built 20 Dec, see the changelog).
+- **Next: deploy 0.8.0** (released 20 Dec, see the changelog).
   Breaks MCP clients (tool and parameter names) and rebuilds tables: back up and rehearse before deploying, then update
   the clients' instructions. Retake the README screenshots (settings, tokens now in app settings).
 
