@@ -1,0 +1,149 @@
+# Using Ema
+
+The full guide to the web UI. For what Ema is, installing it and connecting an AI assistant, see the
+[README](../README.md).
+
+To follow along, run the demo (`npm run demo`). It seeds four made-up boards: Films & TV, Tasks, Monitoring findings
+and Presents (locked with the password `sleigh`). Log in as `demo` / `demo-password`.
+
+- [Stages and lanes](#stages-and-lanes)
+- [Boards](#boards)
+- [Cards](#cards)
+- [Setting up a board](#setting-up-a-board)
+- [Fields](#fields)
+- [Login and board passwords](#login-and-board-passwords)
+
+## Stages and lanes
+
+A board has two directions, and they mean different things:
+
+- **Stages** (shown as columns) are a card's **state**. Moving a card to the next stage is a step in its life: To do →
+  Doing → Done, or Suggested → Watched. Stages marked **done** finish a card.
+- **Lanes** (optional bands across the board) are a **group or kind** that a card mostly keeps: Film / TV, Warnings /
+  Info, who a present is for.
+
+Rule of thumb: if a card changes it often, it's a stage. If it changes rarely, it's a lane. If it's just a label to read
+or filter on, make it a select field.
+
+A board can name its stages and lanes in its own words, say "Watch status" and "Who for". The card panel uses those
+names, and so does an AI client reading the board.
+
+![A findings board in the dark theme: Warnings, Info and Recommendations lanes, each repeating the stage titles](screenshots/findings-dark.png)
+
+Each lane repeats the stage titles with that lane's counts, so a tall board stays readable. Stages marked as done
+(here Resolved and Won't fix) are shown muted.
+
+## Boards
+
+- **Switch boards** with the board title at the top left. It's a dropdown listing every board with its card count,
+  plus **New board** and **Archived boards**.
+- **New board** asks for a name, a one-line purpose, and the stages and (optionally) lanes, one per line. A last stage
+  called Done is marked as done. Fields and rules come later, in Settings.
+- A board's **purpose** shows next to its title. **Rules for clients** opens the rules an AI client reads before it
+  adds or changes cards.
+- **Light / dark** at the top right switches the theme (remembered per browser). Your login name next to it opens the
+  **app settings**: your account and the MCP tokens.
+
+## Cards
+
+- **Add a card** with the **+** by a stage's title (adds it at the top), or with **Add a card** at the bottom of the
+  first lane. The card panel opens with every field, required ones marked. Type a title, fill in what you need and
+  press **Add card** (or Enter in the title). Cancel or Esc and nothing is made.
+- **Move a card** by dragging it to another stage or lane, or within a stage to reorder. On a phone, or without a
+  mouse, use the stage and lane pickers in the card panel.
+- **Filter** (top right) narrows the cards on screen by text. A stage shows 25 cards at a time; **Show more** loads
+  the next 25.
+- **Open a card** by clicking it: a panel slides in from the right.
+
+![The new-card panel on a tasks board: title, stage and the board's fields, with Add card and Cancel](screenshots/new-card.png)
+
+In the panel you can edit the title, stage and lane, every field, the description (Markdown) and the **external id**.
+The external id is a client's own key for the card (an IMDb id, a finding id): a client that sends the same key again
+updates this card instead of adding a duplicate.
+
+![The card panel for a watched film: stage picker, fields, description, a comment, Save and Archive](screenshots/card.png)
+
+- **Save.** Changes stay in the panel until you save; **Undo changes** puts them back.
+- **No silent overwrites.** If someone (or an AI client) changed the card since you opened it, Save is refused with a
+  **Reload it** banner.
+- **Comments** post straight away and show who wrote them. The panel also lists the card's activity.
+- **Esc** closes the panel, asking first if you have unsaved changes.
+
+**Archive** hides a card from the board without deleting it. The board's **Archive** page lists archived cards (with
+a search) and restores them. It can also tidy up: archive every card in a stage that hasn't changed for N days. The
+bin icon deletes a card for good, after a confirm.
+
+## Setting up a board
+
+**Settings** (top right of a board) holds the whole setup.
+
+![Board settings: name, purpose, rules, card size and the stage and lane names, then the stages with their done flags](screenshots/settings.png)
+
+- **Board:** name, purpose, rules, card size, and the names for its stages and lanes. The purpose and rules are what
+  an AI client reads first. **Card size** is the same for everyone:
+  - small: compact cards;
+  - medium: a bigger picture and wider stages;
+  - large: the picture across the top of each card (a poster wall for a films board).
+- **Stages:** rename, reorder, add, remove, and mark the finishing ones as **done**. Removing a stage that holds cards
+  asks where to move them.
+- **Lanes:** optional. The first lane you add takes the cards already on the board. Removing a lane that holds cards
+  asks where to move them; removing the last lane puts them back on a board without lanes.
+- **Fields:** see [Fields](#fields).
+- **History:** every setup change is a version, and **Roll back to this** restores an earlier one. No card data is
+  lost: stages and lanes added since are removed only if empty, and fields added since are retired, not deleted.
+- **Export:** download the board as a JSON file, either with its cards (archived ones too, with their comments) or
+  the setup only. Stages, lanes and fields are named rather than given as internal ids, and the file has its own
+  `formatVersion`, so it stays readable across upgrades. Import comes later.
+- **Password:** see [Login and board passwords](#login-and-board-passwords).
+- **Archive or delete:** an archived board moves to **Archived boards**, where you can restore it. Deleting a board
+  asks you to type its name.
+
+Every change, by hand or by a client, goes into the activity log with who made it.
+
+## Fields
+
+Fields are what a card holds besides its title and description.
+
+| Type | Holds | On the card face |
+|---|---|---|
+| text, long text | A line, or Markdown | The text |
+| number, date | A number, a date | The value |
+| select, multi-select | One or more options from a list | Chips |
+| link | A web address | The link |
+| image | A picture's web address (say, a film poster) | A thumbnail, sized by the board's card size |
+| checkbox | Yes / no | A tick |
+| checklist | Items to tick | done/total |
+
+![Field settings: each field with its type, On card and Required, and a row of colour swatches for the chips](screenshots/fields.png)
+
+- **On card** shows a field on the card face; **Required** makes it mandatory.
+- **Images:** Ema stores only the address; your browser loads the picture from it. The card panel shows a preview.
+- **Checklists:** in the card panel, ticking an item saves straight away.
+- **Chip colours** (select and multi-select): grey, a colour per option, or every chip in the field's own colour,
+  picked from the swatches. Colours make the fields easy to tell apart at a glance.
+- **Select options** are edited as a comma-separated list. If a change drops options that cards hold, Ema asks for
+  each one: rename it to one of the new options (the cards follow), or clear it.
+- **A field's type can't change.** Retire the field instead (it keeps its values and can be brought back) and add a
+  new one. Only a retired field can be deleted.
+
+## Login and board passwords
+
+![The login page: login name, password and a Log in button](screenshots/login.png)
+
+- **Login.** The first visit asks you to set up a login: a name and a password of at least 8 characters. After that
+  every visit needs it. A login lasts 30 days from your last visit, per browser. Change the password or log out in
+  the app settings; changing it logs out every other browser.
+- **Board passwords** are optional (at least 4 characters, set in a board's Settings). A locked board shows only its
+  name until you unlock it: handy for, say, presents on a shared screen. An unlock lasts while you use the board, and
+  ends after 30 minutes idle, with **Lock**, or when Ema restarts.
+- **Wrong guesses** wait a second each. Five wrong in 15 minutes pause that login (or that board) for 5 minutes.
+- **Forgotten?** Run a script on the server. It needs access to the database, not a password:
+
+```sh
+docker exec ema node bin/reset-login.js                    # removes the login; the next visit sets it up again
+docker exec ema node bin/clear-board-password.js "Presents" # unlocks a board (by name or id)
+```
+
+Outside Docker: `node bin/reset-login.js [data folder]` (default `DATA_DIR`, then `./data`).
+
+What these protect, and what they don't, is in the README under [Security](../README.md#security).
