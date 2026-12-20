@@ -9,11 +9,11 @@ import { z } from 'zod';
 import { CoreError, ACCESS, FIELD_TYPES, CARD_SIZES, COLOUR_MODES, PALETTE, withVersion } from './core.js';
 
 const INSTRUCTIONS = `Ema holds kanban boards. A card sits in one stage (its state: moving it to another stage is a
-transition, e.g. Suggested → Watched) and, on a board with lanes, in one lane (a group or kind of card, e.g. Film / TV).
-A board may name its stages and lanes (stageLabel, laneLabel, e.g. "Watch status", "Who for"). Each board has its own
+transition, e.g. Backlog → Done) and, on a board with lanes, in one lane (a group or kind of card, e.g. Expedite / Normal).
+A board may name its stages and lanes (stageLabel, laneLabel, e.g. "Status", "Trip"). Each board has its own
 fields. Before adding or changing cards on a board, call get_board and follow its purpose and rules: they say how the
 board is meant to be used. Stages, lanes and fields can be given by name or id; card fields are read and written by
-name. To avoid duplicates, give cards an external_id (your own key, one you can work out again, e.g. an IMDb id):
+name. To avoid duplicates, give cards an external_id (your own key, one you can work out again, e.g. an issue key):
 create_card with an external_id that is already on the board updates that card instead. If that card is archived it
 stays archived (the reply says archived: true): call restore_card if it should come back. update_card needs the card's
 version as you last read it; if someone changed it since, the call is refused: read the card again and retry. Stages
@@ -200,14 +200,14 @@ export function buildServer({ core, token, version }) {
 
   // config
   const stageInput = z.union([z.string(), z.object({ name: z.string(), done: z.boolean().optional() })]);
-  const labelArg = (what) => z.string().max(40).optional().describe(`What this board calls its ${what}, e.g. ${what === 'stages' ? '"Watch status"' : '"Who for"'}; empty for the plain word`);
+  const labelArg = (what) => z.string().max(40).optional().describe(`What this board calls its ${what}, e.g. ${what === 'stages' ? '"Status"' : '"Trip"'}; empty for the plain word`);
   const colourArgs = {
     colour_mode: z.enum(COLOUR_MODES).optional().describe("select and multiselect only: how the field's chips are coloured on the card face. none: grey (the default); option: each option its own palette colour, by its place in the option list; field: every chip of this field in the field's one colour (field_colour), so you can tell the fields apart at a glance"),
     field_colour: z.number().int().min(1).max(PALETTE).optional().describe(`select and multiselect only: the field's palette colour, 1-${PALETTE}, used when colour_mode is field. A new select field gets the first colour no other field on the board has`),
     colour: z.boolean().optional().describe('Deprecated: use colour_mode (true = option, false = none)'),
   };
   const fieldDef = {
-    name: z.string().min(1), type: z.enum(FIELD_TYPES).describe('url: a link; image: a picture\'s web address (e.g. a poster), shown as a thumbnail on the card when on_face; checklist: a list of items to tick, shown as done/total on the card when on_face'), options: z.array(z.string()).optional().describe('select and multiselect only'),
+    name: z.string().min(1), type: z.enum(FIELD_TYPES).describe('url: a link; image: a picture\'s web address (e.g. a photo), shown as a thumbnail on the card when on_face; checklist: a list of items to tick, shown as done/total on the card when on_face'), options: z.array(z.string()).optional().describe('select and multiselect only'),
     required: z.boolean().optional(), on_face: z.boolean().optional().describe('Show on the card face'),
     ...colourArgs,
   };
@@ -215,7 +215,7 @@ export function buildServer({ core, token, version }) {
     ...f, ...(on_face !== undefined ? { onFace: on_face } : {}),
     ...(colour_mode !== undefined ? { colourMode: colour_mode } : {}), ...(field_colour !== undefined ? { fieldColour: field_colour } : {}),
   });
-  const sizeArg = z.enum(CARD_SIZES).describe('How big cards are for everyone: small (compact, a small thumbnail beside the title), medium (a bigger thumbnail, wider stages) or large (the image across the top of the card, e.g. a poster wall)');
+  const sizeArg = z.enum(CARD_SIZES).describe('How big cards are for everyone: small (compact, a small thumbnail beside the title), medium (a bigger thumbnail, wider stages) or large (the image across the top of the card, e.g. a photo wall)');
   tool('create_board', 'config', 'Make a board. Write a purpose (what it is for) and rules (how clients should use it).',
     {
       name: z.string().min(1), purpose: z.string().optional(), rules: z.string().optional(), card_size: sizeArg.optional(),

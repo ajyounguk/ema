@@ -30,7 +30,7 @@ const call = async (client, name, args = {}) => {
 };
 
 test('tokens: managed by the UI only, secret shown once, stored hashed, revocable', () => {
-  assert.throws(() => core.createToken('films', { name: 'x', access: 'read' }), (e) => e instanceof CoreError && /web UI/.test(e.message));
+  assert.throws(() => core.createToken('ci-agent', { name: 'x', access: 'read' }), (e) => e instanceof CoreError && /web UI/.test(e.message));
   assert.throws(() => core.createToken('ui', { name: 'ui', access: 'read' }), /not "ui"/);
   assert.throws(() => core.createToken('ui', { name: 'x', access: 'admin' }), /access must be/);
   assert.throws(() => core.createToken('ui', { name: 'x', access: 'read', boards: [999] }), /no board 999/);
@@ -55,39 +55,39 @@ test('mcp: no token, a bad token or GET are refused', async () => {
 });
 
 test('mcp: a write token works its boards by name, signs its changes, and cannot see other boards', async () => {
-  const films = core.createBoard('ui', {
-    name: 'Films', purpose: 'To watch', rules: 'One card per title.',
-    stages: ['Suggested', { name: 'Watched', done: true }],
-    fields: [{ name: 'Kind', type: 'select', options: ['Film', 'TV'], onFace: true }, { name: 'Year', type: 'number' }],
+  const issues = core.createBoard('ui', {
+    name: 'Issues', purpose: 'Bugs and features', rules: 'One card per issue key.',
+    stages: ['Backlog', { name: 'Done', done: true }],
+    fields: [{ name: 'Priority', type: 'select', options: ['P1', 'P2'], onFace: true }, { name: 'Estimate', type: 'number' }],
   });
   const secret = core.createBoard('ui', { name: 'Secret plans' });
-  const t = core.createToken('ui', { name: 'films', access: 'write', boards: [films.id] });
+  const t = core.createToken('ui', { name: 'ci-agent', access: 'write', boards: [issues.id] });
   const client = await connect(t.secret);
 
   const tools = (await client.listTools()).tools.map((x) => x.name);
   assert.ok(tools.includes('create_card') && tools.includes('get_board'));
   assert.ok(!tools.includes('create_board') && !tools.includes('add_stage'), 'no config tools for a write token');
 
-  assert.deepEqual((await call(client, 'list_boards')).map((b) => b.name), ['Films']);
-  const board = await call(client, 'get_board', { board: 'films' });
-  assert.equal(board.rules, 'One card per title.');
-  assert.deepEqual(board.stages, [{ name: 'Suggested', cards: 0 }, { name: 'Watched', done: true, cards: 0 }]);
+  assert.deepEqual((await call(client, 'list_boards')).map((b) => b.name), ['Issues']);
+  const board = await call(client, 'get_board', { board: 'issues' });
+  assert.equal(board.rules, 'One card per issue key.');
+  assert.deepEqual(board.stages, [{ name: 'Backlog', cards: 0 }, { name: 'Done', done: true, cards: 0 }]);
   assert.match((await call(client, 'get_board', { board: secret.id })).error, /not_found/);
   assert.match((await call(client, 'get_board', { board: 'Secret plans' })).error, /not_found/);
 
-  const card = await call(client, 'create_card', { board: 'Films', title: 'Salt Road', fields: { kind: 'Film', Year: 2024 }, external_id: 'tt1' });
-  assert.deepEqual([card.stage, card.fields], ['Suggested', { Kind: 'Film', Year: 2024 }]);
-  const again = await call(client, 'create_card', { board: films.id, title: 'Salt Road', fields: { Year: 2025 }, external_id: 'tt1', stage: 'Watched' });
+  const card = await call(client, 'create_card', { board: 'Issues', title: 'Login fails on mobile', fields: { priority: 'P1', Estimate: 3 }, external_id: 'WEB-1' });
+  assert.deepEqual([card.stage, card.fields], ['Backlog', { Priority: 'P1', Estimate: 3 }]);
+  const again = await call(client, 'create_card', { board: issues.id, title: 'Login fails on mobile', fields: { Estimate: 5 }, external_id: 'WEB-1', stage: 'Done' });
   assert.equal(again.id, card.id);
   assert.equal(again.upserted, true);
-  assert.equal(again.stage, 'Watched');
+  assert.equal(again.stage, 'Done');
   assert.match((await call(client, 'update_card', { card: card.id, version: card.version, title: 'Stale' })).error, /conflict/);
-  const moved = await call(client, 'move_card', { card: card.id, stage: 'suggested' });
-  await call(client, 'comment_card', { card: card.id, body: 'Recommended by a friend' });
+  const moved = await call(client, 'move_card', { card: card.id, stage: 'backlog' });
+  await call(client, 'comment_card', { card: card.id, body: 'Seen again in CI run 812' });
   const got = await call(client, 'get_card', { card: card.id });
-  assert.equal(got.commentList[0].actor, 'films');
+  assert.equal(got.commentList[0].actor, 'ci-agent');
   assert.ok(got.version > moved.version - 1);
-  assert.equal((await call(client, 'list_cards', { board: 'Films', stage: 'Suggested' })).total, 1);
+  assert.equal((await call(client, 'list_cards', { board: 'Issues', stage: 'Backlog' })).total, 1);
   assert.match((await call(client, 'delete_card', { card: card.id, confirm: false })).error ?? '', /confirm|Invalid|literal|expected/i);
 
   const other = core.createCard('ui', secret.id, { title: 'hidden' });
@@ -95,8 +95,8 @@ test('mcp: a write token works its boards by name, signs its changes, and cannot
   assert.match((await call(client, 'archive_card', { card: other.id })).error, /not_found/);
 
   const activity = await call(client, 'get_activity', {});
-  assert.ok(activity.length && activity.every((a) => a.boardId === films.id), 'only its own boards');
-  assert.ok(activity.some((a) => a.actor === 'films' && a.action === 'card.moved'));
+  assert.ok(activity.length && activity.every((a) => a.boardId === issues.id), 'only its own boards');
+  assert.ok(activity.some((a) => a.actor === 'ci-agent' && a.action === 'card.moved'));
   await client.close();
 });
 

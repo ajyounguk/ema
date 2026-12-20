@@ -38,9 +38,9 @@ test('errors come back as JSON with a status', async () => {
 });
 
 test('cards over the API: create, stale update is 409, move, comment, archive', async () => {
-  const board = (await call('POST', '/api/boards', { name: 'Films', stages: ['Suggested', 'Watched'] })).body;
-  const card = (await call('POST', `/api/boards/${board.id}/cards`, { title: 'Salt Road' })).body;
-  const ok = await call('PATCH', `/api/cards/${card.id}`, { version: 1, description: 'Road film' });
+  const board = (await call('POST', '/api/boards', { name: 'Issues', stages: ['Backlog', 'Done'] })).body;
+  const card = (await call('POST', `/api/boards/${board.id}/cards`, { title: 'Login fails on mobile' })).body;
+  const ok = await call('PATCH', `/api/cards/${card.id}`, { version: 1, description: 'Only on small screens' });
   assert.equal(ok.body.version, 2);
   const stale = await call('PATCH', `/api/cards/${card.id}`, { version: 1, title: 'x' });
   assert.equal(stale.status, 409);
@@ -51,7 +51,7 @@ test('cards over the API: create, stale update is 409, move, comment, archive', 
   await call('POST', `/api/cards/${card.id}/archive`, {});
   const view = (await call('GET', `/api/boards/${board.id}/view`)).body;
   assert.equal(view.archivedCards, 1);
-  assert.equal((await call('GET', `/api/boards/${board.id}/cards?archived=1&text=salt`)).body.total, 1);
+  assert.equal((await call('GET', `/api/boards/${board.id}/cards?archived=1&text=mobile`)).body.total, 1);
   assert.equal((await call('DELETE', `/api/cards/${card.id}`)).status, 400);
   assert.equal((await call('DELETE', `/api/cards/${card.id}?confirm=1`)).status, 200);
 });

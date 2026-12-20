@@ -129,7 +129,7 @@ function wireFrame() {
 }
 function renderEmpty() {
   app.innerHTML = `<div class="app">${topBar()}<div></div><main class="main"><div class="empty-state">
-    <h2>No boards yet</h2><p>A board holds one kind of ticket: films to watch, jobs around the house, findings to look at.</p>
+    <h2>No boards yet</h2><p>A board holds one kind of ticket: places for a trip, bugs to fix, jobs around the house.</p>
     <button class="btn primary" id="first">${I.plus} New board</button></div></main></div>`;
   wireFrame();
   $('#first').onclick = newBoard;

@@ -62,7 +62,7 @@ test('updates need the current version; a stale one is a conflict', () => {
   assert.throws(() => core.updateCard('ui', c.id, { title: 'B' }), /version is required/);
   const v2 = core.updateCard('ui', c.id, { version: 1, title: 'B', fields: { 'Times seen': 2 } });
   assert.equal(v2.version, 2);
-  assert.throws(() => core.updateCard('films', c.id, { version: 1, title: 'C' }), (e) => e.code === 'conflict' && e.current === 2);
+  assert.throws(() => core.updateCard('ci-agent', c.id, { version: 1, title: 'C' }), (e) => e.code === 'conflict' && e.current === 2);
   assert.throws(() => core.updateCard('ui', c.id, { version: 2, fields: { Area: null } }), /Area is required/);
   const log = core.getCard('ui', c.id).activity;
   assert.deepEqual(log[0].detail.changed, ['title', 'Times seen']);
@@ -131,8 +131,8 @@ test('archive, restore, archive older than N days, and the archive search', () =
 test('comments are kept with their actor; delete needs confirm', () => {
   const { core, board } = setup();
   const c = core.createCard('ui', board.id, { title: 'A', fields: { Area: 'Storage' } });
-  const after = core.commentCard('films', c.id, 'Watched it');
-  assert.deepEqual(after.commentList.map((m) => [m.actor, m.body]), [['films', 'Watched it']]);
+  const after = core.commentCard('ci-agent', c.id, 'Seen again in run 812');
+  assert.deepEqual(after.commentList.map((m) => [m.actor, m.body]), [['ci-agent', 'Seen again in run 812']]);
   assert.equal(after.comments, 1);
   assert.throws(() => core.deleteCard('ui', c.id), /confirm/);
   core.deleteCard('ui', c.id, { confirm: true });

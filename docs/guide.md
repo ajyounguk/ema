@@ -3,8 +3,8 @@
 The full guide to the web UI. For what Ema is, installing it and connecting an AI assistant, see the
 [README](../README.md).
 
-To follow along, run the demo (`npm run demo`). It seeds four made-up boards: Films & TV, Tasks, Monitoring findings
-and Presents (locked with the password `sleigh`). Log in as `demo` / `demo-password`.
+To follow along, run the demo (`npm run demo`). It seeds five made-up boards: Trip planning, Issues: web app, Tasks,
+Monitoring findings and Presents (locked with the password `sleigh`). Log in as `demo` / `demo-password`.
 
 - [Stages and lanes](#stages-and-lanes)
 - [Boards](#boards)
@@ -18,14 +18,14 @@ and Presents (locked with the password `sleigh`). Log in as `demo` / `demo-passw
 A board has two directions, and they mean different things:
 
 - **Stages** (shown as columns) are a card's **state**. Moving a card to the next stage is a step in its life: To do →
-  Doing → Done, or Suggested → Watched. Stages marked **done** finish a card.
-- **Lanes** (optional bands across the board) are a **group or kind** that a card mostly keeps: Film / TV, Warnings /
-  Info, who a present is for.
+  Doing → Done, or Ideas → Booked. Stages marked **done** finish a card.
+- **Lanes** (optional bands across the board) are a **group or kind** that a card mostly keeps: the trip a booking belongs
+  to, Warnings / Info, who a present is for.
 
 Rule of thumb: if a card changes it often, it's a stage. If it changes rarely, it's a lane. If it's just a label to read
 or filter on, make it a select field.
 
-A board can name its stages and lanes in its own words, say "Watch status" and "Who for". The card panel uses those
+A board can name its stages and lanes in its own words, say "Status" and "Trip". The card panel uses those
 names, and so does an AI client reading the board.
 
 ![A findings board in the dark theme: Warnings, Info and Recommendations lanes, each repeating the stage titles](screenshots/findings-dark.png)
@@ -64,10 +64,10 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
 ![The new-card panel on a tasks board: title, stage and the board's fields, with Add card and Cancel](screenshots/new-card.png)
 
 In the panel you can edit the title, stage and lane, every field, the description (Markdown) and the **external id**.
-The external id is a client's own key for the card (an IMDb id, a finding id): a client that sends the same key again
+The external id is a client's own key for the card (an issue key, a finding id): a client that sends the same key again
 updates this card instead of adding a duplicate. It isn't shown on the card face unless you turn on **IDs**.
 
-![The card panel for a watched film: stage picker, fields, description, a comment, Save and Archive](screenshots/card.png)
+![The card panel for an issue: stage picker, fields, details, comments, Save and Archive](screenshots/card.png)
 
 - **Save.** Changes stay in the panel until you save; **Undo changes** puts them back.
 - **No silent overwrites.** If someone (or an AI client) changed the card since you opened it, Save is refused with a
@@ -89,7 +89,7 @@ bin icon deletes a card for good, after a confirm.
   an AI client reads first. **Card size** is the same for everyone (each browser can still switch to **List**):
   - small: compact cards;
   - medium: a bigger picture and wider stages;
-  - large: the picture across the top of each card (a poster wall for a films board).
+  - large: the picture across the top of each card (a photo wall for a trip board).
 - **Stages:** rename, reorder, add, remove, and mark the finishing ones as **done**. Removing a stage that holds cards
   asks where to move them.
 - **Lanes:** optional. The first lane you add takes the cards already on the board. Removing a lane that holds cards
@@ -116,7 +116,7 @@ Fields are what a card holds besides its title and description.
 | number, date | A number, a date | The value |
 | select, multi-select | One or more options from a list | Chips |
 | link | A web address | The link |
-| image | A picture's web address (say, a film poster) | A thumbnail, sized by the board's card size |
+| image | A picture's web address (say, a photo of a place) | A thumbnail, sized by the board's card size |
 | checkbox | Yes / no | A tick |
 | checklist | Items to tick | done/total |
 

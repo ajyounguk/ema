@@ -38,8 +38,8 @@ export async function renderSettings(boardId, keepScroll = false) {
         <label>Card size<select class="select" name="cardSize">${[['small', 'Small: compact, a small picture beside the title'], ['medium', 'Medium: a bigger picture, wider stages'], ['large', 'Large: the picture across the top of the card']].map(([v, t]) => `<option value="${v}"${b.cardSize === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>Rules<textarea class="textarea" name="rules" rows="4" placeholder="How to use it: what a good card looks like, what not to add, how to name things">${esc(b.rules)}</textarea></label>
         <div class="two">
-          <label>What this board calls its stages <span class="muted">(optional)</span><input class="input" name="stageLabel" value="${esc(b.stageLabel)}" maxlength="40" placeholder="e.g. Watch status"></label>
-          <label>…and its lanes <span class="muted">(optional)</span><input class="input" name="laneLabel" value="${esc(b.laneLabel)}" maxlength="40" placeholder="e.g. Who for"></label>
+          <label>What this board calls its stages <span class="muted">(optional)</span><input class="input" name="stageLabel" value="${esc(b.stageLabel)}" maxlength="40" placeholder="e.g. Status"></label>
+          <label>…and its lanes <span class="muted">(optional)</span><input class="input" name="laneLabel" value="${esc(b.laneLabel)}" maxlength="40" placeholder="e.g. Trip"></label>
         </div>
         <div class="actions"><button class="btn primary">Save</button></div>
       </form>
@@ -58,7 +58,7 @@ export async function renderSettings(boardId, keepScroll = false) {
 
     <section data-kind="lanes">
       <h2>Lanes${b.laneLabel ? ` <span class="muted">(${esc(b.laneLabel)})</span>` : ''}</h2>
-      <p class="hint">Optional groups or kinds of card, in bands across the board (e.g. Film and TV, or Warnings and Info). A card mostly stays in its lane. With no lanes the board is one band.</p>
+      <p class="hint">Optional groups or kinds of card, in bands across the board (e.g. one per trip, or Warnings and Info). A card mostly stays in its lane. With no lanes the board is one band.</p>
       ${b.lanes.length ? `<ul class="items">${b.lanes.map((x, i) => `<li data-id="${x.id}">
         <input class="input" value="${esc(x.name)}" maxlength="60" aria-label="Lane name">
         ${updown(i, b.lanes.length)}

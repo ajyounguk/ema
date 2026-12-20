@@ -7,45 +7,45 @@ import { createCore, EXPORT_VERSION } from '../src/core.js';
 import { version } from '../src/app.js';
 import { serve } from './web.js';
 
-const POSTER = 'https://images.example.com/posters/salt-road.jpg';
+const PHOTO = 'https://images.example.com/trips/tram-28.jpg';
 
 test('image fields hold a web address, like links', () => {
   const core = createCore({ db: openDb(':memory:') });
-  const b = core.createBoard('ui', { name: 'Films', fields: [{ name: 'Poster', type: 'image', onFace: true }] });
+  const b = core.createBoard('ui', { name: 'Trips', fields: [{ name: 'Photo', type: 'image', onFace: true }] });
   assert.equal(b.fields[0].type, 'image');
-  const c = core.createCard('ui', b.id, { title: 'Salt Road', fields: { Poster: POSTER } });
-  assert.equal(c.fields[b.fields[0].id], POSTER);
-  assert.throws(() => core.createCard('ui', b.id, { title: 'x', fields: { Poster: 'not a link' } }), /web address/);
-  assert.throws(() => core.createCard('ui', b.id, { title: 'x', fields: { Poster: 'data:image/png;base64,AAAA' } }), /http/);
-  assert.throws(() => core.updateField('ui', b.id, 'Poster', { type: 'url' }), /can't change/);
+  const c = core.createCard('ui', b.id, { title: 'Tram 28 ride', fields: { Photo: PHOTO } });
+  assert.equal(c.fields[b.fields[0].id], PHOTO);
+  assert.throws(() => core.createCard('ui', b.id, { title: 'x', fields: { Photo: 'not a link' } }), /web address/);
+  assert.throws(() => core.createCard('ui', b.id, { title: 'x', fields: { Photo: 'data:image/png;base64,AAAA' } }), /http/);
+  assert.throws(() => core.updateField('ui', b.id, 'Photo', { type: 'url' }), /can't change/);
 });
 
-function filmsBoard(core) {
+function tripsBoard(core) {
   const b = core.createBoard('ui', {
-    name: 'Films & TV',
-    purpose: 'Things to watch',
-    stages: ['Suggested', { name: 'Watched', done: true }],
+    name: 'Trips & days out',
+    purpose: 'Trips and days out',
+    stages: ['Ideas', { name: 'Done', done: true }],
     fields: [
-      { name: 'Kind', type: 'select', options: ['Film', 'TV'], onFace: true, required: true },
-      { name: 'Poster', type: 'image', onFace: true },
+      { name: 'Type', type: 'select', options: ['Activity', 'Stay'], onFace: true, required: true },
+      { name: 'Photo', type: 'image', onFace: true },
       { name: 'Note', type: 'text' },
     ],
   });
   core.updateField('ui', b.id, 'Note', { retired: true });
   core.addField('ui', b.id, { name: 'Note', type: 'longtext' }); // a live field with a retired one's name
-  const a = core.createCard('ui', b.id, { title: 'Salt Road', fields: { Kind: 'Film', Poster: POSTER }, externalId: 'tmdb-1' });
-  const c = core.createCard('ui', b.id, { title: 'Kestrel Point', fields: { Kind: 'TV', Note: 'Two series' }, description: 'Coastal mystery' });
-  core.createCard('ui', b.id, { title: 'Paper Moons', stage: 'Watched', fields: { Kind: 'Film' } });
-  const old = core.createCard('ui', b.id, { title: 'Old one', fields: { Kind: 'Film' } });
+  const a = core.createCard('ui', b.id, { title: 'Tram 28 ride', fields: { Type: 'Activity', Photo: PHOTO }, externalId: 'lisbon-1' });
+  const c = core.createCard('ui', b.id, { title: 'Guesthouse in Alfama', fields: { Type: 'Stay', Note: 'Two nights' }, description: 'Rooftop terrace' });
+  core.createCard('ui', b.id, { title: 'Sintra day trip', stage: 'Done', fields: { Type: 'Activity' } });
+  const old = core.createCard('ui', b.id, { title: 'Old one', fields: { Type: 'Activity' } });
   core.archiveCard('ui', old.id);
-  core.commentCard('ui', c.id, 'Watched episode 1');
+  core.commentCard('ui', c.id, 'Booked for March');
   return { b, a, c };
 }
 
 test('export: the setup by name, and every card in board order with comments, archived ones flagged', () => {
   const db = openDb(':memory:');
   const core = createCore({ db, now: () => new Date('2026-12-19T12:00:00Z') });
-  const { b, a, c } = filmsBoard(core);
+  const { b, a, c } = tripsBoard(core);
   // A retired field's old value, written before it was retired, is kept apart from the live field of the same name.
   const retiredId = core.getBoard('ui', b.id).fields.find((f) => f.retired).id;
   db.prepare('UPDATE card SET fields = json_set(fields, ?, ?) WHERE id = ?').run(`$."${retiredId}"`, 'an old note', a.id);
@@ -56,12 +56,12 @@ test('export: the setup by name, and every card in board order with comments, ar
   assert.equal(setup.exportedAt, '2026-12-19T12:00:00.000Z');
   assert.equal(setup.cards, undefined);
   assert.deepEqual(setup.board, {
-    name: 'Films & TV', purpose: 'Things to watch', rules: '', cardSize: 'small', archived: undefined,
-    stages: [{ name: 'Suggested' }, { name: 'Watched', done: true }],
+    name: 'Trips & days out', purpose: 'Trips and days out', rules: '', cardSize: 'small', archived: undefined,
+    stages: [{ name: 'Ideas' }, { name: 'Done', done: true }],
     lanes: [],
     fields: [
-      { name: 'Kind', type: 'select', options: ['Film', 'TV'], required: true, onFace: true, fieldColour: 1 },
-      { name: 'Poster', type: 'image', onFace: true },
+      { name: 'Type', type: 'select', options: ['Activity', 'Stay'], required: true, onFace: true, fieldColour: 1 },
+      { name: 'Photo', type: 'image', onFace: true },
       { name: 'Note (retired)', type: 'text', retired: true }, // a retired field keeps its place
       { name: 'Note', type: 'longtext' },
     ],
@@ -69,17 +69,17 @@ test('export: the setup by name, and every card in board order with comments, ar
 
   const full = core.exportBoard('ui', b.id);
   assert.deepEqual(full.cards.map((x) => [x.title, x.stage, !!x.archived]), [
-    ['Kestrel Point', 'Suggested', false], ['Salt Road', 'Suggested', false], ['Paper Moons', 'Watched', false], ['Old one', 'Suggested', true],
+    ['Guesthouse in Alfama', 'Ideas', false], ['Tram 28 ride', 'Ideas', false], ['Sintra day trip', 'Done', false], ['Old one', 'Ideas', true],
   ]);
   assert.deepEqual(full.counts, { cards: 3, archived: 1 });
-  const salt = full.cards.find((x) => x.id === a.id);
-  assert.deepEqual(salt.fields, { Kind: 'Film', Poster: POSTER, 'Note (retired)': 'an old note' });
-  assert.equal(salt.externalId, 'tmdb-1');
-  assert.equal('lane' in salt, false, 'no lanes on this board');
+  const tram = full.cards.find((x) => x.id === a.id);
+  assert.deepEqual(tram.fields, { Type: 'Activity', Photo: PHOTO, 'Note (retired)': 'an old note' });
+  assert.equal(tram.externalId, 'lisbon-1');
+  assert.equal('lane' in tram, false, 'no lanes on this board');
   const kp = full.cards.find((x) => x.id === c.id);
-  assert.equal(kp.description, 'Coastal mystery');
-  assert.deepEqual(kp.fields, { Kind: 'TV', Note: 'Two series' });
-  assert.deepEqual(kp.comments.map((m) => [m.actor, m.body]), [['ui', 'Watched episode 1']]);
+  assert.equal(kp.description, 'Rooftop terrace');
+  assert.deepEqual(kp.fields, { Type: 'Stay', Note: 'Two nights' });
+  assert.deepEqual(kp.comments.map((m) => [m.actor, m.body]), [['ui', 'Booked for March']]);
   assert.equal(full.cards.at(-1).archivedAt, '2026-12-19T12:00:00.000Z');
   assert.ok(full.cards.every((x) => x.version === undefined), 'card versions belong to the database, not the export');
 
@@ -89,19 +89,19 @@ test('export: the setup by name, and every card in board order with comments, ar
   core.moveCard('ui', c.id, { lane: 'Kids' });
   const withLanes = core.exportBoard('ui', b.id);
   assert.deepEqual(withLanes.board.lanes, ['Kids', 'Us']);
-  assert.deepEqual(withLanes.cards.filter((x) => !x.archived && x.stage === 'Suggested').map((x) => [x.title, x.lane]), [['Kestrel Point', 'Kids'], ['Salt Road', 'Us']]);
+  assert.deepEqual(withLanes.cards.filter((x) => !x.archived && x.stage === 'Ideas').map((x) => [x.title, x.lane]), [['Guesthouse in Alfama', 'Kids'], ['Tram 28 ride', 'Us']]);
 });
 
 test('export over REST (a download) and MCP (read access, own boards only)', async () => {
   const core = createCore({ db: openDb(':memory:') });
-  const { b } = filmsBoard(core);
+  const { b } = tripsBoard(core);
   const other = core.createBoard('ui', { name: 'Tasks' });
   const web = await serve(core);
   const { base } = web;
   try {
     let res = await web.call('GET', `/api/boards/${b.id}/export`);
     assert.equal(res.status, 200);
-    assert.match(res.headers.get('content-disposition'), /^attachment; filename="ema-films-tv-\d{4}-\d{2}-\d{2}\.json"$/);
+    assert.match(res.headers.get('content-disposition'), /^attachment; filename="ema-trips-days-out-\d{4}-\d{2}-\d{2}\.json"$/);
     const body = res.body;
     assert.deepEqual(Object.keys(body).slice(0, 3), ['format', 'formatVersion', 'emaVersion']);
     assert.equal(body.emaVersion, version);
@@ -110,7 +110,7 @@ test('export over REST (a download) and MCP (read access, own boards only)', asy
     assert.match(res.headers.get('content-disposition'), /-setup-/);
     assert.equal(res.body.cards, undefined);
 
-    const t = core.createToken('ui', { name: 'films-reader', access: 'read', boards: [b.id] });
+    const t = core.createToken('ui', { name: 'trips-reader', access: 'read', boards: [b.id] });
     const client = new Client({ name: 'test', version: '1.0.0' });
     await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${t.secret}` } } }));
     const tools = (await client.listTools()).tools;
@@ -118,7 +118,7 @@ test('export over REST (a download) and MCP (read access, own boards only)', asy
     assert.ok(exp, 'a read token gets export_board');
     assert.equal(exp.annotations.readOnlyHint, true);
     const call = async (args) => { const r = await client.callTool({ name: 'export_board', arguments: args }); return r.isError ? { error: r.content[0].text } : JSON.parse(r.content[0].text); };
-    const out = await call({ board: 'Films & TV' });
+    const out = await call({ board: 'Trips & days out' });
     assert.equal(out.formatVersion, EXPORT_VERSION);
     assert.equal(out.cards.length, 4);
     assert.equal((await call({ board: b.id, cards: false })).cards, undefined);
