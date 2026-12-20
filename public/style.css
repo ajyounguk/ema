@@ -62,10 +62,10 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .bhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .btitle { min-width: 0; flex: 1 1 380px; }
 .btitle h1 { margin: 0; font-size: 17px; display: inline; }
-.purpose { display: inline; margin-left: 8px; color: var(--muted); font-size: 12.5px; }
-.rules { color: var(--muted); font-size: 12px; margin-top: 2px; max-width: 90ch; }
-.rules summary { cursor: pointer; color: var(--accent); width: max-content; }
-.rules p { margin: 4px 0 0; white-space: pre-wrap; }
+.purpose { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; max-width: 90ch; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; } /* full text on hover */
+.lanejump { height: 30px; width: auto; max-width: 160px; }
+.btn[aria-pressed="true"] { background: var(--chip-bg); color: var(--text); }
+.board:not(.show-xid) .card .xid { display: none; } /* still in the card's text, so the filter matches it */
 .bactions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .filter { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r); padding: 0 10px; color: var(--muted); height: 30px; }
 .filter input { border: 0; background: none; outline: none; width: 130px; color: var(--text); }
@@ -143,6 +143,13 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .size-large .blurb { font-size: 12.5px; -webkit-line-clamp: 4; line-clamp: 4; }
 .size-large .card.withthumb { display: flex; }
 .size-large .thumb { width: 100%; border-radius: 3px; margin-bottom: 2px; }
+/* list (a viewer's toggle, over any card size): one line per card, the title and the first field on the face */
+.board.list .cell { gap: 3px; }
+.board.list .card, .board.list .card.withthumb { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 4px 8px; }
+.board.list .card > :not(.title):not(.face) { display: none; }
+.board.list .card .title { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.board.list .face { flex: none; flex-wrap: nowrap; max-width: 45%; overflow: hidden; }
+.board.list .face > :not(:first-child) { display: none; }
 /* a checklist field in the card panel; done/total on the card face */
 .cl { display: flex; flex-direction: column; gap: 4px; }
 .clitems { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -247,8 +254,6 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .top .label { display: none; }
   .bhead { padding: 10px 12px; }
   .btitle h1 { display: block; }
-  .purpose { display: block; margin: 2px 0 0; }
-  .rules { display: none; }
   .filter input { width: 90px; }
   .main { scroll-snap-type: x mandatory; scroll-padding: 0 12px; }
   .board { padding: 0 12px 70px; }

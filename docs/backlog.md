@@ -53,13 +53,6 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   front, but finished cards may deserve equal weight. Options then: show them like any other stage, or a per-board
   choice.
 
-- **Small (20 Dec): showing the external id on the card face is a per-board choice.** Today every card with an
-  external id shows it under the title; on a films board, ids like `tt1234567-s1` are clutter. Add a board setting
-  (e.g. `show_external_id`, off by default) like card size: a new migration, versioned and rolled back with the setup,
-  in exports and `get_board`, settable in board settings and over MCP (`create_board` / `update_board`). The id stays
-  editable in the card panel either way. Keep the board Filter matching it when hidden (it matches the card's visible
-  text today, so carry the id in a data attribute).
-
 - **Then M3:** automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP),
   live updates (board passwords shipped early, in 0.8.0).
 - **Next after export (19 Dec): `import_board`** over MCP and in the UI, reading the export format
