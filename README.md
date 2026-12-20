@@ -6,7 +6,7 @@ reads that setup to know how to use it. The boards stay dumb: the judgement come
 
 The name: an *ema* (絵馬) is a small wooden plaque people write a wish on and hang on a board at a shrine.
 
-> **Alpha (v0.9.1).** Features and the MCP tools can still change. Since 0.8 the data model is stable: upgrades keep
+> **Alpha (v0.9.2).** Features and the MCP tools can still change. Since 0.8 the data model is stable: upgrades keep
 > your boards. Keep backups anyway.
 
 ![A films board: five stages from Suggested to Not for us, cards showing kind, year, where to watch and rating](docs/screenshots/board.png)

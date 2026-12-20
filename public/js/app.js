@@ -237,6 +237,9 @@ function renderBoard() {
   const stages = board.stages;
   const lanes = board.lanes.length ? board.lanes : [null];
   const byKey = new Map(cells.map((c) => [cellKey(c.stageId, c.laneId), c]));
+  const list = store.get(`ema-list-${board.id}`) === '1';
+  const showXid = store.get(`ema-xid-${board.id}`) === '1';
+  const hasXid = cells.some((c) => c.cards.some((x) => x.externalId));
   const stageTotal = (stageId) => cells.filter((c) => c.stageId === stageId).reduce((n, c) => n + c.total, 0);
   const head = (stage, laneId, n) => `<div class="colhead${stage.done ? ' done' : ''}"><span class="cname" title="${esc(stage.name)}">${esc(stage.name)}</span><span class="n">${n}</span>
     <button class="iconbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="top" title="Add a card">${I.plus}</button></div>`;
@@ -256,7 +259,7 @@ function renderBoard() {
     if (!lane) return `<section class="lane"><div class="cells">${cellsHtml}</div></section>`;
     const laneTotal = cells.filter((c) => c.laneId === laneId).reduce((n, c) => n + c.total, 0);
     const counts = (colId) => byKey.get(cellKey(colId, laneId))?.total ?? 0;
-    return `<section class="lane" style="--lane:${colour(li)}"><div class="lanetop">
+    return `<section class="lane" data-lane="${laneId}" style="--lane:${colour(li)}"><div class="lanetop">
         <header class="lanehead"><span>${esc(lane.name)}</span><span class="n">${laneTotal}</span></header>
         <div class="colheads">${stages.map((c) => head(c, laneId, counts(c.id))).join('')}</div></div>
       <div class="cells">${cellsHtml}</div></section>`;
@@ -264,16 +267,18 @@ function renderBoard() {
 
   app.innerHTML = `<div class="app">${topBar()}
     <div class="bhead">
-      <div class="btitle">${switcher(board.id, board.name)}${board.purpose ? `<p class="purpose">${esc(board.purpose)}</p>` : ''}
-        ${board.rules ? `<details class="rules"><summary>Rules for clients</summary><p>${esc(board.rules)}</p></details>` : ''}</div>
+      <div class="btitle">${switcher(board.id, board.name)}${board.purpose ? `<p class="purpose" title="${esc(board.purpose)}">${esc(board.purpose)}</p>` : ''}</div>
       <div class="bactions">
+        ${board.lanes.length > 1 ? `<select class="select lanejump" aria-label="Jump to a lane" title="Jump to a lane ( [ and ] )"><option value="">Lane…</option>${board.lanes.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select>` : ''}
+        <button class="btn listbtn" aria-pressed="${list}" title="One line per card (L), in this browser">List</button>
+        ${hasXid ? `<button class="btn xidbtn" aria-pressed="${showXid}" title="Show each card's external id (in this browser)">IDs</button>` : ''}
         <label class="filter">${I.search}<input type="search" placeholder="Filter" aria-label="Filter cards" value="${esc(state.filter)}"></label>
         ${board.locked ? `<button class="btn" id="lock" title="Lock this board in this browser now">${I.lock} Lock</button>` : ''}
         <a class="btn" href="#/b/${board.id}/archive">Archive${archivedCards ? ` <span class="muted">${archivedCards}</span>` : ''}</a>
         <a class="btn" href="#/b/${board.id}/settings">Settings</a>
       </div>
     </div>
-    <main class="main"><div class="board size-${board.cardSize}${board.lanes.length ? ' has-lanes' : ''}" style="--ncols:${stages.length}">
+    <main class="main"><div class="board size-${board.cardSize}${list ? ' list' : ''}${showXid ? ' show-xid' : ''}${board.lanes.length ? ' has-lanes' : ''}" style="--ncols:${stages.length}">
       ${board.lanes.length ? '' : `<div class="colheads">${stages.map((c) => head(c, null, stageTotal(c.id))).join('')}</div>`}
       ${lanesHtml}
     </div></main></div>`;
@@ -290,6 +295,18 @@ function wireBoard() {
   };
   filter.oninput = () => { state.filter = filter.value; applyFilter(); };
   applyFilter();
+  const jump = $('.lanejump');
+  if (jump) jump.onchange = () => { if (jump.value) jumpToLane(jump.value); jump.value = ''; };
+  $('.listbtn').onclick = toggleList;
+  const xid = $('.xidbtn');
+  if (xid) {
+    xid.onclick = () => {
+      const on = !board.classList.contains('show-xid');
+      board.classList.toggle('show-xid', on);
+      xid.setAttribute('aria-pressed', String(on));
+      store.set(`ema-xid-${state.view.board.id}`, on ? '1' : '');
+    };
+  }
   const lock = $('#lock');
   if (lock) {
     lock.onclick = async () => {
@@ -325,6 +342,36 @@ function wireBoard() {
 
   wireDrag(board);
 }
+
+// ---------- view choices kept in this browser: list (one line per card) or the board's card size, lane jumps ----------
+function toggleList() {
+  const el = $('.board');
+  const on = !el.classList.contains('list');
+  el.classList.toggle('list', on);
+  $('.listbtn').setAttribute('aria-pressed', String(on));
+  store.set(`ema-list-${state.view.board.id}`, on ? '1' : '');
+}
+function jumpToLane(id) {
+  const lane = $(`.lane[data-lane="${id}"]`);
+  const main = $('.main');
+  if (lane && main) main.scrollTo({ top: main.scrollTop + lane.getBoundingClientRect().top - main.getBoundingClientRect().top, behavior: 'smooth' });
+}
+function stepLane(dir) {
+  const main = $('.main');
+  const lanes = [...document.querySelectorAll('.lane[data-lane]')];
+  if (!main || lanes.length < 2) return;
+  const top = main.getBoundingClientRect().top + 8;
+  let i = lanes.findLastIndex((l) => l.getBoundingClientRect().top <= top);
+  if (i < 0) i = 0;
+  const next = lanes[Math.min(lanes.length - 1, Math.max(0, i + dir))];
+  jumpToLane(next.dataset.lane);
+}
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || state.route.page !== 'board' || !$('.board')) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('.drawer, dialog[open]')) return;
+  if (e.key === '[' || e.key === ']') { e.preventDefault(); stepLane(e.key === ']' ? 1 : -1); }
+  else if (e.key === 'l' || e.key === 'L') toggleList();
+});
 
 // ---------- drag and drop (mouse; on a phone, move a card from its panel) ----------
 function wireDrag(board) {

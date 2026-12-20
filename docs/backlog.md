@@ -5,23 +5,6 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
-- **Top, from Andrew using the Films & TV board (20 Dec, evening).** Not yet designed; settle each before building.
-  1. **Quick switch between lanes:** a shortcut (and a control in the board header) to jump to a lane rather than
-     scroll the page to it.
-  2. **Quick switch for card size:** a shortcut / header control to flip small / medium / large without going into
-     settings. Settle whether it stays board-wide (today's setting, for everyone) or becomes a per-viewer view choice.
-  3. **Hide the external id on the card face** (was "Small (20 Dec)", folded in here): it means nothing to a human.
-     A board setting (e.g. `show_external_id`, off by default) like card size: a new migration, versioned and rolled
-     back with the setup, in exports and `get_board`, settable in board settings and over MCP (`create_board` /
-     `update_board`). The id stays editable in the card panel either way. Keep the board Filter matching it when
-     hidden (it matches the card's visible text today, so carry the id in a data attribute).
-  4. **Board header text is clunky:** the purpose runs on beside the board name and wraps back under it
-     (screenshot of Films & TV, 20 Dec), which looks nasty. Tidy the layout: e.g. the purpose on its own line under
-     the name, muted and clamped to a line or two, full text on hover or in settings.
-  5. **"Rules for clients" too prominent:** it sits on the main board page but is for MCP clients, not people, and
-     shows raw Markdown (`**To Watch**`, `- ` bullets). Move it off the board view (settings, or a small collapsed
-     link at most); if it stays visible anywhere, render the Markdown.
-
 - **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested). 0.9.0 (colour per field, new cards in the panel) released and deployed 20 Dec (migration
   010 rehearsed on a copy of the live DB first); film-tv can now set `colour_mode` / `field_colour`. 0.9.1 (stage
   panels, UI only) released and deployed 20 Dec.

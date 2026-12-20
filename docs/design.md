@@ -96,7 +96,8 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
   a client knows what a move means without reading the rules. Part of the setup.
 - **Fields**: the board's ticket type. One kind of ticket per board; a field list per board rather than shared ticket
   types (a board can be exported as a template to reuse its setup).
-- **Card size** (19 Dec 2026, migration 006): small, medium or large, for everyone who opens the board. Small is the
+- **Card size** (19 Dec 2026, migration 006): small, medium or large, for everyone who opens the board
+  (since 0.9.2 a viewer can toggle **List**, one line per card, in the board header: per board, in that browser). Small is the
   compact look (a 40px thumbnail beside the title); medium has a 72px thumbnail and wider stages (at least 280px);
   large puts the image across the top of the card (a poster wall) with stages of at least 320px. Part of the setup:
   versioned, rolled back and exported with it.
@@ -153,7 +154,8 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
   duplicates. **An archived card stays archived** when its id is re-sent (20 Dec 2026): it is updated, the reply says
   `archived: true`, and a given stage or lane is not applied; restoring it is the client's call (a returning finding
   should come back, a film already put away shouldn't). Matching cards that have no external id (e.g. by title) is
-  the client's job too.
+  the client's job too. Hidden on the card face unless the viewer turns on **IDs** in the board header (0.9.2, per
+  browser); the filter still matches it.
 - **Version**: goes up on every change. A change made from an older version is refused ("this card changed since you
   opened it, reload"), for the UI and MCP alike, so nobody overwrites anybody.
 - Comments, created / updated times, archived flag. Links and image addresses only, no attachments or uploads.

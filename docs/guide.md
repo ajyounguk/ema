@@ -39,8 +39,14 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
   plus **New board** and **Archived boards**.
 - **New board** asks for a name, a one-line purpose, and the stages and (optionally) lanes, one per line. A last stage
   called Done is marked as done. Fields and rules come later, in Settings.
-- A board's **purpose** shows next to its title. **Rules for clients** opens the rules an AI client reads before it
-  adds or changes cards.
+- A board's **purpose** shows under its title (two lines at most; hover for the rest). The **rules for clients**
+  are for AI clients, not people, so they live in Settings rather than on the board.
+- **View controls** (board header), kept per board in this browser and not shared with anyone:
+  - **Lane…** (on a board with two or more lanes) jumps to a lane; **[** and **]** step to the previous and next lane.
+  - **List** (or **L**) toggles one line per card: the title and the first field on the face. Off, cards show at the
+    board's card size (Settings).
+  - **IDs** (when cards have external ids) shows each card's external id on its face. Off by default; the filter
+    matches the id either way.
 - **Light / dark** at the top right switches the theme (remembered per browser). Your login name next to it opens the
   **app settings**: your account and the MCP tokens.
 
@@ -59,7 +65,7 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
 
 In the panel you can edit the title, stage and lane, every field, the description (Markdown) and the **external id**.
 The external id is a client's own key for the card (an IMDb id, a finding id): a client that sends the same key again
-updates this card instead of adding a duplicate.
+updates this card instead of adding a duplicate. It isn't shown on the card face unless you turn on **IDs**.
 
 ![The card panel for a watched film: stage picker, fields, description, a comment, Save and Archive](screenshots/card.png)
 
@@ -80,7 +86,7 @@ bin icon deletes a card for good, after a confirm.
 ![Board settings: name, purpose, rules, card size and the stage and lane names, then the stages with their done flags](screenshots/settings.png)
 
 - **Board:** name, purpose, rules, card size, and the names for its stages and lanes. The purpose and rules are what
-  an AI client reads first. **Card size** is the same for everyone:
+  an AI client reads first. **Card size** is the same for everyone (each browser can still switch to **List**):
   - small: compact cards;
   - medium: a bigger picture and wider stages;
   - large: the picture across the top of each card (a poster wall for a films board).
