@@ -5,9 +5,6 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
-- **Small (18 Dec):** the image workflow warns that `docker/metadata-action@v5` targets Node 20 (deprecated on GitHub
-  runners); move to its next major when there is one.
-
 - **Next: release the baseline (0.8.1)**; 0.8.0 is deployed (20 Dec). It changes no schema: the live database opens
   unchanged. Then update the MCP clients' instructions to the 0.8 names (film-tv first), and retake the README
   screenshots (stages wording, the login, tokens now in app settings).
