@@ -296,10 +296,16 @@ automations, M3) and `import_board` (backlog).
 - Archive view per board. Works on a phone (one stage per screen, swipe between them), light and dark.
 - **Look: compact** (picked from three mockups, 18 Dec 2026). A thin top bar (name, login name for app settings, light/dark), then the board
   header (title dropdown, purpose, filter, Archive, Settings). Stage titles bold and in sentence case with a count;
-  thin dividers between stages; cards with a 1px border, square-ish corners and a 3px colour stripe on the left (the
-  card's lane on a board with lanes, otherwise a select field such as Film / TV). **On a board with lanes**, each lane
-  has its own header line (lane name, then the stage titles with that lane's counts), which stays at the top while you
-  scroll through that lane; lanes are separated by a thick divider. Done stages are muted. System font, one blue accent.
+  **each stage is a panel** (20 Dec 2026, after Jira's board): its title row and its cards share one tint, rounded
+  top and bottom, with a faint outline round it, a line under the title where the cards start, and a gap between
+  stages, so it's plain which cards are in which stage; a panel runs to the foot of the board even when empty (an empty
+  done stage, or an empty stage in a lane without the add button, says "No cards"); done stages have a quieter tint;
+  the panel lights up as a drop target while dragging. Alternating shades per stage were tried on the demo and dropped
+  (20 Dec): with the outlines they added nothing. Every count (stage and lane) is the same grey pill. Cards with a 1px border,
+  square-ish corners and a 3px colour stripe on the left (the card's lane on a board with lanes, otherwise a select
+  field such as Film / TV), lighter than the panel they sit on. **On a board with lanes**, each lane has its own header
+  line (lane name, then the stage panels' titles with that lane's counts), which stays at the top while you scroll
+  through that lane; lanes are separated by a gap and a thin line. System font, one blue accent.
 
 ## Public repo
 

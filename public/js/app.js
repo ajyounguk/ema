@@ -248,6 +248,7 @@ function renderBoard() {
       const left = cell.total - cell.cards.length;
       return `<div class="cell${stage.done ? ' done' : ''}" data-stage="${stage.id}" data-lane="${laneId ?? ''}">
         ${cell.cards.map((c) => cardHtml(board, c, stripe)).join('')}
+        ${!cell.total && (stage.done || li > 0) ? '<p class="nocards">No cards</p>' : ''}
         ${left > 0 ? `<button class="cellbtn more" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-offset="${cell.cards.length}">Show ${Math.min(25, left)} more (${left} left)</button>` : ''}
         ${!stage.done && li === 0 ? `<button class="cellbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="end">${I.plus} Add a card</button>` : ''}
       </div>`;

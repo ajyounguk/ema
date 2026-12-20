@@ -20,6 +20,13 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   MCP: `lane` stays optional on `create_card` (first lane), `create_board` makes "Main" when given no lanes. The
   lead-select stripe applies on a one-lane board, lane colours from two lanes. **Add a card** at the bottom of every
   lane, not only the first. Update design.md (lanes were optional) and film-tv's notes if its board has no lanes.
+- **Then, own branch after `always-one-lane` merges (20 Dec): a colour per stage** (Andrew, after Jira's board, where
+  each status title has its own colour). Picked per stage in Settings → Stages with the same swatch row as fields
+  (grey = none, the default, plus the 6 field colours); shown as the stage title in that colour and a thin bar of it
+  along the top edge of the stage panel (stage panels: `stage-panels` branch), in every lane. Done stages keep their
+  quieter panel. Part of the setup: a migration (`012-…`, after lanes' 011; numbers can't have gaps), versioned and
+  rolled back, in `get_board`, exports and `add_/update_stage` over MCP (`colour` 1-6 or none). Rehearse on a copy of
+  the live DB like every schema change.
 - **Then, own branch (20 Dec): browser tests** (Playwright, a dev dependency; Chromium download locally and in CI).
   Today's UI bugs (lead select ignoring its colour, Grey doing nothing on it, quick add always failing on a board with
   a required field) passed all the core/REST/MCP tests because nothing runs the browser. Start with a few journeys
