@@ -6,25 +6,25 @@ import { buildServer } from '../src/mcp.js';
 
 test('stage and lane labels: part of the setup (versioned, rolled back, exported, over MCP)', async () => {
   const core = createCore({ db: openDb(':memory:') });
-  const b = core.createBoard('ui', { name: 'Films', stages: ['Suggested', 'Watched'], lanes: ['Film', 'TV'], stageLabel: 'Watch status' });
-  assert.deepEqual([b.stageLabel, b.laneLabel], ['Watch status', '']);
+  const b = core.createBoard('ui', { name: 'Trips', stages: ['Ideas', 'Done'], lanes: ['Lisbon', 'Kyoto'], stageLabel: 'Status' });
+  assert.deepEqual([b.stageLabel, b.laneLabel], ['Status', '']);
   const v = b.configVersion;
-  const u = core.updateBoard('ui', b.id, { laneLabel: 'Kind' });
-  assert.equal(u.laneLabel, 'Kind');
+  const u = core.updateBoard('ui', b.id, { laneLabel: 'Trip' });
+  assert.equal(u.laneLabel, 'Trip');
   assert.deepEqual(core.listConfigVersions('ui', b.id)[0].change.changed, ['lane label']);
   assert.throws(() => core.updateBoard('ui', b.id, { stageLabel: 'x'.repeat(41) }), /longer than 40/);
-  assert.deepEqual(core.exportBoard('ui', b.id, { cards: false }).board.laneLabel, 'Kind');
+  assert.deepEqual(core.exportBoard('ui', b.id, { cards: false }).board.laneLabel, 'Trip');
   assert.equal(core.rollbackConfig('ui', b.id, v).laneLabel, '');
 
-  const t = core.createToken('ui', { name: 'films', access: 'config', boards: [b.id] });
+  const t = core.createToken('ui', { name: 'trip-planner', access: 'config', boards: [b.id] });
   const server = buildServer({ core, token: core.authenticate(t.secret), version: 'test' });
   const call = async (name, args) => {
     const tool = server._registeredTools[name];
     const r = await tool.handler(tool.inputSchema.parse(args), {});
     return r.isError ? { error: r.content[0].text } : JSON.parse(r.content[0].text);
   };
-  assert.equal((await call('get_board', { board: 'Films' })).stageLabel, 'Watch status');
-  const after = await call('update_board', { board: 'Films', lane_label: 'Who for' });
+  assert.equal((await call('get_board', { board: 'Trips' })).stageLabel, 'Status');
+  const after = await call('update_board', { board: 'Trips', lane_label: 'Who for' });
   assert.equal(after.laneLabel, 'Who for');
   const made = await call('create_board', { name: 'Jobs', stages: ['To do', { name: 'Done', done: true }], lanes: ['Inside'], stage_label: 'Progress' });
   assert.deepEqual([made.stageLabel, made.stages, made.lanes], ['Progress', [{ name: 'To do' }, { name: 'Done', done: true }], ['Inside']]);

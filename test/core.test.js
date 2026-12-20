@@ -12,20 +12,20 @@ test('every call needs a valid actor', () => {
     assert.throws(() => core.listBoards(actor), (e) => e instanceof CoreError && e.code === 'invalid', String(actor));
   }
   assert.deepEqual(core.listBoards('ui'), []);
-  assert.deepEqual(core.listBoards('films'), []);
+  assert.deepEqual(core.listBoards('ci-agent'), []);
 });
 
 test('createBoard stores the setup, snapshots the config and logs the actor', () => {
   const core = fresh();
-  const b = core.createBoard('films', { name: ' Films ', purpose: 'Things to watch', stages: ['Suggested', 'Watched'] });
-  assert.equal(b.name, 'Films');
-  assert.deepEqual(b.stages.map((c) => c.name), ['Suggested', 'Watched']);
+  const b = core.createBoard('ci-agent', { name: ' Issues ', purpose: 'Bugs and features', stages: ['Backlog', 'Done'] });
+  assert.equal(b.name, 'Issues');
+  assert.deepEqual(b.stages.map((c) => c.name), ['Backlog', 'Done']);
   assert.deepEqual(b.lanes, []);
   const entry = core.getActivity('ui', { boardId: b.id }).find((a) => a.action === 'board.created');
-  assert.equal(entry.actor, 'films');
+  assert.equal(entry.actor, 'ci-agent');
   assert.equal(entry.action, 'board.created');
   assert.equal(entry.at, clock.toISOString());
-  assert.deepEqual(entry.detail.stages, ['Suggested', 'Watched']);
+  assert.deepEqual(entry.detail.stages, ['Backlog', 'Done']);
 });
 
 test('a board gets default stages, and may have lanes', () => {

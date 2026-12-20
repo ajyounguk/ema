@@ -39,7 +39,7 @@ export async function renderTokens(main) {
     <section>
       <h2>New token</h2>
       <form class="form" id="new-token">
-        <label><span>Name <span class="muted">(lower-case letters, digits and dashes, e.g. films or monitoring)</span></span>
+        <label><span>Name <span class="muted">(lower-case letters, digits and dashes, e.g. ci-agent or trip-planner)</span></span>
           <input class="input" name="name" required maxlength="40" pattern="[a-z0-9][a-z0-9\\-]*" autocomplete="off"></label>
         ${scopeFields()}
         <div class="actions"><button class="btn primary">Create token</button></div>

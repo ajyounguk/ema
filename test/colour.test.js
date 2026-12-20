@@ -10,10 +10,10 @@ const setup = () => {
   const db = openDb(':memory:');
   const core = createCore({ db });
   const b = core.createBoard('ui', {
-    name: 'Films',
+    name: 'Trips',
     fields: [
-      { name: 'Where', type: 'multiselect', options: ['Flicker+', 'NorthTV'], onFace: true, colourMode: 'option' },
-      { name: 'Kind', type: 'select', options: ['Film', 'TV'], onFace: true },
+      { name: 'Where', type: 'multiselect', options: ['City', 'Coast'], onFace: true, colourMode: 'option' },
+      { name: 'Type', type: 'select', options: ['Stay', 'Food'], onFace: true },
       { name: 'Notes', type: 'text' },
     ],
   });
@@ -25,9 +25,9 @@ const setup = () => {
 test('a select field colours its chips none (the default), per option or in the field colour; other types cannot', () => {
   const { core, b, id, field } = setup();
   assert.deepEqual(b.fields.map((f) => f.colourMode), ['option', 'none', 'none']);
-  core.updateField('ui', b.id, id.Kind, { colourMode: 'field' });
-  assert.equal(field('Kind').colourMode, 'field');
-  assert.throws(() => core.updateField('ui', b.id, id.Kind, { colourMode: 'rainbow' }), /colour mode must be one of/);
+  core.updateField('ui', b.id, id.Type, { colourMode: 'field' });
+  assert.equal(field('Type').colourMode, 'field');
+  assert.throws(() => core.updateField('ui', b.id, id.Type, { colourMode: 'rainbow' }), /colour mode must be one of/);
   assert.throws(() => core.updateField('ui', b.id, id.Notes, { colourMode: 'field' }), /only select fields/);
   assert.throws(() => core.updateField('ui', b.id, id.Notes, { fieldColour: 2 }), /only select fields/);
   assert.throws(() => core.addField('ui', b.id, { name: 'Due', type: 'date', colourMode: 'option' }), /only select fields/);
@@ -36,10 +36,10 @@ test('a select field colours its chips none (the default), per option or in the 
 
 test('the colour switch from before 0.9 still works: true is per option, false is none', () => {
   const { core, b, id, field } = setup();
-  core.updateField('ui', b.id, id.Kind, { colour: true });
-  assert.equal(field('Kind').colourMode, 'option');
-  core.updateField('ui', b.id, id.Kind, { colour: false });
-  assert.equal(field('Kind').colourMode, 'none');
+  core.updateField('ui', b.id, id.Type, { colour: true });
+  assert.equal(field('Type').colourMode, 'option');
+  core.updateField('ui', b.id, id.Type, { colour: false });
+  assert.equal(field('Type').colourMode, 'none');
   assert.throws(() => core.updateField('ui', b.id, id.Notes, { colour: true }), /only select fields/);
 });
 
@@ -48,14 +48,14 @@ test('each select field gets the next palette colour no other live field has; it
   assert.deepEqual(core.getBoard('ui', b.id).fields.map((f) => f.fieldColour), [1, 2, null]);
   const added = core.addField('ui', b.id, { name: 'Mood', type: 'select', options: ['Light', 'Dark'] });
   assert.equal(added.fields.at(-1).fieldColour, 3);
-  core.updateField('ui', b.id, id.Kind, { fieldColour: 5 });
+  core.updateField('ui', b.id, id.Type, { fieldColour: 5 });
   const next = core.addField('ui', b.id, { name: 'Genre', type: 'select', options: ['Drama'] });
   assert.equal(next.fields.at(-1).fieldColour, 2); // 2 is free again
   core.updateField('ui', b.id, id.Where, { retired: true }); // a retired field's colour is free to take
   assert.equal(core.addField('ui', b.id, { name: 'Era', type: 'select', options: ['Old'] }).fields.find((f) => f.name === 'Era').fieldColour, 1);
-  assert.throws(() => core.updateField('ui', b.id, id.Kind, { fieldColour: 7 }), /from 1 to 6/);
-  assert.throws(() => core.updateField('ui', b.id, id.Kind, { fieldColour: 1.5 }), /from 1 to 6/);
-  assert.equal(field('Kind').fieldColour, 5);
+  assert.throws(() => core.updateField('ui', b.id, id.Type, { fieldColour: 7 }), /from 1 to 6/);
+  assert.throws(() => core.updateField('ui', b.id, id.Type, { fieldColour: 1.5 }), /from 1 to 6/);
+  assert.equal(field('Type').fieldColour, 5);
   const many = core.createBoard('ui', { name: 'Many', fields: Array.from({ length: 9 }, (_, i) => ({ name: `S${i}`, type: 'select', options: ['a'] })) });
   assert.deepEqual(many.fields.map((f) => f.fieldColour), [1, 2, 3, 4, 5, 6, 1, 2, 3]); // past 6, round again
 });
@@ -69,7 +69,7 @@ test('the colour mode and field colour are part of the setup: logged, rolled bac
   core.rollbackConfig('ui', b.id, before);
   assert.equal(field('Where').colourMode, 'option');
   assert.equal(field('Where').fieldColour, 1);
-  core.updateField('ui', b.id, id.Kind, { colourMode: 'field' });
+  core.updateField('ui', b.id, id.Type, { colourMode: 'field' });
   const out = core.exportBoard('ui', b.id, { cards: false });
   assert.equal(out.formatVersion, 3);
   assert.deepEqual(out.board.fields.map(({ colourMode, fieldColour }) => ({ colourMode, fieldColour })),
@@ -78,7 +78,7 @@ test('the colour mode and field colour are part of the setup: logged, rolled bac
 
 test('rolling back to a setup saved before 0.9 reads its colour switch and keeps the field colours', () => {
   const { db, core, b, id, field } = setup();
-  core.updateField('ui', b.id, id.Kind, { fieldColour: 6, colourMode: 'field' });
+  core.updateField('ui', b.id, id.Type, { fieldColour: 6, colourMode: 'field' });
   const v = core.getBoard('ui', b.id).configVersion;
   // Rewrite that version as 0.8 saved it: a colour switch, no mode or field colour.
   const row = db.prepare('SELECT config FROM board_config WHERE board_id = ? AND version = ?').get(b.id, v);
@@ -88,8 +88,8 @@ test('rolling back to a setup saved before 0.9 reads its colour switch and keeps
   core.updateField('ui', b.id, id.Where, { colourMode: 'none' });
   core.rollbackConfig('ui', b.id, v);
   assert.equal(field('Where').colourMode, 'option');
-  assert.equal(field('Kind').colourMode, 'none'); // the old switch was off for Kind
-  assert.equal(field('Kind').fieldColour, 6); // kept
+  assert.equal(field('Type').colourMode, 'none'); // the old switch was off for Type
+  assert.equal(field('Type').fieldColour, 6); // kept
 });
 
 test('upgrading a 0.8 database: the colour switch becomes per option, select fields get colours in board order', () => {
@@ -101,7 +101,7 @@ test('upgrading a 0.8 database: the colour switch becomes per option, select fie
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(boardId, name, type, type.includes('select') ? '["a"]' : null, colour, onFace, position, retired);
   const a = board('A');
   field(a, 'Notes', 'text', 0, 1);
-  field(a, 'Kind', 'select', 1, 2);
+  field(a, 'Type', 'select', 1, 2);
   field(a, 'Old', 'select', 0, 3, at); // retired: coloured after the live ones
   field(a, 'Where', 'multiselect', 0, 4);
   const b = board('B');
@@ -121,7 +121,7 @@ test('upgrading a 0.8 database: the colour switch becomes per option, select fie
   const core = createCore({ db });
   const fa = core.getBoard('ui', a).fields;
   assert.deepEqual(fa.map((f) => [f.name, f.colourMode, f.fieldColour]),
-    [['Notes', 'none', null], ['Kind', 'option', 1], ['Old', 'none', 3], ['Where', 'none', 2]]);
+    [['Notes', 'none', null], ['Type', 'option', 1], ['Old', 'none', 3], ['Where', 'none', 2]]);
   assert.deepEqual(core.getBoard('ui', b).fields.map((f) => f.fieldColour), [1, 2, 3, 4, 5, 6, 1, 2]);
   assert.deepEqual(core.getBoard('ui', c).fields.map((f) => [f.name, f.colourMode]),
     [['Gone', 'none'], ['Tags', 'none'], ['Lead', 'option'], ['Second', 'none']]);

@@ -1,4 +1,5 @@
-// Seeds a demo database with example boards and cards. Everything is made up: titles, services, hosts and findings.
+// Seeds a demo database with example boards and cards. Everything is made up: titles, places, issues, hosts and findings;
+// the pictures are public-domain photos in public/demo (see CREDITS.md there).
 // Skips a database that already has boards. Usage: node scripts/demo-seed.js <data dir>  (npm run demo does this)
 // Demo login: demo / demo-password. The made-up "Presents" board has the password "sleigh".
 import path from 'node:path';
@@ -16,47 +17,108 @@ if (core.listBoards(A).length || core.listBoards(A, { archived: true }).length) 
   process.exit(0);
 }
 
-// ---------- Films & TV ----------
-const films = core.createBoard(A, {
-  name: 'Films & TV to watch',
-  purpose: 'Films and series we might watch. Suggestions come in from chats; we move them along as we watch.',
-  rules: 'One card per title, as released (no year in the title: use the Year field). Say why in one line. '
-    + "Don't add anything already in Watched or Not for us. A series is one card, not one per season.",
-  stages: ['Suggested', 'Want to watch', 'Watching', { name: 'Watched', done: true }, { name: 'Not for us', done: true }],
-  stageLabel: 'Watch status',
+// Pictures: public-domain (CC0) photos in public/demo (credits in public/demo/CREDITS.md), served by Ema itself. An image field holds a web address, so the
+// seed needs the address the demo will run at (PORT, as npm run demo uses; or EMA_DEMO_URL).
+const BASE = (process.env.EMA_DEMO_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
+const pic = (name) => `${BASE}/demo/${name}.jpg`;
+
+// ---------- Trip planning (the everyday example: pictures, lanes, checklists, a required field; medium cards) ----------
+const trips = core.createBoard(A, {
+  name: 'Trip planning',
+  purpose: 'Three trips in the making: ideas, plans, bookings and what to pack. An assistant drafts ideas; we book them.',
+  rules: '**One card per thing** to see, eat, stay at or travel by. The lane is the trip.\n'
+    + '- Put new suggestions in **Ideas**, with a Type and a line of Notes on why.\n'
+    + '- Never move a card into **Booked**: only people book.\n'
+    + '- Costs are per person, in the local currency.',
+  stages: ['Ideas', 'Planned', 'Booked', { name: 'Done', done: true }, { name: 'Skipped', done: true }],
+  lanes: ['City weekend', 'Highlands road trip', 'Spring in the mountains'],
+  stageLabel: 'Status', laneLabel: 'Trip', cardSize: 'medium',
   fields: [
-    { name: 'Kind', type: 'select', options: ['Film', 'TV'], onFace: true, required: true, colourMode: 'option' },
-    { name: 'Poster', type: 'image', onFace: true },
-    { name: 'Year', type: 'number', onFace: true },
-    { name: 'Where', type: 'text', onFace: true },
-    { name: 'Rating', type: 'number', onFace: true },
-    { name: 'Synopsis', type: 'longtext', onFace: true },
-    { name: 'Recommended by', type: 'text' },
-    { name: 'Why', type: 'text' },
-    { name: 'Verdict', type: 'text' },
+    { name: 'Type', type: 'select', options: ['Stay', 'Food', 'Activity', 'Transport'], onFace: true, required: true, colourMode: 'option' },
+    { name: 'Photo', type: 'image', onFace: true },
+    { name: 'Date', type: 'date', onFace: true },
+    { name: 'Cost', type: 'number', onFace: true },
+    { name: 'Paid', type: 'checkbox', onFace: true },
+    { name: 'Packing', type: 'checklist', onFace: true },
+    { name: 'Notes', type: 'longtext', onFace: true },
+    { name: 'Booking link', type: 'url' },
+    { name: 'Suggested by', type: 'text' },
   ],
 });
-const film = (stage, title, f, extra = {}) => core.createCard(A, films.id, { title, stage, index: 999, fields: f, ...extra });
-film('Suggested', 'Salt Road', { Kind: 'Film', Year: 2024, Where: 'Flicker+', 'Recommended by': 'Claude', Why: 'Slow-burn road film, two strangers and a broken-down van',
-  Synopsis: 'A retired surveyor and a runaway teenager share a broken-down van across the salt flats, each hiding why they *cannot* go home. Somewhere past the last petrol station, the road starts asking questions.' });
-film('Suggested', 'Kestrel Point', { Kind: 'TV', Year: 2023, Where: 'NorthTV', 'Recommended by': 'Claude', Why: 'Coastal mystery, 2 series of 6',
-  Synopsis: 'When a lighthouse keeper vanishes, a detective sergeant returns to the island she left at sixteen.' });
-film('Suggested', 'The Glass Orchard', { Kind: 'Film', Year: 2022, Where: 'Rent £3.49', 'Recommended by': 'Sam' });
-film('Want to watch', 'Northern Static', { Kind: 'TV', Year: 2025, Where: 'NorthTV', 'Recommended by': 'A podcast' });
-film('Want to watch', 'Paper Moons', { Kind: 'Film', Year: 2021, Where: 'Flicker+', Why: 'Animated, 88 minutes',
-  Synopsis: 'A paper-folding girl builds a moon out of old letters, and it **floats**. Hand-drawn animation about grief, glue and getting the corners right.' });
-film('Want to watch', 'A Year of Small Weather', { Kind: 'Film', Year: 2023, Where: 'Cinema' }, { description: 'Back in cinemas for **one week** in January.' });
-film('Want to watch', 'Low Tide Club', { Kind: 'TV', Year: 2024, Where: 'Flicker+', Why: 'Light comedy, 20-minute episodes' });
-film('Watching', 'The Cartographer', { Kind: 'TV', Year: 2024, Where: 'NorthTV' });
-film('Watched', 'Midnight at the Lido', { Kind: 'Film', Year: 2023, Where: 'Flicker+' });
-film('Watched', 'Harbour Lights', { Kind: 'Film', Year: 2019, Where: 'Flicker+', Rating: 5, Verdict: 'Lovely. Would watch again.' });
-film('Watched', 'Brass & Bone', { Kind: 'TV', Year: 2020, Where: 'NorthTV', Rating: 4, Verdict: 'Strong first series, the second sags.' });
-film('Watched', 'The Quiet Engineers', { Kind: 'Film', Year: 2022, Where: 'Rent £2.99', Rating: 3 });
-// enough watched titles to show "show 25 more"
-const a = ['Amber', 'Silver', 'Hollow', 'Northern', 'Paper', 'Velvet', 'Iron', 'Winter', 'Copper', 'Distant'];
-const n = ['Harbour', 'Orchard', 'Signal', 'Lantern', 'Meadow', 'Station', 'Garden', 'Engine'];
-for (let i = 0; i < 26; i++) film('Watched', `The ${a[i % a.length]} ${n[(i * 3) % n.length]}`, { Kind: i % 3 ? 'Film' : 'TV', Year: 2010 + (i % 14), Rating: (i % 5) + 1 });
-film('Not for us', 'Velvet Thunder', { Kind: 'Film', Year: 2019, Where: 'Flicker+', Rating: 1, Verdict: 'Too loud. Gave up after 40 minutes.' });
+const trip = (lane, stage, title, f, extra = {}) => core.createCard(extra.actor ?? A, trips.id, { title, lane, stage, index: 999, fields: f, description: extra.description });
+const cw = 'City weekend', hr = 'Highlands road trip', sm = 'Spring in the mountains';
+trip(cw, 'Ideas', 'Ride the old hill tram', { Type: 'Activity', Photo: pic('tram'), Cost: 3,
+  Notes: 'Rattles up the steepest streets in the old town. Go **early**: by ten it is standing room only.', 'Suggested by': 'Assistant' }, { actor: 'trip-planner' });
+trip(cw, 'Ideas', 'Castle on the hill', { Type: 'Activity', Cost: 12,
+  Notes: 'Half a day out by train. Gardens, towers and a view to the sea on a clear day.', 'Suggested by': 'Assistant' }, { actor: 'trip-planner' });
+trip(cw, 'Planned', 'Dumpling soup by the harbour', { Type: 'Food', Photo: pic('dumplings'), Date: '2027-03-13', Cost: 35,
+  Notes: 'Small place with six tables. No bookings: turn up before seven.' });
+trip(cw, 'Booked', 'Guesthouse in the old quarter', { Type: 'Stay', Date: '2027-03-12', Cost: 240, Paid: true,
+  'Booking link': 'https://bookings.example.com/stay/48213', Notes: 'Two nights, roof terrace, breakfast included.' },
+  { description: 'Check-in from 3pm. The key box code comes by message on the day.' });
+trip(cw, 'Booked', 'Flights out and back', { Type: 'Transport', Date: '2027-03-12', Cost: 180, Paid: true,
+  Packing: [{ text: 'Passports', done: true }, { text: 'Adapter plugs', done: false }, 'Light rain jacket'] });
+trip(hr, 'Ideas', 'Wild swim at the loch', { Type: 'Activity', Photo: pic('loch'), Notes: 'Cold. Very cold. Bring a flask.' });
+trip(hr, 'Planned', 'Hire car for five days', { Type: 'Transport', Photo: pic('road'), Date: '2027-06-01', Cost: 310,
+  Packing: ['Driving licence', 'Phone mount', 'Snacks for the long stretch'] });
+trip(hr, 'Planned', 'Bothy night on the coast path', { Type: 'Stay', Date: '2027-06-03', Cost: 0,
+  Packing: [{ text: 'Sleeping bag', done: true }, 'Stove and gas', 'Midge net', 'Head torch'] });
+trip(hr, 'Skipped', 'Island ferry day trip', { Type: 'Transport', Notes: 'Ferry timetable does not fit the week.' });
+trip(sm, 'Ideas', 'Temple gardens at blossom time', { Type: 'Activity', Photo: pic('temple'),
+  Notes: 'Blossom usually peaks in the first week of April. Weekday mornings are quietest.', 'Suggested by': 'Assistant' }, { actor: 'trip-planner' });
+trip(sm, 'Ideas', 'Scenic railway over the pass', { Type: 'Transport', Photo: pic('viaduct'), Cost: 60, 'Suggested by': 'Assistant' }, { actor: 'trip-planner' });
+trip(sm, 'Planned', 'Noodle bar near the station', { Type: 'Food', Photo: pic('soup'), Cost: 15 });
+trip(sm, 'Done', 'Pick the dates', { Type: 'Activity', Notes: 'First two weeks of April.' });
+
+// ---------- Issues: web app (the technical example: an agent files cards, external ids, show more) ----------
+const issues = core.createBoard(A, {
+  name: 'Issues: web app',
+  purpose: 'Bugs, features and chores for a made-up web app. A CI agent files test failures here; people triage and build.',
+  rules: '**External id = the issue key** (WEB-123). Re-send to update a card, never make a second one.\n'
+    + '- CI failures: Kind bug, Component from the failing suite, Priority P2; P1 and the Expedite lane if main is red.\n'
+    + '- Put the failing test and a link to the run in Details.\n'
+    + '- Never close a card: people move cards to Done.',
+  stages: ['Backlog', 'In progress', 'In review', { name: 'Done', done: true }, { name: "Won't do", done: true }],
+  lanes: ['Expedite', 'Normal'], laneLabel: 'Swimlane',
+  fields: [
+    { name: 'Priority', type: 'select', options: ['P1', 'P2', 'P3'], onFace: true, required: true, colourMode: 'option' },
+    { name: 'Kind', type: 'multiselect', options: ['bug', 'feature', 'chore'], onFace: true, colourMode: 'option' },
+    { name: 'Component', type: 'select', options: ['API', 'Web', 'Auth', 'Billing'], onFace: true, colourMode: 'field' },
+    { name: 'Estimate', type: 'number', onFace: true },
+    { name: 'Due', type: 'date', onFace: true },
+    { name: 'Acceptance', type: 'checklist', onFace: true },
+    { name: 'PR', type: 'url' },
+    { name: 'Details', type: 'longtext' },
+  ],
+});
+const issue = (lane, stage, key, title, f, extra = {}) => core.createCard(extra.actor ?? A, issues.id, {
+  title, lane, stage, externalId: key, index: 999, fields: f, description: extra.description });
+const ci = { actor: 'ci-agent' };
+const red = issue('Expedite', 'In progress', 'WEB-231', 'Checkout fails when the basket has more than 50 items', { Priority: 'P1', Kind: ['bug'], Component: 'Billing', Estimate: 2, Due: '2026-12-22',
+  Details: 'Failing test: `checkout.spec › large basket`. Seen in run 1184 on main.', PR: 'https://git.example.com/web/pull/912' }, ci);
+core.commentCard('ci-agent', red.id, 'Still failing in run 1190.');
+core.commentCard('ui', red.id, 'Found it: the basket total overflows a 16-bit counter. Fix in review soon.');
+issue('Expedite', 'Backlog', 'WEB-233', 'Password reset emails arrive twice', { Priority: 'P1', Kind: ['bug'], Component: 'Auth' }, ci);
+issue('Normal', 'Backlog', 'WEB-198', 'Dark mode for the settings pages', { Priority: 'P3', Kind: ['feature'], Component: 'Web', Estimate: 5,
+  Acceptance: ['Follows the system setting', 'Toggle in the account menu', 'Charts readable in both'] });
+issue('Normal', 'Backlog', 'WEB-205', 'Flaky test: search results order', { Priority: 'P2', Kind: ['bug', 'chore'], Component: 'API',
+  Details: '`search.spec › sorts by date` failed 3 times in the last 20 runs.' }, ci);
+issue('Normal', 'Backlog', 'WEB-210', 'Upgrade the database driver', { Priority: 'P3', Kind: ['chore'], Component: 'API', Estimate: 1 });
+issue('Normal', 'In progress', 'WEB-187', 'Export invoices as CSV', { Priority: 'P2', Kind: ['feature'], Component: 'Billing', Estimate: 3, Due: '2027-01-15',
+  Acceptance: [{ text: 'One row per invoice line', done: true }, { text: 'Dates in ISO format', done: true }, 'Totals match the PDF', 'Works for 10k invoices'] });
+issue('Normal', 'In review', 'WEB-176', 'Rate-limit the login endpoint', { Priority: 'P2', Kind: ['feature'], Component: 'Auth', Estimate: 2,
+  PR: 'https://git.example.com/web/pull/901', Acceptance: [{ text: '10 tries a minute per address', done: true }, { text: 'Clear error message', done: true }] });
+issue('Normal', "Won't do", 'WEB-150', 'Support a very old browser', { Priority: 'P3', Kind: ['feature'], Component: 'Web' });
+const stale = issue('Normal', 'Done', 'WEB-101', 'Remove the old signup page', { Priority: 'P3', Kind: ['chore'], Component: 'Web' });
+core.archiveCard(A, stale.id);
+// enough done issues to show "show more"
+const verbs = ['Fix', 'Tidy', 'Speed up', 'Document', 'Test', 'Log'];
+const things = ['the profile form', 'search paging', 'invoice emails', 'session expiry', 'the health check', 'image uploads', 'the audit log', 'error pages'];
+const comps = ['API', 'Web', 'Auth', 'Billing'];
+for (let i = 0; i < 30; i++) {
+  issue('Normal', 'Done', `WEB-${110 + i}`, `${verbs[i % verbs.length]} ${things[(i * 3) % things.length]}`,
+    { Priority: ['P2', 'P3'][i % 2], Kind: [['bug', 'feature', 'chore'][i % 3]], Component: comps[i % 4], Estimate: (i % 5) + 1 });
+}
 
 // ---------- Tasks ----------
 const tasks = core.createBoard(A, {
@@ -129,5 +191,5 @@ core.createCard(A, gifts.id, { title: 'Bike lights', stage: 'Bought', lane: 'Ale
 core.setBoardPassword('ui', gifts.id, 'sleigh');
 
 if (!core.loginState().setUp) core.setupLogin({ login: 'demo', password: 'demo-password' });
-console.log(`demo-seed: 4 example boards with made-up cards created in ${dir}. Log in as demo / demo-password; Presents has the password "sleigh".`);
+console.log(`demo-seed: 5 example boards with made-up cards created in ${dir}. Log in as demo / demo-password; Presents has the password "sleigh".`);
 closeDb(db);

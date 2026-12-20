@@ -45,16 +45,16 @@ test('lanes: the first lane takes every card; removing the last lane takes them 
 
 test('fields: rename freely, type fixed, retire then delete with confirm', () => {
   const core = fresh();
-  let b = core.createBoard('ui', { name: 'Films', fields: [{ name: 'Kind', type: 'select', options: ['Film', 'TV'] }] });
+  let b = core.createBoard('ui', { name: 'Trips', fields: [{ name: 'Kind', type: 'select', options: ['Stay', 'Food'] }] });
   const kind = b.fields[0];
-  const card = core.createCard('ui', b.id, { title: 'Salt Road', fields: { Kind: 'Film' } });
+  const card = core.createCard('ui', b.id, { title: 'Guesthouse in Alfama', fields: { Kind: 'Stay' } });
   b = core.updateField('ui', b.id, kind.id, { name: 'Type', onFace: true });
   assert.equal(b.fields[0].name, 'Type');
-  assert.equal(core.getCard('ui', card.id).fields[kind.id], 'Film', 'values follow the field id');
+  assert.equal(core.getCard('ui', card.id).fields[kind.id], 'Stay', 'values follow the field id');
   assert.throws(() => core.updateField('ui', b.id, kind.id, { type: 'text' }), /type can't change/);
   assert.throws(() => core.deleteField('ui', b.id, kind.id, { confirm: true }), /retire the field first/);
   b = core.updateField('ui', b.id, kind.id, { retired: true });
-  assert.throws(() => core.updateCard('ui', card.id, { version: 1, fields: { Type: 'TV' } }), /no field/);
+  assert.throws(() => core.updateCard('ui', card.id, { version: 1, fields: { Type: 'Food' } }), /no field/);
   b = core.addField('ui', b.id, { name: 'Type', type: 'text' });
   assert.throws(() => core.updateField('ui', b.id, kind.id, { retired: false }), /already a field called Type/);
   assert.throws(() => core.deleteField('ui', b.id, kind.id), /confirm/);
@@ -69,7 +69,7 @@ test('every config change is a version; rollback puts the setup back', () => {
   const core = fresh();
   let b = core.createBoard('ui', { name: 'Tasks', stages: ['To do', 'Done'], fields: [{ name: 'Due', type: 'date' }] });
   const v1 = b.configVersion;
-  b = core.updateBoard('films', b.id, { name: 'House jobs', purpose: 'Around the house' });
+  b = core.updateBoard('trip-planner', b.id, { name: 'House jobs', purpose: 'Around the house' });
   b = core.addStage('ui', b.id, { name: 'Empty' });
   b = core.addStage('ui', b.id, { name: 'Busy' });
   core.createCard('ui', b.id, { title: 'In busy', stage: 'Busy' });
@@ -79,7 +79,7 @@ test('every config change is a version; rollback puts the setup back', () => {
   const history = core.listConfigVersions('ui', b.id);
   assert.equal(history[0].change.change, 'field.updated');
   assert.equal(history.at(-1).change.change, 'created');
-  assert.equal(history.find((h) => h.change.change === 'board.updated').actor, 'films');
+  assert.equal(history.find((h) => h.change.change === 'board.updated').actor, 'trip-planner');
 
   const r = core.rollbackConfig('ui', b.id, v1);
   assert.equal(r.name, 'Tasks');
@@ -93,15 +93,15 @@ test('every config change is a version; rollback puts the setup back', () => {
 
 test('stages can be marked done, at creation or later, and rollback restores it', () => {
   const core = fresh();
-  let b = core.createBoard('ui', { name: 'Films', stages: ['Suggested', { name: 'Watched', done: true }] });
+  let b = core.createBoard('ui', { name: 'Trips', stages: ['Ideas', { name: 'Done', done: true }] });
   assert.deepEqual(b.stages.map((c) => c.done), [false, true]);
   const v = b.configVersion;
   b = core.updateStage('ui', b.id, b.stages[0].id, { done: true });
   assert.equal(b.stages[0].done, true);
-  b = core.addStage('ui', b.id, { name: 'Not for us', done: true });
+  b = core.addStage('ui', b.id, { name: 'Skipped', done: true });
   assert.equal(b.stages[2].done, true);
   b = core.rollbackConfig('ui', b.id, v);
-  assert.deepEqual(b.stages.map((c) => [c.name, c.done]), [['Suggested', false], ['Watched', true]]);
+  assert.deepEqual(b.stages.map((c) => [c.name, c.done]), [['Ideas', false], ['Done', true]]);
 });
 
 test('archive, restore and delete a board', () => {
@@ -122,26 +122,26 @@ test('archive, restore and delete a board', () => {
 test('select options: a rename carries the cards along; dropping an option that cards hold needs confirm', () => {
   const core = fresh();
   const b = core.createBoard('ui', {
-    name: 'Films', stages: ['To watch', 'Watched'],
-    fields: [{ name: 'Service', type: 'select', options: ['Streamio', 'Flixbox', 'Cinemax'] },
+    name: 'Issues', stages: ['To do', 'Done'],
+    fields: [{ name: 'Component', type: 'select', options: ['API', 'Web', 'Billing'] },
       { name: 'Tags', type: 'multiselect', options: ['funny', 'scary', 'long'] }],
   });
-  const a = core.createCard('ui', b.id, { title: 'Made-up film A', fields: { Service: 'Flixbox', Tags: ['funny', 'long'] } });
-  const z = core.createCard('ui', b.id, { title: 'Made-up film B', fields: { Service: 'Streamio', Tags: ['scary'] } });
+  const a = core.createCard('ui', b.id, { title: 'Made-up issue A', fields: { Component: 'Web', Tags: ['funny', 'long'] } });
+  const z = core.createCard('ui', b.id, { title: 'Made-up issue B', fields: { Component: 'API', Tags: ['scary'] } });
   core.archiveCard('ui', z.id);
   const field = (name) => core.getBoard('ui', b.id).fields.find((f) => f.name === name);
   const val = (c, name) => core.getCard('ui', c.id).fields[field(name).id];
 
   // Rename in place: the option keeps its slot, every card holding it follows (archived ones too), versions go up.
-  core.updateField('ui', b.id, 'Service', { renameOptions: { Flixbox: 'FlixBox+' } });
-  assert.deepEqual(field('Service').options, ['Streamio', 'FlixBox+', 'Cinemax']);
-  assert.equal(val(a, 'Service'), 'FlixBox+');
+  core.updateField('ui', b.id, 'Component', { renameOptions: { Web: 'Web app' } });
+  assert.deepEqual(field('Component').options, ['API', 'Web app', 'Billing']);
+  assert.equal(val(a, 'Component'), 'Web app');
   assert.equal(core.getCard('ui', a.id).version, a.version + 1);
-  const card = core.updateCard('ui', a.id, { version: a.version + 1, fields: { Service: 'FlixBox+' } }); // re-sending works
+  const card = core.updateCard('ui', a.id, { version: a.version + 1, fields: { Component: 'Web app' } }); // re-sending works
   assert.equal(card.version, a.version + 1, 'nothing changed, so no new version');
   const log = core.getActivity('ui', { boardId: b.id });
   assert.ok(log.some((x) => x.action === 'card.updated' && x.cardId === a.id && x.detail.by === 'option change'));
-  assert.deepEqual(log.find((x) => x.action === 'board.config').detail.renamed, { Flixbox: 'FlixBox+' });
+  assert.deepEqual(log.find((x) => x.action === 'board.config').detail.renamed, { Web: 'Web app' });
 
   // A new list that drops an option still on cards is refused, with counts, until renamed or confirmed.
   assert.throws(() => core.updateField('ui', b.id, 'Tags', { options: ['funny', 'scary', 'epic'] }),
@@ -156,23 +156,23 @@ test('select options: a rename carries the cards along; dropping an option that 
   assert.equal(val(a, 'Tags'), undefined);
   assert.deepEqual(val(z, 'Tags'), ['scary']);
   // An option nobody holds goes without asking.
-  core.updateField('ui', b.id, 'Service', { options: ['Streamio', 'FlixBox+'] });
+  core.updateField('ui', b.id, 'Component', { options: ['API', 'Web app'] });
 
-  assert.throws(() => core.updateField('ui', b.id, 'Service', { renameOptions: { Nope: 'X' } }), /no option "Nope"/);
-  assert.throws(() => core.updateField('ui', b.id, 'Service', { options: ['FlixBox+'], renameOptions: { Streamio: 'Other' } }), /must be one of the new options/);
+  assert.throws(() => core.updateField('ui', b.id, 'Component', { renameOptions: { Nope: 'X' } }), /no option "Nope"/);
+  assert.throws(() => core.updateField('ui', b.id, 'Component', { options: ['Web app'], renameOptions: { API: 'Other' } }), /must be one of the new options/);
   core.addField('ui', b.id, { name: 'Year', type: 'number' });
   assert.throws(() => core.updateField('ui', b.id, 'Year', { renameOptions: { a: 'b' } }), /only select fields/);
 });
 
 test('rollback keeps an option that cards still hold', () => {
   const core = fresh();
-  const b = core.createBoard('ui', { name: 'Films', fields: [{ name: 'Service', type: 'select', options: ['Streamio', 'Flixbox'] }] });
+  const b = core.createBoard('ui', { name: 'Issues', fields: [{ name: 'Component', type: 'select', options: ['API', 'Web'] }] });
   const before = core.listConfigVersions('ui', b.id)[0].version;
-  const c = core.createCard('ui', b.id, { title: 'Made-up film', fields: { Service: 'Flixbox' } });
-  core.updateField('ui', b.id, 'Service', { renameOptions: { Flixbox: 'FlixBox+' } });
+  const c = core.createCard('ui', b.id, { title: 'Made-up issue', fields: { Component: 'Web' } });
+  core.updateField('ui', b.id, 'Component', { renameOptions: { Web: 'Web app' } });
   const r = core.rollbackConfig('ui', b.id, before);
   const f = core.getBoard('ui', b.id).fields[0];
-  assert.deepEqual(f.options, ['Streamio', 'Flixbox', 'FlixBox+']);
-  assert.deepEqual(r.kept, ['option FlixBox+ of Service']);
-  assert.equal(core.getCard('ui', c.id).fields[f.id], 'FlixBox+');
+  assert.deepEqual(f.options, ['API', 'Web', 'Web app']);
+  assert.deepEqual(r.kept, ['option Web app of Component']);
+  assert.equal(core.getCard('ui', c.id).fields[f.id], 'Web app');
 });

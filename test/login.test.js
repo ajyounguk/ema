@@ -100,7 +100,7 @@ test('board passwords: a locked board shows its name only until this session unl
     const open = core.createBoard('ui', { name: 'Tasks' });
     const b = core.createBoard('ui', { name: 'Presents', purpose: 'Christmas', stages: ['Ideas', 'Bought'] });
     const card = core.createCard('ui', b.id, { title: 'Made-up gift' });
-    assert.throws(() => core.setBoardPassword('films', b.id, 'secret'), /web UI only/);
+    assert.throws(() => core.setBoardPassword('ci-agent', b.id, 'secret'), /web UI only/);
     assert.throws(() => core.setBoardPassword('ui', b.id, 'abc'), /at least 4/);
     core.setBoardPassword('ui', b.id, 'sleigh');
     assert.equal(core.getActivity('ui', { boardId: b.id })[0].action, 'board.password-set');

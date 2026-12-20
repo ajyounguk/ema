@@ -9,7 +9,7 @@ The name: an *ema* (絵馬) is a small wooden plaque people write a wish on and 
 > **Alpha (v0.9.2).** Features and the MCP tools can still change. Since 0.8 the data model is stable: upgrades keep
 > your boards. Keep backups anyway.
 
-![A films board: five stages from Suggested to Not for us, cards showing kind, year, where to watch and rating](docs/screenshots/board.png)
+![A trip planning board: lanes for three trips, stages from Ideas to Skipped, picture cards with type, date and cost](docs/screenshots/board.png)
 
 ## Features
 
@@ -42,8 +42,8 @@ shapes:
 - A scheduled agent checks your projects for outdated dependencies and files one card per finding. You drag the ones
   you agree with to Approved. The next run picks those up, makes the change and moves the card to Done with a comment
   saying what it did.
-- An assistant suggests films after a chat about what you like. You move the ones you fancy to To watch and the rest
-  to Not for us; next time it can see what you picked and what you passed on.
+- An assistant drafts ideas for a trip after a chat about what you like. You move the ones you fancy to Planned and
+  the rest to Skipped; next time it can see what you picked and what you passed on.
 
 **2. You create the task, the AI reviews it, you approve the outcome, the AI carries it out.**
 `New → Reviewed → Approved → Done`
@@ -69,11 +69,11 @@ npm install
 npm run demo     # made-up example boards, served at http://localhost:3000
 ```
 
-Log in as `demo` / `demo-password`. The demo has four boards: Films & TV, Tasks, Monitoring findings, and Presents
+Log in as `demo` / `demo-password`. The demo has five boards: Trip planning, Issues: web app, Tasks, Monitoring findings, and Presents
 (locked with the password `sleigh`).
 
 **Stages and lanes** are the two directions of a board. Stages (columns) are a card's state: moving a card to the
-next stage is a step in its life. Lanes (optional bands) are a group or kind a card mostly keeps, such as Film / TV.
+next stage is a step in its life. Lanes (optional bands) are a group or kind a card mostly keeps, such as the trip a booking belongs to.
 Rule of thumb: if a card changes it often, it's a stage; if rarely, a lane; if it's just a label, a select field.
 
 The full guide to the UI (boards, cards, settings, fields, passwords) is in **[docs/guide.md](docs/guide.md)**.
@@ -177,25 +177,25 @@ Change a token's access or boards, or revoke it, on the same page.
 
 ### An example
 
-You ask Claude: *"Add Salt Road to my films board, Sam recommended it."* With a write token for that board, it:
+A CI job asks Claude to file a failing test. With a write token for the issues board, Claude:
 
-1. calls `get_board` on "Films & TV to watch" and reads its rules ("one card per title, say why in one line…") and
-   its fields;
-2. calls `create_card` with the title, `stage: "Suggested"`, the fields by name, and an external id it can work out
-   again:
+1. calls `get_board` on "Issues: web app" and reads its rules ("external id = the issue key, re-send to update…")
+   and its fields;
+2. calls `create_card` with the title, the fields by name, and the issue key as the external id:
 
 ```json
 {
-  "board": "Films & TV to watch",
-  "title": "Salt Road",
-  "stage": "Suggested",
-  "fields": { "Kind": "Film", "Year": 2024, "Recommended by": "Sam", "Why": "Slow-burn road film" },
-  "external_id": "tt0000000"
+  "board": "Issues: web app",
+  "title": "Checkout fails when the basket has more than 50 items",
+  "stage": "Backlog",
+  "lane": "Expedite",
+  "fields": { "Priority": "P1", "Kind": ["bug"], "Component": "Billing" },
+  "external_id": "WEB-231"
 }
 ```
 
-The card appears on the board signed with the token's name. If Claude sends the same external id again later, Ema
-updates that card instead of adding a second one.
+The card appears on the board signed with the token's name. When the next run fails the same way, Claude sends the
+same external id and Ema updates that card instead of adding a second one.
 
 ### What a client should know
 
@@ -204,9 +204,9 @@ The server's instructions tell the client this too.
 - **Read `get_board` first.** A board's purpose and rules say how it's meant to be used. The board is the instruction
   manual: nothing board-specific is built into the server.
 - **Names work everywhere.** Boards, stages, lanes and fields can be given by name, and card fields are read and
-  written by name, e.g. `{"Kind": "Film", "Year": 2024}`.
+  written by name, e.g. `{"Priority": "P1", "Estimate": 3}`.
 - **External ids stop duplicates.** Give each card your own key (`external_id`), one you can work out again, such as
-  an IMDb id or a finding id, rather than a random one. Creating a card with a key that's already on the board updates
+  an issue key or a finding id, rather than a random one. Creating a card with a key that's already on the board updates
   that card instead, so a job can re-send what it found. An archived card stays archived when its key is re-sent (the
   reply says so); call `restore_card` to bring it back. Cards made by hand have no key: matching those (say, by title)
   is the client's job.

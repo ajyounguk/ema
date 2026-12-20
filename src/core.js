@@ -238,7 +238,7 @@ export function createCore({ db, now = () => new Date() }) {
         return [...new Set(list)];
       }
       case 'url':
-      case 'image': { // an image is a picture's web address (e.g. a poster); Ema never stores the file
+      case 'image': { // an image is a picture's web address (e.g. a photo); Ema never stores the file
         let u;
         try { u = new URL(String(v).trim()); } catch { throw bad('must be a web address'); }
         if (!['http:', 'https:'].includes(u.protocol)) throw bad('must start with http:// or https://');
@@ -1085,7 +1085,7 @@ export function createCore({ db, now = () => new Date() }) {
     createToken(actor, input = {}) {
       checkUi(actor);
       const name = text(input.name, 'Token name', { required: true, max: 40 }).toLowerCase();
-      if (!ACTOR.test(name) || name === 'ui') throw invalid('a token name is lower-case letters, digits and dashes (not "ui"), e.g. films');
+      if (!ACTOR.test(name) || name === 'ui') throw invalid('a token name is lower-case letters, digits and dashes (not "ui"), e.g. ci-agent');
       if (db.prepare('SELECT 1 FROM token WHERE name = ? AND revoked_at IS NULL').get(name)) throw invalid(`there's already a token called ${name}`);
       const { access, boards } = checkScope(input);
       const secret = `ema_${randomBytes(32).toString('base64url')}`;

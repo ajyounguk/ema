@@ -7,9 +7,9 @@ import { buildServer } from '../src/mcp.js';
 test('card size: a board setting, small by default, versioned and rolled back with the setup', () => {
   const db = openDb(':memory:');
   const core = createCore({ db });
-  const b = core.createBoard('ui', { name: 'Films' });
+  const b = core.createBoard('ui', { name: 'Trips' });
   assert.equal(b.cardSize, 'small');
-  assert.equal(core.createBoard('ui', { name: 'Posters', cardSize: 'large' }).cardSize, 'large');
+  assert.equal(core.createBoard('ui', { name: 'Photo wall', cardSize: 'large' }).cardSize, 'large');
   assert.throws(() => core.createBoard('ui', { name: 'x', cardSize: 'huge' }), /card size must be one of small, medium, large/);
   assert.throws(() => core.updateBoard('ui', b.id, { cardSize: 'XL' }), /card size/);
   assert.throws(() => db.prepare("UPDATE board SET card_size = 'xl' WHERE id = ?").run(b.id), /CHECK/, 'the database refuses it too');
@@ -32,16 +32,16 @@ test('card size: a board setting, small by default, versioned and rolled back wi
 
 test('card size over MCP: get_board shows it, update_board sets it (config access)', async () => {
   const core = createCore({ db: openDb(':memory:') });
-  const b = core.createBoard('ui', { name: 'Films' });
-  const t = core.createToken('ui', { name: 'films', access: 'config', boards: [b.id] });
+  const b = core.createBoard('ui', { name: 'Trips' });
+  const t = core.createToken('ui', { name: 'trip-planner', access: 'config', boards: [b.id] });
   const server = buildServer({ core, token: core.authenticate(t.secret), version: 'test' });
   const call = async (name, args) => {
     const tool = server._registeredTools[name];
     const r = await tool.handler(tool.inputSchema ? tool.inputSchema.parse(args) : args, {});
     return r.isError ? { error: r.content[0].text } : JSON.parse(r.content[0].text);
   };
-  assert.equal((await call('get_board', { board: 'Films' })).cardSize, 'small');
-  assert.equal((await call('update_board', { board: 'Films', card_size: 'large' })).cardSize, 'large');
+  assert.equal((await call('get_board', { board: 'Trips' })).cardSize, 'small');
+  assert.equal((await call('update_board', { board: 'Trips', card_size: 'large' })).cardSize, 'large');
   assert.equal(core.getBoard('ui', b.id).cardSize, 'large');
-  assert.throws(() => server._registeredTools.update_board.inputSchema.parse({ board: 'Films', card_size: 'huge' }));
+  assert.throws(() => server._registeredTools.update_board.inputSchema.parse({ board: 'Trips', card_size: 'huge' }));
 });
