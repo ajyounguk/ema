@@ -47,7 +47,7 @@ export async function renderSettings(boardId, keepScroll = false) {
 
     <section data-kind="stages">
       <h2>Stages${b.stageLabel ? ` <span class="muted">(${esc(b.stageLabel)})</span>` : ''}</h2>
-      <p class="hint">The states a card moves through, left to right: moving a card is a step from one to the next. Mark the finishing ones as done (they're shown muted).</p>
+      <p class="hint">The states a card moves through, left to right: moving a card is a step from one to the next. Mark the finishing ones as done: that tells AI clients which stages finish a card.</p>
       <ul class="items">${b.stages.map((x, i) => `<li data-id="${x.id}">
         <input class="input" value="${esc(x.name)}" maxlength="60" aria-label="Stage name">
         <label class="check small"><input type="checkbox" data-act="done"${x.done ? ' checked' : ''}> Done</label>
@@ -87,6 +87,12 @@ export async function renderSettings(boardId, keepScroll = false) {
         <input class="input" name="options" placeholder="Options, comma separated" hidden>
         <button class="btn">${I.plus} Add field</button>
       </form>
+    </section>
+
+    <section>
+      <h2>Archived cards</h2>
+      <p class="hint">Cards taken off the board: find one and bring it back, or tidy a stage by archiving its old cards.</p>
+      <div class="form actions"><a class="btn" href="#/b/${b.id}/archive">Open the archive${state.view?.board?.id === b.id && state.view.archivedCards ? ` <span class="muted">${state.view.archivedCards}</span>` : ''}</a></div>
     </section>
 
     <section>

@@ -129,7 +129,8 @@ function render() {
       <div class="dhead"><span>${esc(board.name)}${c.archived ? ' · <b>archived</b>' : ''}${c.isNew ? ' · <b>new card</b>' : ''}</span>
         <button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
       <div class="conflict"></div>
-      <textarea class="dtitle" rows="1" maxlength="300" aria-label="Title" placeholder="Card title">${esc(c.title)}</textarea>
+      <label class="dlabel req" for="dtitle">Title</label>
+      <textarea class="dtitle" id="dtitle" rows="1" maxlength="300" placeholder="Card title">${esc(c.title)}</textarea>
       <div class="dplace">
         <label>${esc(board.stageLabel || 'Stage')} <select class="select" name="stage"${c.archived ? ' disabled' : ''}>${opt(board.stages, c.stageId)}</select></label>
         ${board.lanes.length ? `<label>${esc(board.laneLabel || 'Lane')} <select class="select" name="lane"${c.archived ? ' disabled' : ''}>${opt(board.lanes, c.laneId)}</select></label>` : ''}
@@ -152,7 +153,7 @@ function render() {
       <p class="dmeta">Version ${c.version} · created ${when(c.createdAt)} · updated ${when(c.updatedAt)}</p>`}
     </div>
     <div class="dfoot">${c.isNew ? `
-      <button class="btn primary" data-act="save" disabled>Add card</button>
+      <button class="btn primary" data-act="save">Add card</button>
       <button class="btn" data-act="close">Cancel</button>` : `
       <button class="btn primary" data-act="save" disabled>Save</button>
       <button class="btn" data-act="revert" disabled>Undo changes</button>
@@ -172,7 +173,8 @@ function wire() {
   title.addEventListener('input', fit);
   title.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
   const update = () => {
-    const on = card.isNew ? !!$('.dtitle', d).value.trim() : dirty();
+    if (card.isNew) return; // Add card stays clickable: it says what's missing
+    const on = dirty();
     $('[data-act=save]', d).disabled = !on;
     const revert = $('[data-act=revert]', d);
     if (revert) revert.disabled = !on;
@@ -295,8 +297,17 @@ async function save() {
   } catch (err) { handle(err); }
 }
 
+const empty = (v) => v == null || v === false || v === '' || (Array.isArray(v) && !v.length);
 async function create(body) {
-  if (!body.title) return $('.drawer .dtitle').focus();
+  const d = $('.drawer');
+  d.querySelectorAll('.missing').forEach((el) => el.classList.remove('missing'));
+  const missing = live().filter((f) => f.required && empty(readField(f)));
+  if (!body.title) { $('.dtitle', d).classList.add('missing'); $('.dlabel', d).classList.add('missing'); }
+  missing.forEach((f) => d.querySelector(`.dfields label[for="f${f.id}"]`)?.classList.add('missing'));
+  if (!body.title || missing.length) {
+    toast(`Still needed: ${[...(body.title ? [] : ['a title']), ...missing.map((f) => f.name)].join(', ')}`);
+    return (d.querySelector('.missing') ?? $('.dtitle', d)).scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
   const fields = Object.fromEntries(Object.entries(body.fields ?? {}).filter(([, v]) => v != null));
   try {
     const made = await api('POST', `boards/${card.boardId}/cards`, {

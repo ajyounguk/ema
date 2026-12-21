@@ -86,7 +86,7 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
   The test for a board's setup: if a card changes it often, it's a stage; if rarely, a lane; if it's only a label to
   read or filter on, a select field.
 - **Stages**: add, rename, reorder, remove. At least one. Removing a stage that still has cards asks where they go. A
-  stage can be marked **done** (Done, Watched, Won't fix): shown muted, and it tells clients which stages finish a card.
+  stage can be marked **done** (Done, Watched, Won't fix): shown like any other stage, and it tells clients which stages finish a card.
 - **Lanes**: none, one or several; add, rename, reorder, remove. A board with no lanes is a plain kanban. A lane is a
   property of the card, set by whoever creates or moves it (new cards default to the first lane); it is not worked out
   from a field. Adding the first lane puts every card in it; removing the last takes them out again; removing any other
@@ -97,7 +97,7 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
 - **Fields**: the board's ticket type. One kind of ticket per board; a field list per board rather than shared ticket
   types (a board can be exported as a template to reuse its setup).
 - **Card size** (19 Dec 2026, migration 006): small, medium or large, for everyone who opens the board
-  (since 0.9.2 a viewer can toggle **List**, one line per card, in the board header: per board, in that browser). Small is the
+  (since 0.9.2 a viewer can switch **View: Cards | List**, List being one line per card, in the board header: per board, in that browser). Small is the
   compact look (a 40px thumbnail beside the title); medium has a 72px thumbnail and wider stages (at least 280px);
   large puts the image across the top of the card (a poster wall) with stages of at least 320px. Part of the setup:
   versioned, rolled back and exported with it.
@@ -154,8 +154,7 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
   duplicates. **An archived card stays archived** when its id is re-sent (20 Dec 2026): it is updated, the reply says
   `archived: true`, and a given stage or lane is not applied; restoring it is the client's call (a returning finding
   should come back, a film already put away shouldn't). Matching cards that have no external id (e.g. by title) is
-  the client's job too. Hidden on the card face unless the viewer turns on **IDs** in the board header (0.9.2, per
-  browser); the filter still matches it.
+  the client's job too. Never shown on the card face (since 0.9.3; it's for clients), only in the card panel; the filter still matches it.
 - **Version**: goes up on every change. A change made from an older version is refused ("this card changed since you
   opened it, reload"), for the UI and MCP alike, so nobody overwrites anybody.
 - Comments, created / updated times, archived flag. Links and image addresses only, no attachments or uploads.

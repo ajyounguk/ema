@@ -31,7 +31,7 @@ names, and so does an AI client reading the board.
 ![A findings board in the dark theme: Warnings, Info and Recommendations lanes, each repeating the stage titles](screenshots/findings-dark.png)
 
 Each lane repeats the stage titles with that lane's counts, so a tall board stays readable. Stages marked as done
-(here Resolved and Won't fix) are shown muted.
+(here Resolved and Won't fix) look like any other stage.
 
 ## Boards
 
@@ -41,19 +41,16 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
   called Done is marked as done. Fields and rules come later, in Settings.
 - A board's **purpose** shows under its title (two lines at most; hover for the rest). The **rules for clients**
   are for AI clients, not people, so they live in Settings rather than on the board.
-- **View controls** (board header), kept per board in this browser and not shared with anyone:
-  - **Lane…** (on a board with two or more lanes) jumps to a lane; **[** and **]** step to the previous and next lane.
-  - **List** (or **L**) toggles one line per card: the title and the first field on the face. Off, cards show at the
-    board's card size (Settings).
-  - **IDs** (when cards have external ids) shows each card's external id on its face. Off by default; the filter
-    matches the id either way.
+- **View controls** (board header), per board and only for you:
+  - The **Lane** filter (on a board with two or more lanes; it takes the board's lane label) shows **All** lanes or just one; **[** and **]** step through them. It lasts until you leave the tab.
+  - **View: Cards | List** (or **L**): List shows one line per card, the title and the first field on the face; Cards
+    shows them at the board's card size (Settings). Remembered in this browser.
 - **Light / dark** at the top right switches the theme (remembered per browser). Your login name next to it opens the
   **app settings**: your account and the MCP tokens.
 
 ## Cards
 
-- **Add a card** with the **+** by a stage's title (adds it at the top), or with **Add a card** at the bottom of the
-  first lane. The card panel opens with every field, required ones marked. Type a title, fill in what you need and
+- **Add a card** with the **+** by a stage's title, in any lane (it goes at the top of that stage). The card panel opens with every field, required ones marked. Type a title, fill in what you need and
   press **Add card** (or Enter in the title). Cancel or Esc and nothing is made.
 - **Move a card** by dragging it to another stage or lane, or within a stage to reorder. On a phone, or without a
   mouse, use the stage and lane pickers in the card panel.
@@ -65,7 +62,7 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
 
 In the panel you can edit the title, stage and lane, every field, the description (Markdown) and the **external id**.
 The external id is a client's own key for the card (an issue key, a finding id): a client that sends the same key again
-updates this card instead of adding a duplicate. It isn't shown on the card face unless you turn on **IDs**.
+updates this card instead of adding a duplicate. It's never shown on the card face (it's for MCP clients), but the filter matches it.
 
 ![The card panel for an issue: stage picker, fields, details, comments, Save and Archive](screenshots/card.png)
 
@@ -75,13 +72,13 @@ updates this card instead of adding a duplicate. It isn't shown on the card face
 - **Comments** post straight away and show who wrote them. The panel also lists the card's activity.
 - **Esc** closes the panel, asking first if you have unsaved changes.
 
-**Archive** hides a card from the board without deleting it. The board's **Archive** page lists archived cards (with
+**Archive** hides a card from the board without deleting it. The board's archive (**Settings → Archived cards**) lists archived cards (with
 a search) and restores them. It can also tidy up: archive every card in a stage that hasn't changed for N days. The
 bin icon deletes a card for good, after a confirm.
 
 ## Setting up a board
 
-**Settings** (top right of a board) holds the whole setup.
+**Settings** (the cog at the top right of a board) holds the whole setup.
 
 ![Board settings: name, purpose, rules, card size and the stage and lane names, then the stages with their done flags](screenshots/settings.png)
 
