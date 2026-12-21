@@ -11,10 +11,11 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   polish, UI only) committed 21 Dec on `lane-filter`, not released; the README/guide screenshots predate it
   (old header buttons) and want retaking before the release.
 
-- **In progress, branch `stage-colours` (moved ahead of always-one-lane, 21 Dec): a colour per stage** (Andrew, after Jira's board, where
+- **Built 21 Dec on branch `stage-colours` (0.10.0, migration 011; still to do: rehearse 011 on a copy of the live DB,
+  release, deploy; moved ahead of always-one-lane): a colour per stage** (Andrew, after Jira's board, where
   each status title has its own colour). Picked per stage in Settings → Stages with the same swatch row as fields
-  (grey = none, the default, plus the 6 field colours); shown as the stage title in that colour and a thin bar of it
-  along the top edge of the stage panel (stage panels: `stage-panels` branch), in every lane.
+  (grey = none, the default, plus the 6 field colours); shown as the stage title in that colour, a bar along the top and
+  a faint wash behind the stage (option 3, Andrew 21 Dec; uncoloured stages get a grey bar) (stage panels: `stage-panels` branch), in every lane.
   Part of the setup: a migration (`011-…`; always-one-lane renumbers to 012), versioned and
   rolled back, in `get_board`, exports and `add_/update_stage` over MCP (`colour` 1-6 or none). Rehearse on a copy of
   the live DB like every schema change.
@@ -27,6 +28,11 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   rehearse on a copy of the live DB. Drops the null-lane cases in the core, REST (`lane=none`), MCP, export and UI.
   MCP: `lane` stays optional on `create_card` (first lane), `create_board` makes "Main" when given no lanes. The
   lead-select stripe applies on a one-lane board, lane colours from two lanes. Update design.md (lanes were optional) and film-tv's notes if its board has no lanes.
+- **Then, own branch after `always-one-lane` merges (21 Dec): split `src/core.js` into modules.** At 1,309 lines it's
+  the one file that has outgrown itself (everything else is under 420). A pure move, no behaviour change: `src/core/`
+  with shared helpers (errors, validation, statements, log), boards + stages + lanes, fields, config history and
+  rollback, cards, export, auth (tokens, login, board passwords), and `index.js` composing `createCore()`. REST, MCP and
+  the tests stay as they are and prove it. After always-one-lane because its stash is written against the single file.
 - **Then, own branch (20 Dec): browser tests** (Playwright, a dev dependency; Chromium download locally and in CI).
   Today's UI bugs (lead select ignoring its colour, Grey doing nothing on it, quick add always failing on a board with
   a required field) passed all the core/REST/MCP tests because nothing runs the browser. Start with a few journeys

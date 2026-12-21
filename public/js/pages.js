@@ -8,6 +8,12 @@ const TYPES = { text: 'Text', longtext: 'Long text', number: 'Number', date: 'Da
 const splitOpts = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
 const PALETTE = 6; // a field's colours: --c1 … --c6 (--c7, grey, is no colour)
 
+// A stage's colour: grey (none) or one of the six, the same swatches as a field's.
+const stageSwatches = (x) => `<span class="swatches" role="group" aria-label="Stage colour">${[0, ...Array.from({ length: PALETTE }, (_, i) => i + 1)].map((c) => {
+  const label = c ? `Colour ${c}` : 'Grey: no colour';
+  return `<button type="button" class="swatch${c ? '' : ' none'}" data-act="stagecolour" data-c="${c}"${c ? ` style="--sw:var(--c${c})"` : ''} title="${label}" aria-label="${label}" aria-pressed="${(x.colour ?? 0) === c}"></button>`;
+}).join('')}</span>`;
+
 // How a select field's chips are coloured, in one row: grey (none), one of the six field colours, or each option its own
 // colour (the striped swatch).
 const colourPicker = (f) => {
@@ -47,10 +53,11 @@ export async function renderSettings(boardId, keepScroll = false) {
 
     <section data-kind="stages">
       <h2>Stages${b.stageLabel ? ` <span class="muted">(${esc(b.stageLabel)})</span>` : ''}</h2>
-      <p class="hint">The states a card moves through, left to right: moving a card is a step from one to the next. Mark the finishing ones as done: that tells AI clients which stages finish a card.</p>
+      <p class="hint">The states a card moves through, left to right: moving a card is a step from one to the next. Mark the finishing ones as done: that tells AI clients which stages finish a card. A colour shows on the stage's title, as a bar across its top and as a faint wash behind it.</p>
       <ul class="items">${b.stages.map((x, i) => `<li data-id="${x.id}">
         <input class="input" value="${esc(x.name)}" maxlength="60" aria-label="Stage name">
         <label class="check small"><input type="checkbox" data-act="done"${x.done ? ' checked' : ''}> Done</label>
+        ${stageSwatches(x)}
         ${updown(i, b.stages.length)}
         <button class="iconbtn" data-act="remove" aria-label="Remove stage"${b.stages.length === 1 ? ' disabled' : ''}>${I.trash}</button></li>`).join('')}</ul>
       <form class="addrow"><input class="input" name="name" placeholder="New stage" maxlength="60" required><button class="btn">${I.plus} Add stage</button></form>
@@ -189,6 +196,7 @@ function wireSettings(b, main) {
         const btn = e.target.closest('button');
         const act = btn?.dataset.act;
         const index = list.indexOf(item);
+        if (act === 'stagecolour') run(() => api('PATCH', url(id), { colour: Number(btn.dataset.c) || null }));
         if (act === 'swatch') run(() => api('PATCH', url(id), { colourMode: btn.dataset.mode, ...(btn.dataset.c ? { fieldColour: Number(btn.dataset.c) } : {}) }));
         if (act === 'up') run(() => api('PATCH', url(id), { position: index - 1 }));
         if (act === 'down') run(() => api('PATCH', url(id), { position: index + 1 }));

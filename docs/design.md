@@ -87,6 +87,11 @@ Defaults: dates dd/mm, timezone Europe/London (`TZ`).
   read or filter on, a select field.
 - **Stages**: add, rename, reorder, remove. At least one. Removing a stage that still has cards asks where they go. A
   stage can be marked **done** (Done, Watched, Won't fix): shown like any other stage, and it tells clients which stages finish a card.
+  A stage can have a **colour** (0.10.0, migration 011): none (the default) or one of the six palette colours, shown as
+  its title in that colour, a bar of it across the top, a faint wash behind its heading and a fainter one behind its
+  cards, in every lane (uncoloured stages get a grey bar). Part of the setup (versioned,
+  rolled back), in `get_board` and exports (`colour`, left out when none) and set with `add_/update_stage` (`colour`
+  1-6 or `"none"`).
 - **Lanes**: none, one or several; add, rename, reorder, remove. A board with no lanes is a plain kanban. A lane is a
   property of the card, set by whoever creates or moves it (new cards default to the first lane); it is not worked out
   from a field. Adding the first lane puts every card in it; removing the last takes them out again; removing any other

@@ -102,6 +102,10 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .colhead { display: flex; align-items: center; gap: 8px; padding: 9px 10px 7px; font-size: 15px; font-weight: 650; min-width: 0;
   background: var(--panel); border-radius: var(--pr) var(--pr) 0 0; border: 1px solid var(--line); } /* a faint outline round the panel, and a line where the cards start */
 .colhead .cname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.colhead { box-shadow: inset 0 3px 0 var(--stage, var(--c7)); } /* a bar across every stage's top: grey, or the stage's colour */
+.colhead.tinted { background: color-mix(in srgb, var(--stage) 16%, var(--panel)); } /* a coloured stage: title, heading and */
+.colhead.tinted .cname { color: var(--stage); }
+.cell.tinted { background: color-mix(in srgb, var(--stage) 8%, var(--panel)); }          /* a fainter wash behind its cards */
 
 .colhead .qadd { margin-left: auto; width: 26px; height: 26px; }
 .lane { min-width: var(--minw); }

@@ -83,12 +83,14 @@ bin icon deletes a card for good, after a confirm.
 ![Board settings: name, purpose, rules, card size and the stage and lane names, then the stages with their done flags](screenshots/settings.png)
 
 - **Board:** name, purpose, rules, card size, and the names for its stages and lanes. The purpose and rules are what
-  an AI client reads first. **Card size** is the same for everyone (each browser can still switch to **List**):
+  an AI client reads first. **Card size** is the same for everyone (each browser can still switch **View** to **List**):
   - small: compact cards;
   - medium: a bigger picture and wider stages;
   - large: the picture across the top of each card (a photo wall for a trip board).
-- **Stages:** rename, reorder, add, remove, and mark the finishing ones as **done**. Removing a stage that holds cards
-  asks where to move them.
+- **Stages:** rename, reorder, add, remove, and mark the finishing ones as **done**. Give a stage a **colour** (grey
+  for none, or one of six): its title shows in it, with a bar of it across the top and a faint wash of it behind the
+  stage. Uncoloured stages have a grey bar. Removing a
+  stage that holds cards asks where to move them.
 - **Lanes:** optional. The first lane you add takes the cards already on the board. Removing a lane that holds cards
   asks where to move them; removing the last lane puts them back on a board without lanes.
 - **Fields:** see [Fields](#fields).

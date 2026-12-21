@@ -240,7 +240,7 @@ function renderBoard() {
   const byKey = new Map(cells.map((c) => [cellKey(c.stageId, c.laneId), c]));
   const list = store.get(`ema-list-${board.id}`) === '1';
   const stageTotal = (stageId) => cells.filter((c) => c.stageId === stageId).reduce((n, c) => n + c.total, 0);
-  const head = (stage, laneId, n) => `<div class="colhead${stage.done ? ' done' : ''}"><span class="cname" title="${esc(stage.name)}">${esc(stage.name)}</span><span class="n">${n}</span>
+  const head = (stage, laneId, n) => `<div class="colhead${stage.done ? ' done' : ''}${stage.colour ? ' tinted' : ''}"${stage.colour ? ` style="--stage:var(--c${stage.colour})"` : ''}><span class="cname" title="${esc(stage.name)}">${esc(stage.name)}</span><span class="n">${n}</span>
     <button class="iconbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="top" title="Add a card to ${esc(stage.name)}" aria-label="Add a card to ${esc(stage.name)}">${I.plus}</button></div>`;
 
   const lanesHtml = lanes.map((lane, li) => {
@@ -249,7 +249,7 @@ function renderBoard() {
     const cellsHtml = stages.map((stage) => {
       const cell = byKey.get(cellKey(stage.id, laneId)) ?? { cards: [], total: 0 };
       const left = cell.total - cell.cards.length;
-      return `<div class="cell${stage.done ? ' done' : ''}" data-stage="${stage.id}" data-lane="${laneId ?? ''}">
+      return `<div class="cell${stage.done ? ' done' : ''}${stage.colour ? ' tinted' : ''}"${stage.colour ? ` style="--stage:var(--c${stage.colour})"` : ''} data-stage="${stage.id}" data-lane="${laneId ?? ''}">
         ${cell.cards.map((c) => cardHtml(board, c, stripe)).join('')}
         ${!cell.total ? '<p class="nocards">No cards</p>' : ''}
         ${left > 0 ? `<button class="cellbtn more" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-offset="${cell.cards.length}">Show ${Math.min(25, left)} more (${left} left)</button>` : ''}
