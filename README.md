@@ -236,6 +236,7 @@ npm install
 npm run demo     # seeds demo-data/ and serves it
 npm run dev      # restarts on changes (serves ./data)
 npm test
+npm run screenshots   # retakes docs/screenshots/ from the demo data (needs Edge, Chrome or Chromium)
 ```
 
 Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](docs/backlog.md). Changes:
@@ -253,7 +254,7 @@ Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](d
 | `public/` | The web UI: plain HTML/JS/CSS, ES modules, no build step |
 | `public/js/` | `app.js` (routes, board view, drag and drop), `card.js` (card panel), `pages.js` (settings, archive), `auth.js` (login, unlock, app settings), `tokens.js` (MCP tokens) |
 | `bin/` | Admin scripts run on the server: `reset-login.js`, `clear-board-password.js` |
-| `scripts/demo-seed.js` | Made-up example boards for `npm run demo` |
+| `scripts/` | `demo-seed.js`: made-up example boards for `npm run demo`; `screenshots.js`: retakes the docs' screenshots |
 | `migrations/` | `009-baseline.sql` (the whole schema as of 0.8.0; earlier migrations are in the git history up to v0.8.0), then numbered changes. Never edit one that has shipped; add the next number |
 | `docs/` | The user guide, spec, backlog and changelogs; `screenshots/` (made-up demo data) |
 

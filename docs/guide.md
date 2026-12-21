@@ -82,7 +82,7 @@ bin icon deletes a card for good, after a confirm.
 
 **Settings** (the cog at the right of the top bar, when you're on a board) holds the whole setup.
 
-![Board settings for an issues board: name, purpose, card size and rules, then the stages with their done flags and colour swatches](screenshots/settings.png)
+![Board settings for an issues board: name, purpose, card size and MCP client rules, then the stages with their done flags and colour swatches](screenshots/settings.png)
 
 - **Board:** name, purpose, card size and **MCP client rules**: instructions for the MCP clients that use the board. The
   purpose and these rules are what an MCP client reads first. **Card size** is the same for everyone (each browser can still switch **View** to **List**):
@@ -121,7 +121,7 @@ Fields are what a card holds besides its title and description.
 | checkbox | Yes / no | A tick |
 | checklist | Items to tick | done/total |
 
-![Field settings: each field with its type, On card and Required, and a row of colour swatches for the chips](screenshots/fields.png)
+![Field settings: one line per field, with the Type field open: name, options, colour swatches, a preview of the chips, On card and Required](screenshots/fields.png)
 
 - In **Settings → Fields** each field is one line: its chip colour, name, type and a summary. Click it to open its
   editor underneath, one field at a time. Retired fields are folded away at the bottom.
