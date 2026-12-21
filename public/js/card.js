@@ -24,7 +24,7 @@ export async function openCard(id) {
 export function newCard(b, { stage, lane, index }) {
   board = b;
   card = { isNew: true, id: null, boardId: b.id, title: '', description: '', externalId: null, fields: {}, stageId: stage,
-    laneId: lane ?? b.lanes[0]?.id ?? null, index, archived: false, version: 0, commentList: [], activity: [] };
+    laneId: lane ?? b.lanes[0].id, index, archived: false, version: 0, commentList: [], activity: [] };
   editingDesc = true;
   render();
   $('.drawer .dtitle').focus();
@@ -132,8 +132,8 @@ function render() {
       <label class="dlabel req" for="dtitle">Title</label>
       <textarea class="dtitle" id="dtitle" rows="1" maxlength="300" placeholder="Card title">${esc(c.title)}</textarea>
       <div class="dplace">
-        <label>${esc(board.stageLabel || 'Stage')} <select class="select" name="stage"${c.archived ? ' disabled' : ''}>${opt(board.stages, c.stageId)}</select></label>
-        ${board.lanes.length ? `<label>${esc(board.laneLabel || 'Lane')} <select class="select" name="lane"${c.archived ? ' disabled' : ''}>${opt(board.lanes, c.laneId)}</select></label>` : ''}
+        <label>Stage <select class="select" name="stage"${c.archived ? ' disabled' : ''}>${opt(board.stages, c.stageId)}</select></label>
+        ${board.lanes.length > 1 ? `<label>Lane <select class="select" name="lane"${c.archived ? ' disabled' : ''}>${opt(board.lanes, c.laneId)}</select></label>` : ''}
       </div>
       <div class="dfields">
         ${live().map((f) => `<label class="${f.required ? 'req' : ''}" for="f${f.id}">${esc(f.name)}</label><div>${input(f, c.fields[f.id])}</div>`).join('')}

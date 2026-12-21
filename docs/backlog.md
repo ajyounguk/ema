@@ -6,11 +6,14 @@ Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mocku
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
 - **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested); they can
-  also set `colour_mode` / `field_colour` (0.9.0) and stage colours (0.10.0). A screenshot script in the repo (headless
+  also set `colour_mode` / `field_colour` (0.9.0) and stage colours (0.10.0); from 0.11 there are no stage/lane labels
+  (film-tv set the lane label "Kind") and every board has a lane. A screenshot script in the repo (headless
   browser over CDP; written as a throwaway three times, 20-21 Dec): one command to retake `docs/screenshots/` from the
   demo seed.
 
-- **Next, own branch (20 Dec): a board always has at least one lane.** Found
+- **Next, own branch (20 Dec): a board always has at least one lane.** Built on `always-one-lane` (21 Dec, with the
+  stage and lane labels dropped, same migration 012; 73 tests pass): still to do: try it in the browser, rehearse 012
+  on a copy of the live DB, retake screenshots, release 0.11.0. Found
   "no lanes" confusing in use: adding the first lane silently pulls every card into it, and a new lane lands far down
   the page under it. Agreed: every board has one lane or more; **while there's only one, its header is hidden** (the
   board looks as a lane-less one does today); a second lane is a new empty band, nothing moves, and the first lane's

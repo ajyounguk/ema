@@ -44,16 +44,12 @@ export async function renderSettings(boardId, keepScroll = false) {
         <label>Purpose<input class="input" name="purpose" value="${esc(b.purpose)}" maxlength="500" placeholder="One or two lines: what this board is for"></label>
         <label>Card size<select class="select" name="cardSize">${[['small', 'Small: compact, a small picture beside the title'], ['medium', 'Medium: a bigger picture, wider stages'], ['large', 'Large: the picture across the top of the card']].map(([v, t]) => `<option value="${v}"${b.cardSize === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>Rules<textarea class="textarea" name="rules" rows="4" placeholder="How to use it: what a good card looks like, what not to add, how to name things">${esc(b.rules)}</textarea></label>
-        <div class="two">
-          <label>What this board calls its stages <span class="muted">(optional)</span><input class="input" name="stageLabel" value="${esc(b.stageLabel)}" maxlength="40" placeholder="e.g. Status"></label>
-          <label>…and its lanes <span class="muted">(optional)</span><input class="input" name="laneLabel" value="${esc(b.laneLabel)}" maxlength="40" placeholder="e.g. Trip"></label>
-        </div>
         <div class="actions"><button class="btn primary">Save</button></div>
       </form>
     </section>
 
     <section data-kind="stages">
-      <h2>Stages${b.stageLabel ? ` <span class="muted">(${esc(b.stageLabel)})</span>` : ''}</h2>
+      <h2>Stages</h2>
       <p class="hint">The states a card moves through, left to right: moving a card is a step from one to the next. Mark the finishing ones as done: that tells MCP clients which stages finish a card. A colour shows on the stage's title, as a bar across its top and as a faint wash behind it.</p>
       <ul class="items">${b.stages.map((x, i) => `<li data-id="${x.id}">
         <input class="input" value="${esc(x.name)}" maxlength="60" aria-label="Stage name">
@@ -65,12 +61,12 @@ export async function renderSettings(boardId, keepScroll = false) {
     </section>
 
     <section data-kind="lanes">
-      <h2>Lanes${b.laneLabel ? ` <span class="muted">(${esc(b.laneLabel)})</span>` : ''}</h2>
-      <p class="hint">Optional groups or kinds of card, in bands across the board (e.g. one per trip, or Warnings and Info). A card mostly stays in its lane. With no lanes the board is one band.</p>
-      ${b.lanes.length ? `<ul class="items">${b.lanes.map((x, i) => `<li data-id="${x.id}">
+      <h2>Lanes</h2>
+      <p class="hint">Groups or kinds of card, in bands across the board (e.g. one per trip, or Warnings and Info). A card mostly stays in its lane. Every board has at least one; with only one, the board is a single band with no lane header. A new lane starts empty.</p>
+      <ul class="items">${b.lanes.map((x, i) => `<li data-id="${x.id}">
         <input class="input" value="${esc(x.name)}" maxlength="60" aria-label="Lane name">
         ${updown(i, b.lanes.length)}
-        <button class="iconbtn" data-act="remove" aria-label="Remove lane">${I.trash}</button></li>`).join('')}</ul>` : ''}
+        <button class="iconbtn" data-act="remove" aria-label="Remove lane"${b.lanes.length === 1 ? ' disabled title="A board needs at least one lane"' : ''}>${I.trash}</button></li>`).join('')}</ul>
       <form class="addrow"><input class="input" name="name" placeholder="New lane" maxlength="60" required><button class="btn">${I.plus} Add lane</button></form>
     </section>
 
@@ -160,7 +156,6 @@ function wireSettings(b, main) {
     const f = e.target.elements;
     run(() => api('PATCH', `boards/${b.id}`, {
       name: f.name.value, purpose: f.purpose.value, rules: f.rules.value, cardSize: f.cardSize.value,
-      stageLabel: f.stageLabel.value, laneLabel: f.laneLabel.value,
     }), 'Saved');
   };
   $('#board-password', main).onsubmit = (e) => {
