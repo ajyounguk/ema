@@ -64,14 +64,13 @@ const clickDone = async () => { while (pointerDown) await new Promise((r) => set
 // ================= settings =================
 export async function renderSettings(boardId, keepScroll = false) {
   const scroll = keepScroll ? $('.main')?.scrollTop : 0;
-  const [b, history] = await Promise.all([api('GET', `boards/${boardId}`), api('GET', `boards/${boardId}/config`)]);
+  const [b, changes] = await Promise.all([api('GET', `boards/${boardId}`), api('GET', `boards/${boardId}/changes`)]);
   state.lastBoard = b.id;
   const live = b.fields.filter((f) => !f.retired);
   const retired = b.fields.filter((f) => f.retired);
   const main = shell(b.name, b.id, { links: '<a class="btn" href="#/settings">App settings</a>' });
   const updown = (i, n) => `<button class="iconbtn" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Move up">${I.up}</button>
     <button class="iconbtn" data-act="down" ${i === n - 1 ? 'disabled' : ''} aria-label="Move down">${I.down}</button>`;
-  const latest = history[0]?.version;
 
   main.innerHTML = `<div class="page">
     <section>
@@ -131,16 +130,16 @@ export async function renderSettings(boardId, keepScroll = false) {
     </section>
 
     <section>
-      <h2>History</h2>
-      <p class="hint">Every change to the board's setup. Rolling back puts the name, purpose, rules, card size, stages, lanes and fields back as they were; cards stay where they are. The board password isn't part of the setup.</p>
-      <ul class="items history">${history.slice(0, 30).map((h) => `<li>
+      <h2>Recent changes</h2>
+      <p class="hint">The last 30 changes to this board's setup, and who made them. There's no undo: download the board (Export, below) before a big change.</p>
+      <ul class="items history">${changes.map((h) => `<li>
         <span class="when">${when(h.at)}</span> ${actorHtml(h.actor)} <span>${esc(describe(h.change))}</span>
-        ${h.version !== latest ? `<button class="btn small" data-rollback="${h.version}">Roll back to this</button>` : '<span class="small muted" style="margin-left:auto">current</span>'}</li>`).join('')}</ul>
+        ${Object.entries(h.change.was ?? {}).map(([k, v]) => `<details><summary>Old ${esc(k)}</summary><pre>${esc(v)}</pre></details>`).join('')}</li>`).join('')}</ul>
     </section>
 
     <section>
       <h2>Export</h2>
-      <p class="hint">The board as a JSON file. <b>Download with cards</b> is the whole board, as a backup: the setup plus every card (archived ones too) with its comments. <b>Download setup only</b> is a template for a new board like this one: name, purpose, rules, card size, stages, lanes and fields, no cards. Not included in either: the activity log, the setup history, images (only their addresses are stored).</p>
+      <p class="hint">The board as a JSON file. <b>Download with cards</b> is the whole board, as a backup: the setup plus every card (archived ones too) with its comments. <b>Download setup only</b> is a template for a new board like this one: name, purpose, rules, card size, stages, lanes and fields, no cards. Not included in either: the activity log, images (only their addresses are stored).</p>
       <div class="form actions"><a class="btn" href="api/boards/${b.id}/export" download>Download with cards</a><a class="btn" href="api/boards/${b.id}/export?cards=0" download>Download setup only</a></div>
     </section>
 
@@ -264,16 +263,6 @@ function wireSettings(b, main) {
       run(() => api('POST', `boards/${b.id}/${kind}`, body));
     };
   }
-
-  main.querySelectorAll('[data-rollback]').forEach((btn) => {
-    btn.onclick = async () => {
-      if (!(await confirmDialog('Roll back the board setup?', 'Name, purpose, rules, card size, stages, lanes and fields go back to how they were then. Stages and lanes added since are removed if empty; fields added since are retired.', 'Roll back'))) return;
-      run(async () => {
-        const r = await api('POST', `boards/${b.id}/config/${btn.dataset.rollback}/rollback`);
-        if (r.kept.length) toast(`Rolled back; kept ${r.kept.join(', ')} because they hold cards`);
-      }, 'Rolled back');
-    };
-  });
 
   $('#archive-board', main).onclick = async () => {
     if (!(await confirmDialog(`Archive ${b.name}?`, 'It leaves the board list and stays under Archived boards, from where you can restore it.', 'Archive'))) return;

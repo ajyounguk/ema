@@ -96,8 +96,8 @@ bin icon deletes a card for good, after a confirm.
 - **Lanes:** one or more. A new lane starts empty; with two or more, each lane gets its header. Removing a lane that
   holds cards asks where to move them; the last lane can't be removed (rename it instead).
 - **Fields:** see [Fields](#fields).
-- **History:** every setup change is a version, and **Roll back to this** restores an earlier one. No card data is
-  lost: stages and lanes added since are removed only if empty, and fields added since are retired, not deleted.
+- **Recent changes:** the last 30 changes to the board's setup and who made them, with the old text when the purpose or
+  rules changed. There's no undo, so download the board (**Export**) before a big change.
 - **Export:** the board as a JSON file. **Download with cards** is the whole board, as a backup: the setup plus every
   card (archived ones too) with its comments. **Download setup only** has no cards: a template for a similar board. Stages, lanes and fields are named rather than given as internal ids, and the file has its own
   `formatVersion`, so it stays readable across upgrades. Import comes later.

@@ -177,8 +177,7 @@ export function createApp({ core, guard = createGuard() }) {
     res.set('Content-Disposition', `attachment; filename="${name}"`);
     res.type('application/json').send(JSON.stringify(withVersion(out, version), null, 2));
   });
-  api.get('/boards/:board/config', (req, res) => res.json(core.listConfigVersions(A(req), B(req))));
-  api.post('/boards/:board/config/:version/rollback', (req, res) => res.json(core.rollbackConfig(A(req), B(req), req.params.version)));
+  api.get('/boards/:board/changes', (req, res) => res.json(core.listSetupChanges(A(req), B(req))));
 
   // stages, lanes, fields
   for (const [path, add, update, remove] of [

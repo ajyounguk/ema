@@ -268,7 +268,9 @@ details.retired .type { margin-right: auto; }
 .addrow .input { flex: 1 1 180px; width: auto; }
 .addrow .select { width: auto; }
 .history li { font-size: 12.5px; }
-.history li .btn { margin-left: auto; }
+.history details { flex-basis: 100%; color: var(--muted); }
+.history summary { cursor: pointer; }
+.history pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; color: var(--text); margin: 6px 0 0; }
 .arch li { cursor: default; }
 .arch .t { font-weight: 600; cursor: pointer; }
 .arch .t:hover { text-decoration: underline; }

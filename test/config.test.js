@@ -45,24 +45,6 @@ test('lanes: every board has one ("Main" when given none); a new lane starts emp
   assert.deepEqual(b.lanes.map((x) => x.name), ['Jobs']);
 });
 
-test('lanes: rolling back to a version without lanes (saved before 0.10) keeps the board\'s first lane', () => {
-  const db = openDb(':memory:');
-  const core = createCore({ db });
-  const b = core.createBoard('ui', { name: 'Tasks' });
-  const v1 = b.configVersion;
-  // Rewrite v1 as 0.9 saved a board without lanes.
-  const cfg = JSON.parse(db.prepare('SELECT config FROM board_config WHERE board_id = ? AND version = ?').get(b.id, v1).config);
-  db.prepare('UPDATE board_config SET config = ? WHERE board_id = ? AND version = ?').run(JSON.stringify({ ...cfg, lanes: [] }), b.id, v1);
-  const card = core.createCard('ui', b.id, { title: 'Paint the shed' });
-  core.addLane('ui', b.id, { name: 'Later' }); // empty: removed by the rollback
-  const r = core.rollbackConfig('ui', b.id, v1);
-  assert.deepEqual(r.lanes.map((x) => x.name), ['Main']);
-  assert.equal(core.getCard('ui', card.id).laneId, r.lanes[0].id);
-  // Even with every lane empty, one stays.
-  core.deleteCard('ui', card.id, { confirm: true });
-  assert.equal(core.rollbackConfig('ui', b.id, v1).lanes.length, 1);
-});
-
 test('fields: rename freely, type fixed, retire then delete with confirm', () => {
   const core = fresh();
   let b = core.createBoard('ui', { name: 'Trips', fields: [{ name: 'Kind', type: 'select', options: ['Stay', 'Food'] }] });
@@ -85,43 +67,27 @@ test('fields: rename freely, type fixed, retire then delete with confirm', () =>
   assert.throws(() => core.addField('ui', b.id, { name: 'Where', type: 'select', options: [] }), /at least one option/);
 });
 
-test('every config change is a version; rollback puts the setup back', () => {
+test('every setup change is logged with its actor; the old purpose and rules are kept in the log', () => {
   const core = fresh();
-  let b = core.createBoard('ui', { name: 'Tasks', stages: ['To do', 'Done'], fields: [{ name: 'Due', type: 'date' }] });
-  const v1 = b.configVersion;
-  b = core.updateBoard('trip-planner', b.id, { name: 'House jobs', purpose: 'Around the house' });
-  b = core.addStage('ui', b.id, { name: 'Empty' });
-  b = core.addStage('ui', b.id, { name: 'Busy' });
-  core.createCard('ui', b.id, { title: 'In busy', stage: 'Busy' });
-  b = core.addField('ui', b.id, { name: 'Effort', type: 'select', options: ['S', 'M', 'L'] });
-  b = core.updateField('ui', b.id, b.fields[0].id, { name: 'Due by' });
-  assert.equal(b.configVersion, v1 + 5);
-  const history = core.listConfigVersions('ui', b.id);
-  assert.equal(history[0].change.change, 'field.updated');
-  assert.equal(history.at(-1).change.change, 'created');
-  assert.equal(history.find((h) => h.change.change === 'board.updated').actor, 'trip-planner');
-
-  const r = core.rollbackConfig('ui', b.id, v1);
-  assert.equal(r.name, 'Tasks');
-  assert.equal(r.purpose, '');
-  assert.deepEqual(colNames(r), ['To do', 'Done', 'Busy'], 'Empty removed; Busy kept because it has a card');
-  assert.deepEqual(r.kept, ['stage Busy']);
-  assert.deepEqual(r.fields.map((f) => [f.name, f.retired]), [['Due', false], ['Effort', true]]);
-  assert.equal(core.listConfigVersions('ui', b.id)[0].change.change, 'rollback');
-  assert.throws(() => core.rollbackConfig('ui', b.id, 999), (e) => e.code === 'not_found');
+  const b = core.createBoard('ui', { name: 'Tasks', rules: 'One job per card.' });
+  core.updateBoard('trip-planner', b.id, { name: 'House jobs', purpose: 'Around the house', rules: 'Anything goes.' });
+  core.addStage('ui', b.id, { name: 'Waiting' });
+  core.updateBoard('ui', b.id, { name: 'House jobs' }); // no change: not logged
+  const log = core.listSetupChanges('ui', b.id);
+  assert.deepEqual(log.map((x) => [x.actor, x.change.change]), [['ui', 'stage.added'], ['trip-planner', 'board.updated'], ['ui', 'created']]);
+  assert.deepEqual(log[1].change.changed, ['name', 'purpose', 'rules']);
+  assert.deepEqual(log[1].change.was, { rules: 'One job per card.' }, 'an empty purpose is not worth keeping');
+  assert.equal(core.listSetupChanges('ui', b.id, { limit: 1 }).length, 1);
 });
 
-test('stages can be marked done, at creation or later, and rollback restores it', () => {
+test('stages can be marked done, at creation or later', () => {
   const core = fresh();
   let b = core.createBoard('ui', { name: 'Trips', stages: ['Ideas', { name: 'Done', done: true }] });
   assert.deepEqual(b.stages.map((c) => c.done), [false, true]);
-  const v = b.configVersion;
   b = core.updateStage('ui', b.id, b.stages[0].id, { done: true });
   assert.equal(b.stages[0].done, true);
   b = core.addStage('ui', b.id, { name: 'Skipped', done: true });
   assert.equal(b.stages[2].done, true);
-  b = core.rollbackConfig('ui', b.id, v);
-  assert.deepEqual(b.stages.map((c) => [c.name, c.done]), [['Ideas', false], ['Done', true]]);
 });
 
 test('archive, restore and delete a board', () => {
@@ -182,17 +148,4 @@ test('select options: a rename carries the cards along; dropping an option that 
   assert.throws(() => core.updateField('ui', b.id, 'Component', { options: ['Web app'], renameOptions: { API: 'Other' } }), /must be one of the new options/);
   core.addField('ui', b.id, { name: 'Year', type: 'number' });
   assert.throws(() => core.updateField('ui', b.id, 'Year', { renameOptions: { a: 'b' } }), /only select fields/);
-});
-
-test('rollback keeps an option that cards still hold', () => {
-  const core = fresh();
-  const b = core.createBoard('ui', { name: 'Issues', fields: [{ name: 'Component', type: 'select', options: ['API', 'Web'] }] });
-  const before = core.listConfigVersions('ui', b.id)[0].version;
-  const c = core.createCard('ui', b.id, { title: 'Made-up issue', fields: { Component: 'Web' } });
-  core.updateField('ui', b.id, 'Component', { renameOptions: { Web: 'Web app' } });
-  const r = core.rollbackConfig('ui', b.id, before);
-  const f = core.getBoard('ui', b.id).fields[0];
-  assert.deepEqual(f.options, ['API', 'Web', 'Web app']);
-  assert.deepEqual(r.kept, ['option Web app of Component']);
-  assert.equal(core.getCard('ui', c.id).fields[f.id], 'Web app');
 });

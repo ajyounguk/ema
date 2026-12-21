@@ -15,7 +15,7 @@ test('every call needs a valid actor', () => {
   assert.deepEqual(core.listBoards('ci-agent'), []);
 });
 
-test('createBoard stores the setup, snapshots the config and logs the actor', () => {
+test('createBoard stores the setup and logs the actor', () => {
   const core = fresh();
   const b = core.createBoard('ci-agent', { name: ' Issues ', purpose: 'Bugs and features', stages: ['Backlog', 'Done'] });
   assert.equal(b.name, 'Issues');

@@ -60,36 +60,16 @@ test('each select field gets the next palette colour no other live field has; it
   assert.deepEqual(many.fields.map((f) => f.fieldColour), [1, 2, 3, 4, 5, 6, 1, 2, 3]); // past 6, round again
 });
 
-test('the colour mode and field colour are part of the setup: logged, rolled back and exported', () => {
-  const { core, b, id, field } = setup();
-  const before = core.getBoard('ui', b.id).configVersion;
+test('the colour mode and field colour are part of the setup: logged and exported', () => {
+  const { core, b, id } = setup();
   core.updateField('ui', b.id, id.Where, { colourMode: 'field', fieldColour: 4 });
-  const last = core.listConfigVersions('ui', b.id)[0];
+  const last = core.listSetupChanges('ui', b.id)[0];
   assert.deepEqual(last.change.what, ['colour']); // mode and colour changed together: one entry
-  core.rollbackConfig('ui', b.id, before);
-  assert.equal(field('Where').colourMode, 'option');
-  assert.equal(field('Where').fieldColour, 1);
   core.updateField('ui', b.id, id.Type, { colourMode: 'field' });
   const out = core.exportBoard('ui', b.id, { cards: false });
   assert.equal(out.formatVersion, 3);
   assert.deepEqual(out.board.fields.map(({ colourMode, fieldColour }) => ({ colourMode, fieldColour })),
-    [{ colourMode: 'option', fieldColour: 1 }, { colourMode: 'field', fieldColour: 2 }, { colourMode: undefined, fieldColour: undefined }]);
-});
-
-test('rolling back to a setup saved before 0.9 reads its colour switch and keeps the field colours', () => {
-  const { db, core, b, id, field } = setup();
-  core.updateField('ui', b.id, id.Type, { fieldColour: 6, colourMode: 'field' });
-  const v = core.getBoard('ui', b.id).configVersion;
-  // Rewrite that version as 0.8 saved it: a colour switch, no mode or field colour.
-  const row = db.prepare('SELECT config FROM board_config WHERE board_id = ? AND version = ?').get(b.id, v);
-  const cfg = JSON.parse(row.config);
-  cfg.fields = cfg.fields.map(({ colourMode, fieldColour, ...f }) => ({ ...f, colour: colourMode === 'option' }));
-  db.prepare('UPDATE board_config SET config = ? WHERE board_id = ? AND version = ?').run(JSON.stringify(cfg), b.id, v);
-  core.updateField('ui', b.id, id.Where, { colourMode: 'none' });
-  core.rollbackConfig('ui', b.id, v);
-  assert.equal(field('Where').colourMode, 'option');
-  assert.equal(field('Type').colourMode, 'none'); // the old switch was off for Type
-  assert.equal(field('Type').fieldColour, 6); // kept
+    [{ colourMode: 'field', fieldColour: 4 }, { colourMode: 'field', fieldColour: 2 }, { colourMode: undefined, fieldColour: undefined }]);
 });
 
 test('upgrading a 0.8 database: the colour switch becomes per option, select fields get colours in board order', () => {

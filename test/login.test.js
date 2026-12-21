@@ -185,10 +185,8 @@ test('board passwords: a locked board shows its name only until this session unl
 test('board passwords: not part of the setup, not exported, no hurdle for MCP tokens, cleared by the script', () => {
   const core = createCore({ db: openDb(':memory:') });
   const b = core.createBoard('ui', { name: 'Presents' });
-  const v = b.configVersion;
   core.setBoardPassword('ui', b.id, 'sleigh');
-  assert.equal(core.getBoard('ui', b.id).configVersion, v, 'no new setup version');
-  assert.equal(core.rollbackConfig('ui', b.id, v).locked, true, 'a rollback keeps the password');
+  assert.equal(core.listSetupChanges('ui', b.id).length, 1, 'not a setup change');
   assert.equal(JSON.stringify(core.exportBoard('ui', b.id)).includes('scrypt'), false);
   assert.equal(core.createCard('elves', b.id, { title: 'Made-up gift' }).title, 'Made-up gift', 'tokens are scoped by board instead');
   assert.equal(core.checkBoardPassword(b.id, 'sleigh'), true);

@@ -9,7 +9,7 @@ test('ids are never reused: a deleted board or card does not hand its id (or its
   core.deleteBoard('ui', a.id, { confirm: true });
   const b = core.createBoard('ui', { name: 'B' });
   assert.notEqual(b.id, a.id);
-  assert.equal(core.listConfigVersions('ui', b.id).length, 1, "B's history is its own");
+  assert.equal(core.listSetupChanges('ui', b.id).length, 1, "B's history is its own");
 
   const c1 = core.createCard('ui', b.id, { title: 'one' });
   core.deleteCard('ui', c1.id, { confirm: true });
