@@ -90,16 +90,14 @@ flowchart LR
   stage can be marked **done** (Done, Watched, Won't fix): shown like any other stage, and it tells MCP clients which stages finish a card.
   A stage can have a **colour** (0.10.0, migration 011): none (the default) or one of the six palette colours, shown as
   its title in that colour, a bar of it across the top, a faint wash behind its heading and a fainter one behind its
-  cards, in every lane (uncoloured stages get a grey bar). Part of the setup (versioned,
-  rolled back), in `get_board` and exports (`colour`, left out when none) and set with `add_/update_stage` (`colour`
+  cards, in every lane (uncoloured stages get a grey bar). Part of the setup, in `get_board` and exports (`colour`, left out when none) and set with `add_/update_stage` (`colour`
   1-6 or `"none"`).
 - **Lanes**: one or several (0.11.0, migration 012: every board has at least one; until then a board could have
   none, which turned out confusing: adding the first lane pulled every card into it). A new board gets one called
   **Main** unless given lanes. **While a board has only one lane, no lane header is shown**: it looks and works as a
   plain kanban. Add, rename, reorder, remove: a new lane starts empty, removing a lane with cards asks where they go,
   and the last lane can't be removed (rename it instead). A lane is a property of the card, set by whoever creates or
-  moves it (new cards default to the first lane); it is not worked out from a field. Rolling back to a setup saved
-  without lanes (before 0.11) keeps the board's first lane.
+  moves it (new cards default to the first lane); it is not worked out from a field.
 - **No labels for the axes** (dropped in 0.11.0, migration 012): it's always **Stage** and **Lane**. Until then a board
   could rename them ("Status", "Kind"), which put a second word for the same thing on screen; the stage and lane names
   already say what they are, and the purpose and rules say the rest.
@@ -108,13 +106,16 @@ flowchart LR
 - **Card size** (19 Dec 2026, migration 006): small, medium or large, for everyone who opens the board
   (since 0.9.2 a viewer can switch **View: Cards | List**, List being one line per card, in the board header: per board, in that browser). Small is the
   compact look (a 40px thumbnail beside the title); medium has a 72px thumbnail and wider stages (at least 280px);
-  large puts the image across the top of the card (a poster wall) with stages of at least 320px. Part of the setup:
-  versioned, rolled back and exported with it.
+  large puts the image across the top of the card (a poster wall) with stages of at least 320px. Part of the setup,
+  and exported with it.
 - **Automations**, **password**: see below (Login and passwords).
-- Archive a board (hidden, kept) or delete it (asks first). Board config changes are versioned and can be rolled back:
-  the name, purpose, rules, card size, stages, lanes and fields go back as they were; stages and lanes added
-  since are removed if empty and kept if they hold cards; fields added since are retired; cards stay where they are.
-  The board password is not part of the setup.
+- Archive a board (hidden, kept) or delete it (UI only; asks for the user's login password,
+  checked on the server, wrong guesses slowed).
+- **No versions or rollback of a board's setup** (dropped 21 Dec 2026, for 0.12). Every edit used to save a snapshot to
+  roll back to: far too fine-grained, and it couldn't bring back card values that a setup change had cleared. Undo is a
+  backup's job: an MCP client saves an `export_board` before a change that loses data or a rework of the board, not
+  before every small edit (the server's instructions and the tools that lose data say so); a person downloads one. Setup changes are still logged with who made them (**Recent changes** in settings), with the old
+  text when the purpose or rules change. The `board_config` table stays, unused, so an upgrade deletes nothing.
 - Stages, lanes and fields can be named by id or by name in calls (names are case-insensitive), so MCP clients needn't
   look ids up first.
 
@@ -144,14 +145,14 @@ flowchart LR
   The lead select (stripe, see Web UI) follows its mode too: the field's colour, a colour per option, or none (a
   plain stripe and label). Before 0.9 it was always per option, so migration 010 sets today's lead selects to per
   option. Part of the setup. The `colour` true/false of 0.7-0.8 is
-  still accepted (true = per option), and setup versions saved before it roll back.
+  still accepted (true = per option).
 - **Changing fields on a board with cards** (same rules as the targets in Tickweek): rename freely (fields have a stable
   internal id); delete = **retire** first (hidden, values kept, can be brought back), then delete a retired field
   (asks; values gone); a field's **type is fixed once created** (retire it and add a new one). Over MCP, deleting a
   field needs an explicit confirm.
 - **Select options** are stored on cards as the option text, so the cards follow option changes: a **rename** (old →
   new, in place or into another option to merge two) rewrites every card holding it, archived ones too; dropping an
-  option that cards hold needs a confirm and clears it from them. Rollback keeps an option that cards still hold.
+  option that cards hold needs a confirm and clears it from them.
 
 ### Card
 
@@ -194,7 +195,7 @@ settings (with cards, or the setup only as a template).
 - `cards` (unless the setup only): every card, archived ones flagged, in board order (stage, lane, position;
   archived last): id, title, stage, lane, description, fields **by name**, external id, created / updated / archived
   times, comments. A retired field that shares a live field's name is exported as `Name (retired)`.
-- Not in it: the activity log, the setup history, card versions, tokens, the board password, image files (only their
+- Not in it: the activity log, card versions, tokens, the board password, image files (only their
   addresses).
 - **Import** comes later (backlog), designed against real exports: cards matched on external id.
 
@@ -226,7 +227,7 @@ The model is in place and the default user has a login (0.8); more users and sha
 - **Several users, each with a login**, each owning a set of boards.
 - **The owner shares a board** with other users and can take it back at any time. A user a board is shared with
   **works its cards** (add, edit, move, comment, archive) but **can't change the board itself** (name, purpose, rules,
-  stages, lanes, fields, history, rollback, archive, delete) or share it on, and can **leave** it.
+  stages, lanes, fields, archive, delete) or share it on, and can **leave** it.
 - **Model (migration 004):** a `user` table (name, login and `scrypt` hash, both empty until logins exist; users are
   disabled, never deleted); `board.owner_id`; `board_member` (board, user, the member's own order, who shared it,
   when; goes with its board); `token.user_id`. The default user (id 1) owns every board and token, through the column
@@ -249,7 +250,7 @@ The model is in place and the default user has a login (0.8); more users and sha
   revoked name can be reused (same MCP client, new secret).
 - Each token is **scoped**: which boards (every board, or a list) and an access level: **read** (boards, cards,
   activity), **write** (also cards: add, edit, move, comment, archive, delete) or **config** (also boards: create,
-  change, archive, stages, lanes, fields, history and rollback). A token only gets the tools its level allows, and
+  change, archive, stages, lanes, fields). A token only gets the tools its level allows, and
   boards outside its list answer "not found". A board created by a list-scoped config token joins its list.
 - The activity log names the token, so it shows which MCP client did what. "Last used" is noted at most once a minute.
 - Ids are never reused (`AUTOINCREMENT`, migration 002), so a deleted board's id can't pass its history, or a token's
@@ -285,7 +286,7 @@ and fields too; card fields are read and written **by name** (Ema stores them by
 |---|---|
 | read | `list_boards` (purpose, counts), `get_board` (purpose, rules, stages with done flags and counts, lanes, fields), `list_cards` (stage, lane, text, updated since, archived; paged), `get_card` (with comments and recent activity), `get_activity` (per board or across its boards, since a time), `export_board` (above) |
 | write | `create_card` (with an external id already on the board: updates, and moves if a stage or lane is given, unless archived), `update_card` (needs the version), `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (needs `confirm: true`) |
-| config | `create_board`, `update_board` (name, purpose, rules, card size), `archive_board`, `restore_board`, `add_/update_/remove_stage`, `add_/update_/remove_lane`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`), `get_board_history`, `rollback_board` |
+| config | `create_board`, `update_board` (name, purpose, rules, card size), `archive_board`, `restore_board`, `add_/update_/remove_stage`, `add_/update_/remove_lane`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`) |
 
 Not over MCP: tokens, the login, board passwords, deleting a board. Tokens bypass the login and board passwords. Still to come: `list_instructions` / `ack_instruction` (with
 automations, M3) and `import_board` (backlog).
@@ -299,7 +300,7 @@ automations, M3) and `import_board` (backlog).
   Archived boards. No board tabs or sidebar.
 - Card detail: a side panel with stage and lane pickers, fields, description, comments, activity (actor on each line)
   and any pending instruction.
-- Board settings: purpose, card size, rules, stages, lanes, fields, history, export, password, automations,
+- Board settings: purpose, card size, rules, stages, lanes, fields, recent changes, export, password, automations,
   archive or delete. **App settings** (from the login name in the top bar): the account (change password, log out) and
   the MCP tokens.
 - Login page (first visit: set up the login), unlock page for a board with a password, a Lock button on an unlocked one.

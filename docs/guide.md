@@ -82,10 +82,10 @@ bin icon deletes a card for good, after a confirm.
 
 **Settings** (the cog at the right of the top bar, when you're on a board) holds the whole setup.
 
-![Board settings for an issues board: name, purpose, card size and rules, then the stages with their done flags and colour swatches](screenshots/settings.png)
+![Board settings for an issues board: name, purpose, card size and MCP client rules, then the stages with their done flags and colour swatches](screenshots/settings.png)
 
-- **Board:** name, purpose, rules, card size, and the names for its stages and lanes. The purpose and rules are what
-  an MCP client reads first. **Card size** is the same for everyone (each browser can still switch **View** to **List**):
+- **Board:** name, purpose, card size and **MCP client rules**: instructions for the MCP clients that use the board. The
+  purpose and these rules are what an MCP client reads first. **Card size** is the same for everyone (each browser can still switch **View** to **List**):
   - small: compact cards;
   - medium: a bigger picture and wider stages;
   - large: the picture across the top of each card (a photo wall for a trip board).
@@ -96,14 +96,14 @@ bin icon deletes a card for good, after a confirm.
 - **Lanes:** one or more. A new lane starts empty; with two or more, each lane gets its header. Removing a lane that
   holds cards asks where to move them; the last lane can't be removed (rename it instead).
 - **Fields:** see [Fields](#fields).
-- **History:** every setup change is a version, and **Roll back to this** restores an earlier one. No card data is
-  lost: stages and lanes added since are removed only if empty, and fields added since are retired, not deleted.
-- **Export:** download the board as a JSON file, either with its cards (archived ones too, with their comments) or
-  the setup only. Stages, lanes and fields are named rather than given as internal ids, and the file has its own
+- **Recent changes:** the last 30 changes to the board's setup and who made them, with the old text when the purpose or
+  rules changed. There's no undo, so download the board (**Export**) before a big change.
+- **Export:** the board as a JSON file. **Download with cards** is the whole board, as a backup: the setup plus every
+  card (archived ones too) with its comments. **Download setup only** has no cards: a template for a similar board. Stages, lanes and fields are named rather than given as internal ids, and the file has its own
   `formatVersion`, so it stays readable across upgrades. Import comes later.
 - **Password:** see [Login and board passwords](#login-and-board-passwords).
 - **Archive or delete:** an archived board moves to **Archived boards**, where you can restore it. Deleting a board
-  asks you to type its name.
+  asks for your login password.
 
 Every change, by hand or by an MCP client, goes into the activity log with who made it.
 
@@ -121,8 +121,10 @@ Fields are what a card holds besides its title and description.
 | checkbox | Yes / no | A tick |
 | checklist | Items to tick | done/total |
 
-![Field settings: each field with its type, On card and Required, and a row of colour swatches for the chips](screenshots/fields.png)
+![Field settings: one line per field, with the Type field open: name, options, colour swatches, a preview of the chips, On card and Required](screenshots/fields.png)
 
+- In **Settings → Fields** each field is one line: its chip colour, name, type and a summary. Click it to open its
+  editor underneath, one field at a time. Retired fields are folded away at the bottom.
 - **On card** shows a field on the card face; **Required** makes it mandatory.
 - **Images:** Ema stores only the address; your browser loads the picture from it. The card panel shows a preview.
 - **Checklists:** in the card panel, ticking an item saves straight away.

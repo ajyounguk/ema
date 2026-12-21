@@ -1,6 +1,6 @@
 // Board settings, the board's archive, and the archived boards list.
 import { api, esc, I, when, actorHtml, toast, fail, dialog, confirmDialog } from './util.js';
-import { state, shell, go, boardHash } from './app.js';
+import { state, shell, go, boardHash, chip } from './app.js';
 import { openCard } from './card.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -25,25 +25,63 @@ const colourPicker = (f) => {
     sw('option', 0, 'Each option its own colour')}</span>`;
 };
 
+// A live field: one line (colour dot, name, type, summary) that opens its editor underneath, one field at a time.
+let openField = null; // the open field's id: kept while the page redraws after each save
+let retiredOpen = false;
+const fieldDot = (f) => {
+  if (!f.options) return '<span class="dot"></span>';
+  return f.colourMode === 'field' ? `<span class="dot" style="background:var(--c${f.fieldColour ?? 1})"></span>` : `<span class="dot ${f.colourMode}"></span>`;
+};
+const fieldSummary = (f) => [f.required && 'Required', f.onFace && 'On card',
+  f.options && `${f.options.length} option${f.options.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+const fieldRow = (f, i, n) => {
+  const open = f.id === openField;
+  return `<li data-id="${f.id}" class="${open ? 'open' : ''}">
+    <button type="button" class="frow" data-act="toggle" aria-expanded="${open}" aria-controls="field-${f.id}">
+      ${fieldDot(f)}<span class="fname">${esc(f.name)}</span><span class="type">${TYPES[f.type]}</span>
+      <span class="fsum">${fieldSummary(f)}</span><span class="chev">${I.caret}</span></button>
+    <div class="fedit" id="field-${f.id}"${open ? '' : ' hidden'}>
+      <label>Name<input class="input" value="${esc(f.name)}" maxlength="60"></label>
+      ${f.options ? `<label>Options, comma separated<input class="input" data-act="options" value="${esc(f.options.join(', '))}"></label>
+      <div class="line"><span class="small muted">Colour</span>${colourPicker(f)}</div>
+      <div class="line chips"><span class="small muted">Preview</span>${f.options.map((o) => chip(f, o)).join('')}</div>` : ''}
+      <div class="line">
+        <label class="check"><input type="checkbox" data-act="face"${f.onFace ? ' checked' : ''}> On card</label>
+        <label class="check"><input type="checkbox" data-act="required"${f.required ? ' checked' : ''}> Required</label>
+        <span class="acts"><button type="button" class="btn small" data-act="up"${i === 0 ? ' disabled' : ''}>Move up</button>
+          <button type="button" class="btn small" data-act="down"${i === n - 1 ? ' disabled' : ''}>Move down</button>
+          <button type="button" class="btn small danger" data-act="retire">Retire</button></span>
+      </div>
+    </div></li>`;
+};
+
+// Leaving an edited box by clicking something else saves it, and the save redraws the page. Wait for the click to
+// finish first, or the redraw takes away the button being clicked.
+let pointerDown = false;
+for (const [type, down] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) addEventListener(type, () => { pointerDown = down; }, true);
+const clickDone = async () => { while (pointerDown) await new Promise((r) => setTimeout(r, 20)); await new Promise((r) => setTimeout(r)); };
+
 // ================= settings =================
 export async function renderSettings(boardId, keepScroll = false) {
   const scroll = keepScroll ? $('.main')?.scrollTop : 0;
-  const [b, history] = await Promise.all([api('GET', `boards/${boardId}`), api('GET', `boards/${boardId}/config`)]);
+  const [b, changes] = await Promise.all([api('GET', `boards/${boardId}`), api('GET', `boards/${boardId}/changes`)]);
   state.lastBoard = b.id;
+  const live = b.fields.filter((f) => !f.retired);
+  const retired = b.fields.filter((f) => f.retired);
   const main = shell(b.name, b.id, { links: '<a class="btn" href="#/settings">App settings</a>' });
   const updown = (i, n) => `<button class="iconbtn" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Move up">${I.up}</button>
     <button class="iconbtn" data-act="down" ${i === n - 1 ? 'disabled' : ''} aria-label="Move down">${I.down}</button>`;
-  const latest = history[0]?.version;
 
   main.innerHTML = `<div class="page">
     <section>
       <h2>Board</h2>
-      <p class="hint">The purpose and rules are what an MCP client reads first, before it adds or changes cards.</p>
+      <p class="hint">An MCP client reads the purpose and its rules first, before it adds or changes cards.</p>
       <form class="form" id="board-form">
         <label>Name<input class="input" name="name" value="${esc(b.name)}" maxlength="80" required></label>
         <label>Purpose<input class="input" name="purpose" value="${esc(b.purpose)}" maxlength="500" placeholder="One or two lines: what this board is for"></label>
         <label>Card size<select class="select" name="cardSize">${[['small', 'Small: compact, a small picture beside the title'], ['medium', 'Medium: a bigger picture, wider stages'], ['large', 'Large: the picture across the top of the card']].map(([v, t]) => `<option value="${v}"${b.cardSize === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-        <label>Rules<textarea class="textarea" name="rules" rows="4" placeholder="How to use it: what a good card looks like, what not to add, how to name things">${esc(b.rules)}</textarea></label>
+        <label>MCP client rules<textarea class="textarea" name="rules" rows="4" placeholder="How to use it: what a good card looks like, what not to add, how to name things">${esc(b.rules)}</textarea>
+          <span class="muted small">Instructions for the MCP clients that use this board, not for the people using it.</span></label>
         <div class="actions"><button class="btn primary">Save</button></div>
       </form>
     </section>
@@ -72,25 +110,17 @@ export async function renderSettings(boardId, keepScroll = false) {
 
     <section data-kind="fields">
       <h2>Fields</h2>
-      <p class="hint">What each card holds besides its title and description. A field's type can't change; retire it and add a new one. Retired fields keep their values and can be brought back.</p>
-      ${b.fields.length ? `<ul class="items">${b.fields.map((f, i) => `<li data-id="${f.id}" class="${f.retired ? 'retired' : ''}">
-        <input class="input" value="${esc(f.name)}" maxlength="60" aria-label="Field name"${f.retired ? ' disabled' : ''}>
-        <span class="type">${TYPES[f.type]}</span>
-        ${f.retired ? '' : `<label class="check small"><input type="checkbox" data-act="required"${f.required ? ' checked' : ''}> Required</label>
-        <label class="check small"><input type="checkbox" data-act="face"${f.onFace ? ' checked' : ''}> On card</label>`}
-        ${updown(i, b.fields.length)}
-        ${f.retired
-          ? `<button class="btn small" data-act="unretire">Bring back</button><button class="btn small danger" data-act="delete">Delete</button>`
-          : '<button class="btn small" data-act="retire">Retire</button>'}
-        ${f.options && !f.retired ? `<div class="opts"><span class="small muted">Options</span><input class="input" data-act="options" value="${esc(f.options.join(', '))}" aria-label="Options, comma separated"></div>
-        <div class="opts"><span class="small muted">Colour</span>${colourPicker(f)}</div>` : ''}
-      </li>`).join('')}</ul>` : ''}
+      <p class="hint">What each card holds besides its title and description. Click a field to change it. A field's type can't change; retire it and add a new one. Retired fields keep their values and can be brought back.</p>
+      ${live.length ? `<ul class="flist">${live.map((f, i) => fieldRow(f, i, live.length)).join('')}</ul>` : ''}
       <form class="addrow" id="add-field">
         <input class="input" name="name" placeholder="New field" maxlength="60" required>
         <select class="select" name="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
         <input class="input" name="options" placeholder="Options, comma separated" hidden>
         <button class="btn">${I.plus} Add field</button>
       </form>
+      ${retired.length ? `<details class="retired"${retiredOpen ? ' open' : ''}><summary>Retired fields (${retired.length})</summary>
+        <ul class="items">${retired.map((f) => `<li data-id="${f.id}"><span class="rname">${esc(f.name)}</span><span class="type">${TYPES[f.type]}</span>
+          <button class="btn small" data-act="unretire">Bring back</button><button class="btn small danger" data-act="delete">Delete</button></li>`).join('')}</ul></details>` : ''}
     </section>
 
     <section>
@@ -100,16 +130,16 @@ export async function renderSettings(boardId, keepScroll = false) {
     </section>
 
     <section>
-      <h2>History</h2>
-      <p class="hint">Every change to the board's setup. Rolling back puts the name, purpose, rules, card size, labels, stages, lanes and fields back as they were; cards stay where they are. The board password isn't part of the setup.</p>
-      <ul class="items history">${history.slice(0, 30).map((h) => `<li>
+      <h2>Recent changes</h2>
+      <p class="hint">The last 30 changes to this board's setup, and who made them. There's no undo: download the board (Export, below) before a big change.</p>
+      <ul class="items history">${changes.map((h) => `<li>
         <span class="when">${when(h.at)}</span> ${actorHtml(h.actor)} <span>${esc(describe(h.change))}</span>
-        ${h.version !== latest ? `<button class="btn small" data-rollback="${h.version}">Roll back to this</button>` : '<span class="small muted" style="margin-left:auto">current</span>'}</li>`).join('')}</ul>
+        ${Object.entries(h.change.was ?? {}).map(([k, v]) => `<details><summary>Old ${esc(k)}</summary><pre>${esc(v)}</pre></details>`).join('')}</li>`).join('')}</ul>
     </section>
 
     <section>
       <h2>Export</h2>
-      <p class="hint">The board as a JSON file: its setup and, if you like, every card (archived ones too) with its comments. Not included: the activity log, the setup history, images (only their addresses are stored).</p>
+      <p class="hint">The board as a JSON file. <b>Download with cards</b> is the whole board, as a backup: the setup plus every card (archived ones too) with its comments. <b>Download setup only</b> is a template for a new board like this one: name, purpose, rules, card size, stages, lanes and fields, no cards. Not included in either: the activity log, images (only their addresses are stored).</p>
       <div class="form actions"><a class="btn" href="api/boards/${b.id}/export" download>Download with cards</a><a class="btn" href="api/boards/${b.id}/export?cards=0" download>Download setup only</a></div>
     </section>
 
@@ -148,7 +178,7 @@ function describe(c) {
 }
 
 function wireSettings(b, main) {
-  const redo = () => renderSettings(b.id, true).catch(fail);
+  const redo = () => clickDone().then(() => renderSettings(b.id, true)).catch(fail);
   const run = async (fn, msg) => { try { await fn(); if (msg) toast(msg); redo(); } catch (e) { fail(e); redo(); } };
 
   $('#board-form', main).onsubmit = (e) => {
@@ -174,13 +204,13 @@ function wireSettings(b, main) {
     const sec = $(`[data-kind=${kind}]`, main);
     const list = kind === 'stages' ? b.stages : kind === 'lanes' ? b.lanes : b.fields;
     const url = (id) => `boards/${b.id}/${kind}/${id}`;
-    sec.querySelectorAll('.items li').forEach((li) => {
+    sec.querySelectorAll('.items > li, .flist > li').forEach((li) => {
       const id = Number(li.dataset.id);
       const item = list.find((x) => x.id === id);
       const name = $('.input', li);
       const rename = () => { if (name.value.trim() && name.value.trim() !== item.name) run(() => api('PATCH', url(id), { name: name.value })); };
-      name.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } };
-      name.onblur = rename;
+      if (name) name.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } };
+      if (name) name.onblur = rename;
       li.addEventListener('change', (e) => {
         const act = e.target.dataset.act;
         if (act === 'done') run(() => api('PATCH', url(id), { done: e.target.checked }));
@@ -191,11 +221,22 @@ function wireSettings(b, main) {
       li.addEventListener('click', async (e) => {
         const btn = e.target.closest('button');
         const act = btn?.dataset.act;
-        const index = list.indexOf(item);
+        // Moves step over retired fields, which are listed apart.
+        const shown = list.filter((x) => !x.retired);
+        const beside = (step) => list.indexOf(shown[shown.indexOf(item) + step]);
+        if (act === 'toggle') {
+          openField = openField === id ? null : id;
+          sec.querySelectorAll('.flist > li').forEach((row) => {
+            const open = Number(row.dataset.id) === openField;
+            row.classList.toggle('open', open);
+            $('.frow', row).setAttribute('aria-expanded', open);
+            $('.fedit', row).hidden = !open;
+          });
+        }
         if (act === 'stagecolour') run(() => api('PATCH', url(id), { colour: Number(btn.dataset.c) || null }));
         if (act === 'swatch') run(() => api('PATCH', url(id), { colourMode: btn.dataset.mode, ...(btn.dataset.c ? { fieldColour: Number(btn.dataset.c) } : {}) }));
-        if (act === 'up') run(() => api('PATCH', url(id), { position: index - 1 }));
-        if (act === 'down') run(() => api('PATCH', url(id), { position: index + 1 }));
+        if (act === 'up') run(() => api('PATCH', url(id), { position: beside(-1) }));
+        if (act === 'down') run(() => api('PATCH', url(id), { position: beside(1) }));
         if (act === 'retire') run(() => api('PATCH', url(id), { retired: true }), `${item.name} retired`);
         if (act === 'unretire') run(() => api('PATCH', url(id), { retired: false }));
         if (act === 'delete') {
@@ -206,6 +247,8 @@ function wireSettings(b, main) {
         if (act === 'remove') removeItem(kind, b, item, run);
       });
     });
+    const folded = $('details.retired', sec);
+    if (folded) folded.ontoggle = () => { retiredOpen = folded.open; };
     const add = $('.addrow', sec);
     if (kind === 'fields') {
       const type = add.elements.type;
@@ -220,16 +263,6 @@ function wireSettings(b, main) {
       run(() => api('POST', `boards/${b.id}/${kind}`, body));
     };
   }
-
-  main.querySelectorAll('[data-rollback]').forEach((btn) => {
-    btn.onclick = async () => {
-      if (!(await confirmDialog('Roll back the board setup?', 'Name, purpose, rules, card size, labels, stages, lanes and fields go back to how they were then. Stages and lanes added since are removed if empty; fields added since are retired.', 'Roll back'))) return;
-      run(async () => {
-        const r = await api('POST', `boards/${b.id}/config/${btn.dataset.rollback}/rollback`);
-        if (r.kept.length) toast(`Rolled back; kept ${r.kept.join(', ')} because they hold cards`);
-      }, 'Rolled back');
-    };
-  });
 
   $('#archive-board', main).onclick = async () => {
     if (!(await confirmDialog(`Archive ${b.name}?`, 'It leaves the board list and stays under Archived boards, from where you can restore it.', 'Archive'))) return;
@@ -279,15 +312,24 @@ async function removeItem(kind, b, item, run) {
   }
 }
 
+// Asks for the login password, which the server checks; a wrong one asks again.
 async function deleteBoard(b, then) {
-  const v = await dialog({
-    title: `Delete ${b.name}?`, ok: 'Delete board', danger: true,
-    text: 'The board, its cards and their comments go for good. Type the board’s name to confirm.',
-    body: '<label>Board name<input class="input" name="name" autocomplete="off"></label>',
-  });
-  if (!v) return;
-  if (v.name.trim() !== b.name) return toast('The name didn’t match; nothing deleted', { error: true });
-  try { await api('DELETE', `boards/${b.id}?confirm=1`); toast('Board deleted'); then(); } catch (e) { fail(e); }
+  for (;;) {
+    const v = await dialog({
+      title: `Delete ${b.name}?`, ok: 'Delete board', danger: true,
+      text: 'The board, its cards and their comments go for good. Enter your login password to confirm.',
+      body: '<label>Your login password<input class="input" type="password" name="password" required autocomplete="current-password"></label>',
+    });
+    if (!v) return;
+    try {
+      await api('DELETE', `boards/${b.id}`, { password: v.password });
+      toast('Board deleted');
+      return then();
+    } catch (e) {
+      fail(e);
+      if (e.status !== 403) return;
+    }
+  }
 }
 
 // ================= a board's archive =================

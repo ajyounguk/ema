@@ -7,14 +7,11 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 
 - **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested); they can
   also set `colour_mode` / `field_colour` (0.9.0) and stage colours (0.10.0); from 0.11 there are no stage/lane labels
-  (film-tv set the lane label "Kind") and every board has a lane. A screenshot script in the repo (headless
-  browser over CDP; written as a throwaway three times, 20-21 Dec): one command to retake `docs/screenshots/` from the
-  demo seed.
+  (film-tv set the lane label "Kind") and every board has a lane; from 0.12 no `rollback_board` or `get_board_history`.
 
 - **Next, own branch (21 Dec): split `src/core.js` into modules.** At 1,309 lines it's
   the one file that has outgrown itself (everything else is under 420). A pure move, no behaviour change: `src/core/`
-  with shared helpers (errors, validation, statements, log), boards + stages + lanes, fields, config history and
-  rollback, cards, export, auth (tokens, login, board passwords), and `index.js` composing `createCore()`. REST, MCP and
+  with shared helpers (errors, validation, statements, log), boards + stages + lanes, fields, cards, export, auth (tokens, login, board passwords), and `index.js` composing `createCore()`. REST, MCP and
   the tests stay as they are and prove it.
 - **Then, own branch (20 Dec): browser tests** (Playwright, a dev dependency; Chromium download locally and in CI).
   Today's UI bugs (lead select ignoring its colour, Grey doing nothing on it, quick add always failing on a board with
@@ -30,14 +27,13 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   the open group, the open group outlined in the accent colour, the version at the foot. One section shown at a time.
   **Phone:** as BirdNET-Go does it, the sidebar is hidden behind a burger menu at the left of the top bar, beside the
   page title, and slides in over the page; the folded rail is desktop only. For Ema: Board → General (name, purpose,
-  rules, card size, labels), Stages, Lanes, Fields, Archived cards (moved off the board header, 21 Dec), Export, Password, History, Archive & delete; App → Account, Tokens. Mock
+  rules, card size, labels), Stages, Lanes, Fields, Archived cards (moved off the board header, 21 Dec), Export, Password, Recent changes, Archive & delete; App → Account, Tokens. Mock
   it up first. Keep deep links (`#/b/3/settings/fields`). One entry point since 21 Dec: the cog at the right of the top bar (board
   settings on a board, app settings elsewhere); the sidebar's nav then picks board or app settings.
 
 - **From the data model review (19 Dec):**
   - `list_cards` can't filter by a field's value (e.g. a select or a date before X); clients page through all cards.
-  - M3: automations point at stages, but rollback doesn't cover them; settle what a rollback that removes a
-    stage does to its automations.
+  - M3: automations point at stages; settle what removing a stage does to its automations.
 
 - **Then M3:** automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP),
   live updates (board passwords shipped early, in 0.8.0).
@@ -45,6 +41,9 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   ([design.md](design.md) → Export). Settle first: new board vs into an existing one, cards matched on external id
   (cards without one: added, or skipped?), what happens to fields and stages the target lacks, comments and their
   actors, a dry run that says what would change. Design it against real exports.
+- **Nice to have (UI, 21 Dec, from film-tv): drag and drop to reorder stages and lanes** in board settings (a grip at
+  the row's left), keeping the up/down arrows for keyboard and phone. Fields too (a grip on each
+  field's line; Move up / Move down stay in its editor).
 - **Small, from M1 (18 Dec):** dragging works with a mouse only (on a phone, move a card with the stage/lane pickers in
   its panel); no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
 
@@ -68,4 +67,6 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   Revisit only if keeping copies in step becomes a chore.
 - **Parked (18 Dec): access from outside the LAN for non-Claude-Code clients** (e.g. claude.ai or the phone app needs a
   public HTTPS endpoint with OAuth). Decided against for v1: no new attack surface.
+- **Later:** drop the unused `board_config` table (setup versions, not written since 0.12) in a migration, once nobody
+  needs the old versions.
 - **Later: HTTPS** via a reverse proxy, if ever needed.

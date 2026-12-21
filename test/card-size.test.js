@@ -4,7 +4,7 @@ import { openDb, closeDb } from '../src/db.js';
 import { createCore } from '../src/core.js';
 import { buildServer } from '../src/mcp.js';
 
-test('card size: a board setting, small by default, versioned and rolled back with the setup', () => {
+test('card size: a board setting, small by default, changes logged', () => {
   const db = openDb(':memory:');
   const core = createCore({ db });
   const b = core.createBoard('ui', { name: 'Trips' });
@@ -14,19 +14,12 @@ test('card size: a board setting, small by default, versioned and rolled back wi
   assert.throws(() => core.updateBoard('ui', b.id, { cardSize: 'XL' }), /card size/);
   assert.throws(() => db.prepare("UPDATE board SET card_size = 'xl' WHERE id = ?").run(b.id), /CHECK/, 'the database refuses it too');
 
-  const v1 = core.getBoard('ui', b.id).configVersion;
   const m = core.updateBoard('ui', b.id, { cardSize: 'medium' });
   assert.equal(m.cardSize, 'medium');
-  assert.equal(m.configVersion, v1 + 1);
-  assert.deepEqual(core.listConfigVersions('ui', b.id)[0].change.changed, ['card size']);
-  assert.equal(core.updateBoard('ui', b.id, { cardSize: 'medium' }).configVersion, v1 + 1, 'no change, no new version');
-  assert.equal(core.rollbackConfig('ui', b.id, v1).cardSize, 'small');
-  assert.equal(core.exportBoard('ui', b.id, { cards: false }).board.cardSize, 'small');
-
-  // A snapshot from before card sizes existed rolls back to small.
-  core.updateBoard('ui', b.id, { cardSize: 'large' });
-  db.prepare("UPDATE board_config SET config = json_remove(config, '$.cardSize') WHERE board_id = ? AND version = ?").run(b.id, v1);
-  assert.equal(core.rollbackConfig('ui', b.id, v1).cardSize, 'small');
+  assert.deepEqual(core.listSetupChanges('ui', b.id)[0].change.changed, ['card size']);
+  core.updateBoard('ui', b.id, { cardSize: 'medium' });
+  assert.equal(core.listSetupChanges('ui', b.id).length, 2, 'no change, nothing logged');
+  assert.equal(core.exportBoard('ui', b.id, { cards: false }).board.cardSize, 'medium');
   closeDb(db);
 });
 

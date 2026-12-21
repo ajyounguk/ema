@@ -193,7 +193,7 @@ const thumbField = (board, card) => board.fields.find((f) => f.type === 'image' 
 export const imgHtml = (src, cls) => `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false">`;
 
 // An option chip: tinted with the field's one colour, or its option's colour by its place in the list, or grey.
-function chip(f, v) {
+export function chip(f, v) {
   const i = f.colourMode === 'field' ? (f.fieldColour ?? 1) - 1 : f.colourMode === 'option' ? f.options.indexOf(v) : -1;
   return i < 0 ? `<span class="chip">${esc(v)}</span>` : `<span class="chip tint" style="--chip:${colour(i)}">${esc(v)}</span>`;
 }

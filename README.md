@@ -17,8 +17,7 @@ The name: an *ema* (絵馬) is a small wooden plaque people write a wish on and 
   more), with coloured chips and a board-wide card size.
 - **Cards:** drag and drop, a card panel with Markdown descriptions and comments, an archive, and no silent
   overwrites.
-- **A history for every board:** every setup change is a version you can roll back to, and every change of any kind
-  is logged with who made it.
+- **An activity log:** every change to a board or a card, with who made it.
 - **MCP server** with named, scoped tokens: each assistant sees only its boards and only the tools its access allows.
 - **Export** a board to JSON, with or without its cards.
 - **App login and optional board passwords.**
@@ -174,7 +173,7 @@ Change a token's access or boards, or revoke it, on the same page.
 |---|---|---|
 | read | List boards; read a board's purpose, rules, stages, lanes and fields; list and read cards; read the activity log; export a board | `list_boards`, `get_board`, `list_cards`, `get_card`, `get_activity`, `export_board` |
 | write | Also add, edit, move, comment on, archive, restore and delete cards | `create_card`, `update_card`, `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` |
-| config | Also create, change and archive boards, and change their stages, lanes and fields (with history and rollback) | `create_board`, `update_board`, `archive_board`, `restore_board`, `add_stage`, `update_stage`, `remove_stage`, `add_lane`, `update_lane`, `remove_lane`, `add_field`, `update_field`, `delete_field`, `get_board_history`, `rollback_board` |
+| config | Also create, change and archive boards, and change their stages, lanes and fields | `create_board`, `update_board`, `archive_board`, `restore_board`, `add_stage`, `update_stage`, `remove_stage`, `add_lane`, `update_lane`, `remove_lane`, `add_field`, `update_field`, `delete_field` |
 
 ### An example
 
@@ -237,6 +236,7 @@ npm install
 npm run demo     # seeds demo-data/ and serves it
 npm run dev      # restarts on changes (serves ./data)
 npm test
+npm run screenshots   # retakes docs/screenshots/ from the demo data (needs Edge, Chrome or Chromium)
 ```
 
 Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](docs/backlog.md). Changes:
@@ -246,7 +246,7 @@ Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](d
 
 | Path | What |
 |---|---|
-| `src/core.js` | Every rule: validation, activity logging, config snapshots, tokens, login and board passwords. Takes the actor first on every call |
+| `src/core.js` | Every rule: validation, activity logging, tokens, login and board passwords. Takes the actor first on every call |
 | `src/guard.js` | In-memory wrong-guess throttle and board unlocks (per login session) |
 | `src/db.js` | Opens the database and applies the migrations in order from the baseline; refuses a database from a newer version, or from before 0.8.0 |
 | `src/app.js` | Express: `/health`, `/mcp`, the private `/api` (login, board locks), static files |
@@ -254,7 +254,7 @@ Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](d
 | `public/` | The web UI: plain HTML/JS/CSS, ES modules, no build step |
 | `public/js/` | `app.js` (routes, board view, drag and drop), `card.js` (card panel), `pages.js` (settings, archive), `auth.js` (login, unlock, app settings), `tokens.js` (MCP tokens) |
 | `bin/` | Admin scripts run on the server: `reset-login.js`, `clear-board-password.js` |
-| `scripts/demo-seed.js` | Made-up example boards for `npm run demo` |
+| `scripts/` | `demo-seed.js`: made-up example boards for `npm run demo`; `screenshots.js`: retakes the docs' screenshots |
 | `migrations/` | `009-baseline.sql` (the whole schema as of 0.8.0; earlier migrations are in the git history up to v0.8.0), then numbered changes. Never edit one that has shipped; add the next number |
 | `docs/` | The user guide, spec, backlog and changelogs; `screenshots/` (made-up demo data) |
 
@@ -264,7 +264,7 @@ Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](d
   values are one JSON object keyed by field id, so renaming a field touches no cards.
   A field's type is fixed once created.
 - **Nothing is overwritten silently:** a card's `version` goes up on every change, and a write from an older version
-  is refused. Every setup change saves a `board_config` snapshot (for rollback). Every change of any kind goes into
+  is refused. Every change of any kind goes into
   `activity` with its actor (client and user). The activity log has no foreign keys, so it outlives what it
   describes, and ids are never reused.
 - **Users:** every board and token belongs to a user. There is one user, with the app login; more users and sharing
@@ -286,7 +286,7 @@ erDiagram
   board ||--o{ lane : "has (0+)"
   board ||--o{ field : "defines"
   board ||--o{ card : holds
-  board ||--o{ board_config : "setup versions"
+  board ||--o{ board_config : "old setup versions, unused since 0.12"
   stage ||--o{ card : "is in"
   lane ||--o{ card : "is in"
   card ||--o{ comment : has

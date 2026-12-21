@@ -1,6 +1,6 @@
 {
   "name": "ema",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "A self-hosted kanban board for any kind of ticket, with a built-in MCP server.",
   "private": true,
   "type": "module",
@@ -9,7 +9,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test",
-    "demo": "node scripts/demo-seed.js demo-data && node src/server.js demo-data"
+    "demo": "node scripts/demo-seed.js demo-data && node src/server.js demo-data",
+    "screenshots": "node scripts/screenshots.js"
   },
   "engines": {
     "node": ">=22"

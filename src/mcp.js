@@ -17,7 +17,11 @@ name. To avoid duplicates, give cards an external_id (your own key, one you can 
 create_card with an external_id that is already on the board updates that card instead. If that card is archived it
 stays archived (the reply says archived: true): call restore_card if it should come back. update_card needs the card's
 version as you last read it; if someone changed it since, the call is refused: read the card again and retry. Stages
-marked done finish a card. Archive rather than delete. Ema stores and shows; judgement (what to add, when to close
+marked done finish a card. Archive rather than delete. There is
+no undo. Save a backup first (export_board with cards, written to a file; if you can't write files, ask the user to
+download one from the board's settings) before a change that loses data (deleting a field or cards, dropping or merging
+select options, removing a stage or lane that holds cards) and before reworking a board (several setup changes in one
+go). Small changes, such as a rename, a colour or a new field, don't need one. Ema stores and shows; judgement (what to add, when to close
 something, whether a card should come back) is yours.`;
 
 const ref = z.union([z.number().int().positive(), z.string().min(1)]);
@@ -108,7 +112,6 @@ export function buildServer({ core, token, version }) {
         ...(f.colourMode && f.colourMode !== 'none' ? { colourMode: f.colourMode } : {}), ...(f.fieldColour != null ? { fieldColour: f.fieldColour } : {}),
       })),
       retiredFields: b.fields.some((f) => f.retired) ? b.fields.filter((f) => f.retired).map((f) => f.name) : undefined,
-      configVersion: b.configVersion,
     };
     if (counts) {
       const view = core.boardView(actor, b.id, { perCell: 0 });
@@ -158,7 +161,7 @@ export function buildServer({ core, token, version }) {
     });
   tool('get_card', 'read', 'One card with its comments and recent activity.', { card: cardArg },
     ({ card }) => { cardBoard(card); return cardView(core.getCard(actor, card)); });
-  tool('export_board', 'read', "A board as one JSON document: its setup (purpose, rules, stages, lanes, fields) and, unless cards is false, every card (archived ones flagged) with its comments, in board order. Names, not ids; formatVersion is the export's own version. Use it as a snapshot or baseline.",
+  tool('export_board', 'read', "A board as one JSON document: its setup (purpose, rules, stages, lanes, fields) and, unless cards is false, every card (archived ones flagged) with its comments, in board order. Names, not ids; formatVersion is the export's own version. It is also the backup to save before a change that loses data or a rework of the board.",
     { board: boardArg, cards: z.boolean().optional().describe('Include the cards (default true); false gives the setup only, as a template') },
     ({ board, cards }) => withVersion(core.exportBoard(actor, boardId(board), { cards: cards !== false }), version));
   tool('get_activity', 'read', 'What changed, newest first: per board or across every board this token can see; optionally only since a time.',
@@ -244,7 +247,7 @@ export function buildServer({ core, token, version }) {
     tool(`update_${kind}`, 'config', `Rename or move a ${kind}${kind === 'stage' ? ', mark it done or set its colour' : ''}.`,
       { board: boardArg, [kind]: ref, name: z.string().min(1).optional(), position: z.number().int().min(0).optional(), ...extra },
       ({ board, [kind]: key, ...input }) => { const b = boardId(board); core[`update${Kind}`](actor, b, key, input); return changed(b); });
-    tool(`remove_${kind}`, 'config', `Remove a ${kind}. If it holds cards, say where they go with move_to. A board keeps at least one ${kind}.`,
+    tool(`remove_${kind}`, 'config', `Remove a ${kind}. If it holds cards, say where they go with move_to (no undo: save an export_board first). A board keeps at least one ${kind}.`,
       { board: boardArg, [kind]: ref, move_to: ref.optional() },
       ({ board, [kind]: key, move_to }) => { const b = boardId(board); core[`remove${Kind}`](actor, b, key, { moveTo: move_to }); return changed(b); },
       { destructiveHint: true });
@@ -252,7 +255,7 @@ export function buildServer({ core, token, version }) {
   tool('add_field', 'config', 'Add a field to a board. Its type is fixed once created.',
     { board: boardArg, ...fieldDef, position: z.number().int().min(0).optional() },
     ({ board, ...input }) => { const b = boardId(board); core.addField(actor, b, fieldIn(input)); return changed(b); });
-  tool('update_field', 'config', 'Rename a field, change its options, required or on-face flags, colour or position, or retire it (hidden, values kept) and bring it back. The type cannot change. To rename a select option, use rename_options: cards holding the old value get the new one. Leaving out an option that cards still hold needs confirm: true, and clears it from those cards.',
+  tool('update_field', 'config', 'Rename a field, change its options, required or on-face flags, colour or position, or retire it (hidden, values kept) and bring it back. The type cannot change. To rename a select option, use rename_options: cards holding the old value get the new one. Leaving out an option that cards still hold needs confirm: true, and clears it from those cards: no undo, so save an export_board first.',
     {
       board: boardArg, field: ref, name: z.string().min(1).optional(), options: z.array(z.string()).optional(),
       rename_options: z.record(z.string(), z.string()).optional()
@@ -265,15 +268,9 @@ export function buildServer({ core, token, version }) {
       core.updateField(actor, b, field, { ...fieldIn(input), ...(rename_options ? { renameOptions: rename_options } : {}) });
       return changed(b);
     });
-  tool('delete_field', 'config', 'Delete a retired field and its values on every card. Needs confirm: true.',
+  tool('delete_field', 'config', 'Delete a retired field and its values on every card. No undo: save an export_board first. Needs confirm: true.',
     { board: boardArg, field: ref, confirm: z.literal(true) },
     ({ board, field, confirm }) => { const b = boardId(board); core.deleteField(actor, b, field, { confirm }); return changed(b); },
-    { destructiveHint: true });
-  tool('get_board_history', 'config', "A board's setup versions, newest first (for rollback_board).", { board: boardArg },
-    ({ board }) => core.listConfigVersions(actor, boardId(board)));
-  tool('rollback_board', 'config', "Put a board's setup back as it was at a version. Stages and lanes added since are removed if empty, kept if they hold cards; fields added since are retired; cards stay put.",
-    { board: boardArg, version: z.number().int().positive() },
-    ({ board, version: v }) => { const r = core.rollbackConfig(actor, boardId(board), v); return { ...boardView(r), kept: r.kept }; },
     { destructiveHint: true });
 
   return server;

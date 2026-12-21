@@ -118,8 +118,6 @@ export function createCore({ db, now = () => new Date() }) {
     cardByExt: db.prepare('SELECT * FROM card WHERE board_id = ? AND external_id = ?'),
     cell: db.prepare(`SELECT id, position FROM card WHERE board_id = @board AND stage_id = @stage AND lane_id = @lane
       AND archived_at IS NULL AND id != @except ORDER BY position, id`),
-    lastConfig: db.prepare('SELECT MAX(version) AS v FROM board_config WHERE board_id = ?'),
-    insertConfig: db.prepare('INSERT INTO board_config (board_id, version, config, actor, user_id, at) VALUES (?, ?, ?, ?, ?, ?)'),
     touchBoard: db.prepare('UPDATE board SET updated_at = ? WHERE id = ?'),
     commentCount: db.prepare('SELECT COUNT(*) AS n FROM comment WHERE card_id = ?'),
   };
@@ -153,19 +151,13 @@ export function createCore({ db, now = () => new Date() }) {
       id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.card_size,
       locked: b.password_hash != null, archived: !!b.archived_at,
       createdAt: b.created_at, updatedAt: b.updated_at,
-      configVersion: q.lastConfig.get(b.id).v ?? 0,
       stages: q.stages.all(b.id).map((x) => ({ ...x, done: !!x.done, colour: x.colour ?? null })), lanes: q.lanes.all(b.id), fields: q.fields.all(b.id).map(fieldOut),
     };
   }
-  // A snapshot of the board's setup after every config change, for rollback.
+  // Every change to a board's setup goes in the activity log.
   function configChanged(actor, boardId, change) {
-    const { name, purpose, rules, cardSize, stages, lanes, fields } = boardOut(boardId);
-    const version = (q.lastConfig.get(boardId).v ?? 0) + 1;
-    const { client, userId } = who(actor);
-    q.insertConfig.run(boardId, version, JSON.stringify({ name, purpose, rules, cardSize, stages, lanes, fields }), client, userId, ts());
     q.touchBoard.run(ts(), boardId);
-    log(actor, 'board.config', { boardId, detail: { version, ...change } });
-    return version;
+    log(actor, 'board.config', { boardId, detail: change });
   }
   const tx = (fn) => db.transaction(fn);
 
@@ -492,7 +484,9 @@ export function createCore({ db, now = () => new Date() }) {
       if (!changed.length) return boardOut(b.id);
       tx(() => {
         for (const k of changed) db.prepare(`UPDATE board SET ${k} = ? WHERE id = ?`).run(set[k], b.id);
-        configChanged(actor, b.id, { change: 'board.updated', changed: changed.map((k) => k.replace('_', ' ')) });
+        // The old purpose and rules are kept in the log: long text that's hard to write again.
+        const was = Object.fromEntries(changed.filter((k) => ['purpose', 'rules'].includes(k) && b[k]).map((k) => [k, b[k]]));
+        configChanged(actor, b.id, { change: 'board.updated', changed: changed.map((k) => k.replace('_', ' ')), ...(Object.keys(was).length ? { was } : {}) });
       })();
       return boardOut(b.id);
     },
@@ -735,80 +729,12 @@ export function createCore({ db, now = () => new Date() }) {
       return boardOut(b.id);
     },
 
-    // ===== config history =====
-    listConfigVersions(actor, boardId) {
+    // The latest changes to a board's setup, newest first.
+    listSetupChanges(actor, boardId, { limit = 30 } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
-      const entries = db.prepare(`SELECT json_extract(detail, '$.version') AS version, at, actor, detail FROM activity
-        WHERE board_id = ? AND action = 'board.config' ORDER BY id DESC`).all(b.id);
-      return entries.map((a) => ({ version: a.version, at: a.at, actor: a.actor, change: JSON.parse(a.detail) }));
-    },
-
-    // Puts back the board's name, purpose, rules, card size, stages, lanes and fields as they were at `version`.
-    // Stages and lanes added since are removed if they hold no cards, otherwise kept. Fields added since are retired
-    // (values kept); fields deleted since come back empty. A board password is not part of the setup: it stays.
-    rollbackConfig(actor, boardId, version) {
-      checkActor(actor);
-      const b = boardRow(boardId);
-      const snap = db.prepare('SELECT config FROM board_config WHERE board_id = ? AND version = ?').get(b.id, Number(version));
-      if (!snap) throw notFound(`board ${b.id} has no config version ${version}`);
-      const cfg = JSON.parse(snap.config);
-      const kept = [];
-      tx(() => {
-        // Versions from before 0.11 also hold stage and lane labels; those are gone and are ignored.
-        db.prepare('UPDATE board SET name = ?, purpose = ?, rules = ?, card_size = ? WHERE id = ?')
-          .run(cfg.name, cfg.purpose, cfg.rules, cfg.cardSize ?? 'small', b.id);
-        // A version from before 0.10 may have no lanes: the board keeps its first lane (every board has one).
-        const firstLane = q.lanes.all(b.id)[0];
-        const cfgLanes = cfg.lanes.length ? cfg.lanes : [{ id: firstLane.id, name: firstLane.name, position: 1 }];
-        for (const [table, list] of [['stage', cfg.stages], ['lane', cfgLanes]]) {
-          const current = db.prepare(`SELECT id, name FROM ${table} WHERE board_id = ?`).all(b.id);
-          const ids = new Set(list.map((x) => x.id));
-          const ref = `${table}_id`;
-          let extra = 1000;
-          for (const x of current.filter((c) => !ids.has(c.id))) {
-            const used = db.prepare(`SELECT COUNT(*) AS n FROM card WHERE ${ref} = ?`).get(x.id).n;
-            if (used) { kept.push(`${table} ${x.name}`); db.prepare(`UPDATE ${table} SET position = ? WHERE id = ?`).run(extra++, x.id); }
-            else db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(x.id);
-          }
-          for (const x of list) {
-            if (current.some((c) => c.id === x.id)) db.prepare(`UPDATE ${table} SET name = ?, position = ? WHERE id = ?`).run(x.name, x.position, x.id);
-            else x.id = Number(db.prepare(`INSERT INTO ${table} (board_id, name, position) VALUES (?, ?, ?)`).run(b.id, x.name, x.position).lastInsertRowid);
-            if (table === 'stage') db.prepare('UPDATE stage SET done = ?, colour = ? WHERE id = ?').run(x.done ? 1 : 0, x.colour ?? null, x.id); // none before 0.10
-          }
-          renumber(table, b.id);
-        }
-        const current = q.fields.all(b.id);
-        const ids = new Set(cfg.fields.map((f) => f.id));
-        for (const f of current.filter((c) => !ids.has(c.id) && !c.retired_at)) {
-          db.prepare('UPDATE field SET retired_at = ?, position = ? WHERE id = ?').run(ts(), 1000 + f.position, f.id);
-        }
-        for (const f of cfg.fields) {
-          // An option renamed or added since stays while cards still hold it, as stages and lanes with cards do.
-          let options = f.options;
-          if (options) {
-            const extra = [...optionUse(b.id, f).keys()].filter((o) => !options.includes(o));
-            if (extra.length) { options = [...options, ...extra]; kept.push(...extra.map((o) => `option ${o} of ${f.name}`)); }
-          }
-          // A version from before 0.9 has the colour switch (true = per option) and no field colour: the field keeps its own.
-          const row = { name: f.name, required: f.required ? 1 : 0, options: options ? JSON.stringify(options) : null,
-            on_face: f.onFace ? 1 : 0, colour_mode: f.colourMode ?? (f.colour ? 'option' : 'none'), field_colour: f.fieldColour ?? null,
-            position: f.position, retired_at: f.retired ? ts() : null };
-          if (current.some((c) => c.id === f.id)) {
-            db.prepare(`UPDATE field SET name = @name, required = @required, options = @options, on_face = @on_face,
-              colour_mode = @colour_mode, field_colour = COALESCE(@field_colour, field_colour),
-              position = @position, retired_at = CASE WHEN @retired_at IS NULL THEN NULL ELSE COALESCE(retired_at, @retired_at) END
-              WHERE id = @id`).run({ ...row, id: f.id });
-          } else {
-            if (row.field_colour == null && isSelect(f)) row.field_colour = nextColour(usedColours(b.id));
-            db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, colour_mode, field_colour, position, retired_at)
-              VALUES (@board, @name, @type, @required, @options, @on_face, @colour_mode, @field_colour, @position, @retired_at)`).run({ ...row, board: b.id, type: f.type });
-          }
-        }
-        renumber('field', b.id);
-        configChanged(actor, b.id, { change: 'rollback', to: Number(version), kept });
-      })();
-      return { ...boardOut(b.id), kept };
+      return db.prepare(`SELECT at, actor, detail FROM activity WHERE board_id = ? AND action = 'board.config' ORDER BY id DESC LIMIT ?`).all(b.id, limit)
+        .map((a) => ({ at: a.at, actor: a.actor, change: JSON.parse(a.detail) }));
     },
 
     // ===== cards =====
@@ -1190,6 +1116,12 @@ export function createCore({ db, now = () => new Date() }) {
 
     logout(secret) {
       if (typeof secret === 'string') db.prepare('DELETE FROM session WHERE hash = ?').run(hashSecret(secret));
+    },
+
+    // Whether this is the user's login password (asked again before changing it or deleting a board).
+    checkLoginPassword(userId, password) {
+      const u = db.prepare('SELECT password_hash FROM user WHERE id = ? AND disabled_at IS NULL').get(Number(userId));
+      return !!u?.password_hash && checkPassword(password, u.password_hash);
     },
 
     // Changing the password ends every session of that user; the caller gets a new one.

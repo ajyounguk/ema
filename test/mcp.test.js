@@ -123,9 +123,9 @@ test('mcp: a read token has read tools only; a config token can build a board an
   assert.equal((await call(builder, 'get_card', { card: card.id })).stage, 'New');
   await call(builder, 'update_field', { board: 'Findings', field: 'Source', retired: true });
   await call(builder, 'delete_field', { board: 'Findings', field: 'Source', confirm: true });
-  const history = await call(builder, 'get_board_history', { board: 'Findings' });
-  assert.ok(history.length >= 5);
-  assert.equal(history[0].actor, 'builder');
+  const setup = (await call(builder, 'get_activity', { board: 'Findings' })).filter((a) => a.action === 'board.config');
+  assert.ok(setup.length >= 5);
+  assert.equal(setup[0].actor, 'builder');
   assert.deepEqual((await call(builder, 'list_boards')).map((b) => b.name).sort(), ['Findings', 'Seed']);
   await builder.close();
 });
