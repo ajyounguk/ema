@@ -22,6 +22,7 @@ export const EXPORT_VERSION = 3; // the export's own format version, independent
 export const COLOUR_MODES = ['none', 'option', 'field']; // a select field's chips: grey, a colour per option, or the field's one colour
 export const PALETTE = 6; // a field's colours, 1-6 (--c1 … --c6 in the UI); --c7 is grey, which is colour mode none
 export const PAGE = 25;
+export const DEFAULT_LANE = 'Main'; // a new board's lane, when it's given none
 export const ACCESS = ['read', 'write', 'config']; // a token's access; each level includes the ones before
 // An export with the app version that wrote it, next to the format version (for the reader; not checked on import).
 export const withVersion = (out, emaVersion) => ({ format: out.format, formatVersion: out.formatVersion, emaVersion, ...out });
@@ -115,7 +116,7 @@ export function createCore({ db, now = () => new Date() }) {
     fields: db.prepare('SELECT * FROM field WHERE board_id = ? ORDER BY position, id'),
     card: db.prepare('SELECT * FROM card WHERE id = ?'),
     cardByExt: db.prepare('SELECT * FROM card WHERE board_id = ? AND external_id = ?'),
-    cell: db.prepare(`SELECT id, position FROM card WHERE board_id = @board AND stage_id = @stage AND lane_id IS @lane
+    cell: db.prepare(`SELECT id, position FROM card WHERE board_id = @board AND stage_id = @stage AND lane_id = @lane
       AND archived_at IS NULL AND id != @except ORDER BY position, id`),
     lastConfig: db.prepare('SELECT MAX(version) AS v FROM board_config WHERE board_id = ?'),
     insertConfig: db.prepare('INSERT INTO board_config (board_id, version, config, actor, user_id, at) VALUES (?, ?, ?, ?, ?, ?)'),
@@ -150,7 +151,7 @@ export function createCore({ db, now = () => new Date() }) {
     const b = boardRow(boardId);
     return {
       id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.card_size,
-      stageLabel: b.stage_label, laneLabel: b.lane_label, locked: b.password_hash != null, archived: !!b.archived_at,
+      locked: b.password_hash != null, archived: !!b.archived_at,
       createdAt: b.created_at, updatedAt: b.updated_at,
       configVersion: q.lastConfig.get(b.id).v ?? 0,
       stages: q.stages.all(b.id).map((x) => ({ ...x, done: !!x.done, colour: x.colour ?? null })), lanes: q.lanes.all(b.id), fields: q.fields.all(b.id).map(fieldOut),
@@ -158,10 +159,10 @@ export function createCore({ db, now = () => new Date() }) {
   }
   // A snapshot of the board's setup after every config change, for rollback.
   function configChanged(actor, boardId, change) {
-    const { name, purpose, rules, cardSize, stageLabel, laneLabel, stages, lanes, fields } = boardOut(boardId);
+    const { name, purpose, rules, cardSize, stages, lanes, fields } = boardOut(boardId);
     const version = (q.lastConfig.get(boardId).v ?? 0) + 1;
     const { client, userId } = who(actor);
-    q.insertConfig.run(boardId, version, JSON.stringify({ name, purpose, rules, cardSize, stageLabel, laneLabel, stages, lanes, fields }), client, userId, ts());
+    q.insertConfig.run(boardId, version, JSON.stringify({ name, purpose, rules, cardSize, stages, lanes, fields }), client, userId, ts());
     q.touchBoard.run(ts(), boardId);
     log(actor, 'board.config', { boardId, detail: { version, ...change } });
     return version;
@@ -376,7 +377,7 @@ export function createCore({ db, now = () => new Date() }) {
       throw new CoreError('conflict', 'this card changed since you opened it: reload it and try again', { current: c.version });
     }
   }
-  // Where a card lands: the stage (default: the first) and the lane (default: the first, if the board has lanes).
+  // Where a card lands: the stage and the lane (default: the first of each).
   function place(boardId, stageKey, laneKey) {
     const stages = q.stages.all(boardId);
     const lanes = q.lanes.all(boardId);
@@ -385,13 +386,8 @@ export function createCore({ db, now = () => new Date() }) {
       : list.find((x) => x.id === Number(key)));
     const stage = stageKey == null ? stages[0] : pick(stages, stageKey);
     if (!stage) throw invalid(`stage ${stageKey} is not on this board`);
-    let lane = null;
-    if (lanes.length) {
-      lane = laneKey == null ? lanes[0] : pick(lanes, laneKey);
-      if (!lane) throw invalid(`lane ${laneKey} is not on this board`);
-    } else if (laneKey != null) {
-      throw invalid('this board has no lanes');
-    }
+    const lane = laneKey == null ? lanes[0] : pick(lanes, laneKey);
+    if (!lane) throw invalid(`lane ${laneKey} is not on this board`);
     return { stage, lane };
   }
   // A position for slot `index` (0 = top) in a cell, not counting the card itself.
@@ -426,7 +422,7 @@ export function createCore({ db, now = () => new Date() }) {
   }
   const where = (boardId, stageId, laneId) => ({
     stage: q.stages.all(boardId).find((x) => x.id === stageId)?.name,
-    lane: laneId == null ? null : q.lanes.all(boardId).find((x) => x.id === laneId)?.name,
+    lane: q.lanes.all(boardId).find((x) => x.id === laneId)?.name,
   });
 
   // ---------- the API ----------
@@ -456,16 +452,15 @@ export function createCore({ db, now = () => new Date() }) {
       const stages = names(stageInput.map((x) => (x && typeof x === 'object' ? x.name : x)), 'Stages', { min: 1 });
       const doneStages = stageInput.map((x) => (x && typeof x === 'object' && x.done ? 1 : 0));
       const stageColours = stageInput.map((x) => (x && typeof x === 'object' ? stageColour(x.colour) : null));
-      const lanes = names(input.lanes ?? [], 'Lanes');
-      const stageLabel = text(input.stageLabel, 'Stage label', { max: 40 });
-      const laneLabel = text(input.laneLabel, 'Lane label', { max: 40 });
+      const given = names(input.lanes ?? [], 'Lanes');
+      const lanes = given.length ? given : [DEFAULT_LANE]; // every board has a lane
       const fields = (input.fields ?? []).map((f) => checkFieldDef(f ?? {}));
       if (new Set(fields.map((f) => f.name.toLowerCase())).size !== fields.length) throw invalid('field names must be different');
       const newId = tx(() => {
         const at = ts();
         const position = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM board').get().p;
-        const boardId = Number(db.prepare(`INSERT INTO board (name, purpose, rules, card_size, stage_label, lane_label, owner_id, position, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(name, purpose, rules, size, stageLabel, laneLabel, who(actor).userId, position, at, at).lastInsertRowid);
+        const boardId = Number(db.prepare(`INSERT INTO board (name, purpose, rules, card_size, owner_id, position, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(name, purpose, rules, size, who(actor).userId, position, at, at).lastInsertRowid);
         const st = db.prepare('INSERT INTO stage (board_id, name, position, done, colour) VALUES (?, ?, ?, ?, ?)');
         stages.forEach((n, i) => st.run(boardId, n, i + 1, doneStages[i], stageColours[i]));
         const ln = db.prepare('INSERT INTO lane (board_id, name, position) VALUES (?, ?, ?)');
@@ -493,8 +488,6 @@ export function createCore({ db, now = () => new Date() }) {
       if (input.purpose !== undefined) set.purpose = text(input.purpose, 'Purpose', { max: 500 });
       if (input.rules !== undefined) set.rules = text(input.rules, 'Rules', { max: 10000 });
       if (input.cardSize !== undefined) set.card_size = cardSize(input.cardSize);
-      if (input.stageLabel !== undefined) set.stage_label = text(input.stageLabel, 'Stage label', { max: 40 });
-      if (input.laneLabel !== undefined) set.lane_label = text(input.laneLabel, 'Lane label', { max: 40 });
       const changed = Object.keys(set).filter((k) => set[k] !== b[k]);
       if (!changed.length) return boardOut(b.id);
       tx(() => {
@@ -603,8 +596,8 @@ export function createCore({ db, now = () => new Date() }) {
     },
 
     // ===== lanes =====
-    // Groups or kinds of card, across the board. Optional: a board without lanes is a plain kanban. Adding the first
-    // lane puts every card in it; removing the last takes every card out of lanes again.
+    // Groups or kinds of card, across the board. Every board has at least one (a new board gets "Main"); while there's
+    // only one, the UI shows no lane header, so the board is a plain kanban. A new lane starts empty.
     addLane(actor, boardId, { name, position } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
@@ -614,7 +607,6 @@ export function createCore({ db, now = () => new Date() }) {
       tx(() => {
         const newId = Number(db.prepare('INSERT INTO lane (board_id, name, position) VALUES (?, ?, 0)').run(b.id, n).lastInsertRowid);
         reorder('lane', b.id, newId, position ?? lanes.length);
-        if (!lanes.length) db.prepare('UPDATE card SET lane_id = ? WHERE board_id = ?').run(newId, b.id);
         configChanged(actor, b.id, { change: 'lane.added', name: n });
       })();
       return boardOut(b.id);
@@ -642,15 +634,16 @@ export function createCore({ db, now = () => new Date() }) {
       const b = boardRow(boardId);
       const lane = item('lane', b.id, laneId);
       const lanes = q.lanes.all(b.id);
+      if (lanes.length === 1) throw invalid(`${lane.name} is this board's only lane: a board needs at least one (rename it instead)`);
       const cards = db.prepare('SELECT COUNT(*) AS n FROM card WHERE lane_id = ?').get(lane.id).n;
       let target = null;
-      if (cards && lanes.length > 1) {
+      if (cards) {
         if (moveTo == null) throw new CoreError('invalid', `lane ${lane.name} has ${cards} cards: say which lane they move to (moveTo)`, { cards });
         target = item('lane', b.id, moveTo);
         if (target.id === lane.id) throw invalid('moveTo must be another lane on this board');
       }
       tx(() => {
-        db.prepare('UPDATE card SET lane_id = ? WHERE lane_id = ?').run(target?.id ?? null, lane.id);
+        if (target) db.prepare('UPDATE card SET lane_id = ? WHERE lane_id = ?').run(target.id, lane.id);
         db.prepare('DELETE FROM lane WHERE id = ?').run(lane.id);
         renumber('lane', b.id);
         configChanged(actor, b.id, { change: 'lane.removed', name: lane.name, cards, movedTo: target?.name ?? null });
@@ -751,7 +744,7 @@ export function createCore({ db, now = () => new Date() }) {
       return entries.map((a) => ({ version: a.version, at: a.at, actor: a.actor, change: JSON.parse(a.detail) }));
     },
 
-    // Puts back the board's name, purpose, rules, card size, labels, stages, lanes and fields as they were at `version`.
+    // Puts back the board's name, purpose, rules, card size, stages, lanes and fields as they were at `version`.
     // Stages and lanes added since are removed if they hold no cards, otherwise kept. Fields added since are retired
     // (values kept); fields deleted since come back empty. A board password is not part of the setup: it stays.
     rollbackConfig(actor, boardId, version) {
@@ -762,9 +755,13 @@ export function createCore({ db, now = () => new Date() }) {
       const cfg = JSON.parse(snap.config);
       const kept = [];
       tx(() => {
-        db.prepare('UPDATE board SET name = ?, purpose = ?, rules = ?, card_size = ?, stage_label = ?, lane_label = ? WHERE id = ?')
-          .run(cfg.name, cfg.purpose, cfg.rules, cfg.cardSize ?? 'small', cfg.stageLabel ?? '', cfg.laneLabel ?? '', b.id);
-        for (const [table, list] of [['stage', cfg.stages], ['lane', cfg.lanes]]) {
+        // Versions from before 0.11 also hold stage and lane labels; those are gone and are ignored.
+        db.prepare('UPDATE board SET name = ?, purpose = ?, rules = ?, card_size = ? WHERE id = ?')
+          .run(cfg.name, cfg.purpose, cfg.rules, cfg.cardSize ?? 'small', b.id);
+        // A version from before 0.10 may have no lanes: the board keeps its first lane (every board has one).
+        const firstLane = q.lanes.all(b.id)[0];
+        const cfgLanes = cfg.lanes.length ? cfg.lanes : [{ id: firstLane.id, name: firstLane.name, position: 1 }];
+        for (const [table, list] of [['stage', cfg.stages], ['lane', cfgLanes]]) {
           const current = db.prepare(`SELECT id, name FROM ${table} WHERE board_id = ?`).all(b.id);
           const ids = new Set(list.map((x) => x.id));
           const ref = `${table}_id`;
@@ -781,8 +778,6 @@ export function createCore({ db, now = () => new Date() }) {
           }
           renumber(table, b.id);
         }
-        const lanes = q.lanes.all(b.id);
-        if (lanes.length) db.prepare('UPDATE card SET lane_id = ? WHERE board_id = ? AND lane_id IS NULL').run(lanes[0].id, b.id);
         const current = q.fields.all(b.id);
         const ids = new Set(cfg.fields.map((f) => f.id));
         for (const f of current.filter((c) => !ids.has(c.id) && !c.retired_at)) {
@@ -844,7 +839,7 @@ export function createCore({ db, now = () => new Date() }) {
       const where = ['board_id = @board', archived ? 'archived_at IS NOT NULL' : 'archived_at IS NULL'];
       const p = { board: b.id };
       if (stage != null) { where.push('stage_id = @stage'); p.stage = item('stage', b.id, stage).id; }
-      if (lane != null) { where.push('lane_id IS @lane'); p.lane = lane === 'none' ? null : item('lane', b.id, lane).id; }
+      if (lane != null) { where.push('lane_id = @lane'); p.lane = item('lane', b.id, lane).id; }
       if (search) { where.push("(title LIKE @s ESCAPE '\\' OR description LIKE @s ESCAPE '\\' OR external_id LIKE @s ESCAPE '\\')"); p.s = `%${String(search).replace(/[\\%_]/g, '\\$&')}%`; }
       if (updatedSince) { where.push('updated_at > @since'); p.since = String(updatedSince); }
       const w = where.join(' AND ');
@@ -890,11 +885,11 @@ export function createCore({ db, now = () => new Date() }) {
       const { stage, lane } = place(b.id, input.stage, input.lane);
       const newId = tx(() => {
         const at = ts();
-        const position = positionAt(b.id, stage.id, lane?.id ?? null, input.index ?? 0);
+        const position = positionAt(b.id, stage.id, lane.id, input.index ?? 0);
         const cardId = Number(db.prepare(`INSERT INTO card (board_id, stage_id, lane_id, position, title, description, fields,
             external_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-          .run(b.id, stage.id, lane?.id ?? null, position, title, description, JSON.stringify(fields), externalId, at, at).lastInsertRowid);
-        log(actor, 'card.created', { boardId: b.id, cardId, detail: { title, stage: stage.name, lane: lane?.name ?? null } });
+          .run(b.id, stage.id, lane.id, position, title, description, JSON.stringify(fields), externalId, at, at).lastInsertRowid);
+        log(actor, 'card.created', { boardId: b.id, cardId, detail: { title, stage: stage.name, lane: lane.name } });
         return cardId;
       })();
       return cardOut(q.card.get(newId));
@@ -937,7 +932,7 @@ export function createCore({ db, now = () => new Date() }) {
       checkVersion(c, version, { required: false });
       if (c.archived_at) throw invalid('this card is archived: restore it first');
       const to = place(c.board_id, stage ?? c.stage_id, lane === undefined ? c.lane_id : lane);
-      const laneId = to.lane?.id ?? null;
+      const laneId = to.lane.id;
       const sameCell = to.stage.id === c.stage_id && laneId === c.lane_id;
       if (sameCell && index == null) return cardOut(c);
       tx(() => {
@@ -1043,7 +1038,6 @@ export function createCore({ db, now = () => new Date() }) {
         format: EXPORT_FORMAT, formatVersion: EXPORT_VERSION, exportedAt: ts(),
         board: {
           name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.cardSize, archived: b.archived || undefined,
-          ...(b.stageLabel ? { stageLabel: b.stageLabel } : {}), ...(b.laneLabel ? { laneLabel: b.laneLabel } : {}),
           stages: b.stages.map((x) => ({ name: x.name, ...(x.done ? { done: true } : {}), ...(x.colour ? { colour: x.colour } : {}) })),
           lanes: b.lanes.map((x) => x.name),
           fields: b.fields.map((f) => ({
@@ -1069,7 +1063,7 @@ export function createCore({ db, now = () => new Date() }) {
         const fields = {};
         for (const [fid, v] of Object.entries(JSON.parse(c.fields))) if (fieldName.has(fid)) fields[fieldName.get(fid)] = v;
         return {
-          id: c.id, title: c.title, stage: stageName.get(c.stage_id), ...(b.lanes.length ? { lane: laneName.get(c.lane_id) ?? null } : {}),
+          id: c.id, title: c.title, stage: stageName.get(c.stage_id), lane: laneName.get(c.lane_id),
           ...(c.description ? { description: c.description } : {}), fields,
           ...(c.external_id ? { externalId: c.external_id } : {}),
           ...(c.archived_at ? { archived: true, archivedAt: c.archived_at } : {}),

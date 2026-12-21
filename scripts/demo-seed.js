@@ -32,7 +32,7 @@ const trips = core.createBoard(A, {
     + '- Costs are per person, in the local currency.',
   stages: ['Ideas', 'Planned', 'Booked', { name: 'Done', done: true }, { name: 'Skipped', done: true }],
   lanes: ['City weekend', 'Highlands road trip', 'Spring in the mountains'],
-  stageLabel: 'Status', laneLabel: 'Trip', cardSize: 'medium',
+  cardSize: 'medium',
   fields: [
     { name: 'Type', type: 'select', options: ['Stay', 'Food', 'Activity', 'Transport'], onFace: true, required: true, colourMode: 'option' },
     { name: 'Photo', type: 'image', onFace: true },
@@ -79,7 +79,7 @@ const issues = core.createBoard(A, {
     + '- Put the failing test and a link to the run in Details.\n'
     + '- Never close a card: people move cards to Done.',
   stages: ['Backlog', { name: 'In progress', colour: 1 }, { name: 'In review', colour: 3 }, { name: 'Done', done: true, colour: 2 }, { name: "Won't do", done: true }],
-  lanes: ['Expedite', 'Normal'], laneLabel: 'Swimlane',
+  lanes: ['Expedite', 'Normal'],
   fields: [
     { name: 'Priority', type: 'select', options: ['P1', 'P2', 'P3'], onFace: true, required: true, colourMode: 'option' },
     { name: 'Kind', type: 'multiselect', options: ['bug', 'feature', 'chore'], onFace: true, colourMode: 'option' },
@@ -147,7 +147,6 @@ const fb = core.createBoard(A, {
     + 'Warnings: something is wrong or about to be. Info: worth knowing. Recommendations: a change to consider.',
   stages: ['New', 'Looking at it', 'Waiting', { name: 'Resolved', done: true }, { name: "Won't fix", done: true }],
   lanes: ['Warnings', 'Info', 'Recommendations'],
-  stageLabel: 'Triage', laneLabel: 'Severity',
   fields: [
     { name: 'Source', type: 'select', options: ['Nightly', 'Weekly review', 'Storage review', 'Network review', 'Security review'], onFace: true },
     { name: 'Area', type: 'select', options: ['Storage', 'Backups', 'Network', 'Security', 'Power', 'Containers', 'Monitoring'], onFace: true, colourMode: 'field' },
@@ -184,7 +183,7 @@ finding("Won't fix", 'Recommendations', 'REC-NET-VLAN', 'Split smart-home device
 // ---------- Presents (a board with a password) ----------
 const gifts = core.createBoard(A, {
   name: 'Presents', purpose: 'Gift ideas (made up), kept behind a board password.',
-  stages: ['Ideas', 'Bought', { name: 'Wrapped', done: true }], lanes: ['Sam', 'Alex'], laneLabel: 'For',
+  stages: ['Ideas', 'Bought', { name: 'Wrapped', done: true }], lanes: ['Sam', 'Alex'],
 });
 core.createCard(A, gifts.id, { title: 'Board game', lane: 'Sam' });
 core.createCard(A, gifts.id, { title: 'Bike lights', stage: 'Bought', lane: 'Alex' });

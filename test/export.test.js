@@ -58,7 +58,7 @@ test('export: the setup by name, and every card in board order with comments, ar
   assert.deepEqual(setup.board, {
     name: 'Trips & days out', purpose: 'Trips and days out', rules: '', cardSize: 'small', archived: undefined,
     stages: [{ name: 'Ideas' }, { name: 'Done', done: true }],
-    lanes: [],
+    lanes: ['Main'],
     fields: [
       { name: 'Type', type: 'select', options: ['Activity', 'Stay'], required: true, onFace: true, fieldColour: 1 },
       { name: 'Photo', type: 'image', onFace: true },
@@ -75,7 +75,7 @@ test('export: the setup by name, and every card in board order with comments, ar
   const tram = full.cards.find((x) => x.id === a.id);
   assert.deepEqual(tram.fields, { Type: 'Activity', Photo: PHOTO, 'Note (retired)': 'an old note' });
   assert.equal(tram.externalId, 'lisbon-1');
-  assert.equal('lane' in tram, false, 'no lanes on this board');
+  assert.equal(tram.lane, 'Main', 'every card has a lane');
   const kp = full.cards.find((x) => x.id === c.id);
   assert.equal(kp.description, 'Rooftop terrace');
   assert.deepEqual(kp.fields, { Type: 'Stay', Note: 'Two nights' });
@@ -84,7 +84,7 @@ test('export: the setup by name, and every card in board order with comments, ar
   assert.ok(full.cards.every((x) => x.version === undefined), 'card versions belong to the database, not the export');
 
   // Lanes by name, cards in lane order within a stage.
-  core.addLane('ui', b.id, { name: 'Us' });
+  core.updateLane('ui', b.id, 'Main', { name: 'Us' });
   core.addLane('ui', b.id, { name: 'Kids', position: 0 });
   core.moveCard('ui', c.id, { lane: 'Kids' });
   const withLanes = core.exportBoard('ui', b.id);

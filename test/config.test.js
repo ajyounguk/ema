@@ -24,23 +24,43 @@ test('stages: add, rename, reorder; a removed stage with cards needs somewhere f
   assert.throws(() => core.removeStage('ui', b.id, done.id), /at least one stage/);
 });
 
-test('lanes: the first lane takes every card; removing the last lane takes them out again', () => {
+test('lanes: every board has one ("Main" when given none); a new lane starts empty; the last one stays', () => {
   const core = fresh();
   let b = core.createBoard('ui', { name: 'Tasks' });
+  assert.deepEqual(b.lanes.map((x) => x.name), ['Main']);
+  const main = b.lanes[0];
   const card = core.createCard('ui', b.id, { title: 'Paint the shed' });
-  assert.equal(card.laneId, null);
-  b = core.addLane('ui', b.id, { name: 'Inside' });
-  const inside = b.lanes[0];
-  assert.equal(core.getCard('ui', card.id).laneId, inside.id);
+  assert.equal(card.laneId, main.id);
   b = core.addLane('ui', b.id, { name: 'Outside' });
   const outside = b.lanes[1];
-  assert.throws(() => core.removeLane('ui', b.id, inside.id), /say which lane/);
-  b = core.removeLane('ui', b.id, inside.id, { moveTo: outside.id });
+  assert.equal(core.getCard('ui', card.id).laneId, main.id, 'a new lane starts empty');
+  assert.equal(core.createCard('ui', b.id, { title: 'Mow', lane: 'Outside' }).laneId, outside.id);
+  assert.throws(() => core.removeLane('ui', b.id, main.id), /say which lane/);
+  b = core.removeLane('ui', b.id, main.id, { moveTo: outside.id });
   assert.equal(core.getCard('ui', card.id).laneId, outside.id);
-  b = core.removeLane('ui', b.id, outside.id);
-  assert.deepEqual(b.lanes, []);
-  assert.equal(core.getCard('ui', card.id).laneId, null);
-  assert.throws(() => core.createCard('ui', b.id, { title: 'x', lane: outside.id }), /no lanes/);
+  assert.throws(() => core.removeLane('ui', b.id, outside.id), /only lane/);
+  assert.throws(() => core.createCard('ui', b.id, { title: 'x', lane: main.id }), /not on this board/);
+  assert.throws(() => core.listCards('ui', b.id, { lane: 'none' }), /no lane|not on this board|none/i);
+  b = core.updateLane('ui', b.id, outside.id, { name: 'Jobs' });
+  assert.deepEqual(b.lanes.map((x) => x.name), ['Jobs']);
+});
+
+test('lanes: rolling back to a version without lanes (saved before 0.10) keeps the board\'s first lane', () => {
+  const db = openDb(':memory:');
+  const core = createCore({ db });
+  const b = core.createBoard('ui', { name: 'Tasks' });
+  const v1 = b.configVersion;
+  // Rewrite v1 as 0.9 saved a board without lanes.
+  const cfg = JSON.parse(db.prepare('SELECT config FROM board_config WHERE board_id = ? AND version = ?').get(b.id, v1).config);
+  db.prepare('UPDATE board_config SET config = ? WHERE board_id = ? AND version = ?').run(JSON.stringify({ ...cfg, lanes: [] }), b.id, v1);
+  const card = core.createCard('ui', b.id, { title: 'Paint the shed' });
+  core.addLane('ui', b.id, { name: 'Later' }); // empty: removed by the rollback
+  const r = core.rollbackConfig('ui', b.id, v1);
+  assert.deepEqual(r.lanes.map((x) => x.name), ['Main']);
+  assert.equal(core.getCard('ui', card.id).laneId, r.lanes[0].id);
+  // Even with every lane empty, one stays.
+  core.deleteCard('ui', card.id, { confirm: true });
+  assert.equal(core.rollbackConfig('ui', b.id, v1).lanes.length, 1);
 });
 
 test('fields: rename freely, type fixed, retire then delete with confirm', () => {

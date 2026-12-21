@@ -152,7 +152,7 @@ export async function newBoard() {
     body: `<label>Name<input class="input" name="name" required maxlength="80"></label>
       <label>Purpose <span class="muted">(one line: what it's for)</span><input class="input" name="purpose" maxlength="500"></label>
       <label>Stages <span class="muted">(the states a card moves through, left to right; one per line)</span><textarea class="textarea" name="stages" rows="3">To do\nDoing\nDone</textarea></label>
-      <label>Lanes <span class="muted">(optional groups or kinds of card, across the board; one per line)</span><textarea class="textarea" name="lanes" rows="2"></textarea></label>`,
+      <label>Lanes <span class="muted">(optional groups or kinds of card, across the board, one per line; none = one lane, a plain board)</span><textarea class="textarea" name="lanes" rows="2"></textarea></label>`,
   });
   if (!v) return;
   const lines = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
@@ -180,7 +180,7 @@ const COLOURS = 7;
 const colour = (i) => `var(--c${(i % COLOURS) + 1})`;
 
 function stripeFor(board) {
-  if (board.lanes.length) return { lane: (laneId) => colour(board.lanes.findIndex((l) => l.id === laneId)) };
+  if (board.lanes.length > 1) return { lane: (laneId) => colour(board.lanes.findIndex((l) => l.id === laneId)) };
   const f = board.fields.find((x) => x.onFace && !x.retired && x.type === 'select');
   // The lead select follows its colour mode: the field's colour, a colour per option, or none (a plain stripe and label).
   const of = (v) => (f.colourMode === 'field' ? colour((f.fieldColour ?? 1) - 1) : f.colourMode === 'option' ? colour(f.options.indexOf(v)) : null);
@@ -247,7 +247,9 @@ function renderBoard() {
   state.lastBoard = board.id;
   const stripe = stripeFor(board);
   const stages = board.stages;
-  const lanes = board.lanes.length ? board.lanes : [null];
+  // Every board has a lane; with only one, no lane header is shown and the board looks like a plain kanban.
+  const single = board.lanes.length < 2;
+  const lanes = board.lanes;
   const shown = board.lanes.some((l) => l.id === state.lane[board.id]) ? state.lane[board.id] : null; // lane filter, this tab only
   const byKey = new Map(cells.map((c) => [cellKey(c.stageId, c.laneId), c]));
   const list = store.get(`ema-list-${board.id}`) === '1';
@@ -256,7 +258,7 @@ function renderBoard() {
     <button class="iconbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="top" title="Add a card to ${esc(stage.name)}" aria-label="Add a card to ${esc(stage.name)}">${I.plus}</button></div>`;
 
   const lanesHtml = lanes.map((lane, li) => {
-    const laneId = lane?.id ?? null;
+    const laneId = lane.id;
     if (shown && laneId !== shown) return '';
     const cellsHtml = stages.map((stage) => {
       const cell = byKey.get(cellKey(stage.id, laneId)) ?? { cards: [], total: 0 };
@@ -267,7 +269,7 @@ function renderBoard() {
         ${left > 0 ? `<button class="cellbtn more" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-offset="${cell.cards.length}">Show ${Math.min(25, left)} more (${left} left)</button>` : ''}
       </div>`;
     }).join('');
-    if (!lane) return `<section class="lane"><div class="cells">${cellsHtml}</div></section>`;
+    if (single) return `<section class="lane"><div class="cells">${cellsHtml}</div></section>`;
     const laneTotal = cells.filter((c) => c.laneId === laneId).reduce((n, c) => n + c.total, 0);
     const counts = (colId) => byKey.get(cellKey(colId, laneId))?.total ?? 0;
     return `<section class="lane" data-lane="${laneId}" style="--lane:${colour(li)}"><div class="lanetop">
@@ -280,14 +282,14 @@ function renderBoard() {
     <div class="bhead">
       <div class="btitle">${switcher(board.id, board.name)}${board.purpose ? `<p class="purpose" title="${esc(board.purpose)}">${esc(board.purpose)}</p>` : ''}</div>
       <div class="bactions">
-        ${board.lanes.length > 1 ? `<label class="lanepick" title="Show one ${esc(board.laneLabel || 'lane')} or all ( [ and ] )">${esc(board.laneLabel || 'Lane')}:<select class="lanejump"><option value="">All</option>${board.lanes.map((l) => `<option value="${l.id}"${l.id === shown ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>` : ''}
+        ${board.lanes.length > 1 ? `<label class="lanepick" title="Show one lane or all ( [ and ] )">Lane:<select class="lanejump"><option value="">All</option>${board.lanes.map((l) => `<option value="${l.id}"${l.id === shown ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>` : ''}
         <div class="viewpick" role="group" aria-label="View" title="Cards, or one line per card (L), in this browser">View:<button data-view="cards" aria-pressed="${!list}">Cards</button><button data-view="list" aria-pressed="${list}">List</button></div>
         <label class="filter">${I.search}<input type="search" placeholder="Filter" aria-label="Filter cards" value="${esc(state.filter)}"></label>
         ${board.locked ? `<button class="btn" id="lock" title="Lock this board in this browser now">${I.lock} Lock</button>` : ''}
       </div>
     </div>
-    <main class="main"><div class="board size-${board.cardSize}${list ? ' list' : ''}${board.lanes.length ? ' has-lanes' : ''}" style="--ncols:${stages.length}">
-      ${board.lanes.length ? '' : `<div class="colheads">${stages.map((c) => head(c, null, stageTotal(c.id))).join('')}</div>`}
+    <main class="main"><div class="board size-${board.cardSize}${list ? ' list' : ''}${single ? '' : ' has-lanes'}" style="--ncols:${stages.length}">
+      ${single ? `<div class="colheads">${stages.map((c) => head(c, lanes[0].id, stageTotal(c.id))).join('')}</div>` : ''}
       ${lanesHtml}
     </div></main></div>`;
   wireFrame();
@@ -325,7 +327,7 @@ function wireBoard() {
     }
     if (t.classList.contains('more')) {
       try {
-        const page = await api('GET', `boards/${state.view.board.id}/cards?stage=${stage}&lane=${lane ?? 'none'}&offset=${t.dataset.offset}&limit=25`);
+        const page = await api('GET', `boards/${state.view.board.id}/cards?stage=${stage}&lane=${lane}&offset=${t.dataset.offset}&limit=25`);
         const key = cellKey(stage, lane);
         const cell = state.view.cells.find((c) => cellKey(c.stageId, c.laneId) === key);
         cell.cards.push(...page.cards);
@@ -411,7 +413,7 @@ function wireDrag(board) {
     const version = Number(dragged.dataset.version);
     line.remove();
     try {
-      await api('POST', `cards/${id}/move`, { stage: Number(cell.dataset.stage), lane: cell.dataset.lane ? Number(cell.dataset.lane) : null, index, version });
+      await api('POST', `cards/${id}/move`, { stage: Number(cell.dataset.stage), lane: Number(cell.dataset.lane), index, version });
     } catch (err) {
       fail(err.status === 409 ? new Error('That card changed since the board loaded: reloaded it') : err);
     }

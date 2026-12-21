@@ -5,21 +5,15 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
-- **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested). 0.9.0 (colour per field, new cards in the panel) released and deployed 20 Dec (migration
-  010 rehearsed on a copy of the live DB first); film-tv can now set `colour_mode` / `field_colour`. 0.9.1 (stage
-  panels, UI only) and 0.9.2 (board view tidy, new demo data; UI only) released and deployed 20 Dec. 0.9.3 (board view
-  polish, UI only) and 0.10.0 (stage colours) released together 21 Dec; screenshots retaken (a throwaway CDP
-  script again: the third time, so the repo's screenshot script is worth doing).
+- **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested); they can
+  also set `colour_mode` / `field_colour` (0.9.0) and stage colours (0.10.0); from 0.11 there are no stage/lane labels
+  (film-tv set the lane label "Kind") and every board has a lane. A screenshot script in the repo (headless
+  browser over CDP; written as a throwaway three times, 20-21 Dec): one command to retake `docs/screenshots/` from the
+  demo seed.
 
-- **Built 21 Dec on branch `stage-colours` (0.10.0, migration 011; 011 rehearsed on a copy of the live DB 21 Dec, passed;
-  still to do: release, deploy; moved ahead of always-one-lane): a colour per stage** (after Jira's board, where
-  each status title has its own colour). Picked per stage in Settings → Stages with the same swatch row as fields
-  (grey = none, the default, plus the 6 field colours); shown as the stage title in that colour, a bar along the top and
-  a faint wash behind the stage (option 3, picked 21 Dec; uncoloured stages get a grey bar) (stage panels: `stage-panels` branch), in every lane.
-  Part of the setup: a migration (`011-…`; always-one-lane renumbers to 012), versioned and
-  rolled back, in `get_board`, exports and `add_/update_stage` over MCP (`colour` 1-6 or none). Rehearse on a copy of
-  the live DB like every schema change.
-- **Then, own branch after `stage-colours` merges (20 Dec): a board always has at least one lane.** Found
+- **Next, own branch (20 Dec): a board always has at least one lane.** Built on `always-one-lane` (21 Dec, with the
+  stage and lane labels dropped, same migration 012; 73 tests pass): still to do: try it in the browser, rehearse 012
+  on a copy of the live DB, retake screenshots, release 0.11.0. Found
   "no lanes" confusing in use: adding the first lane silently pulls every card into it, and a new lane lands far down
   the page under it. Agreed: every board has one lane or more; **while there's only one, its header is hidden** (the
   board looks as a lane-less one does today); a second lane is a new empty band, nothing moves, and the first lane's

@@ -19,8 +19,9 @@ A board has two directions, and they mean different things:
 
 - **Stages** (shown as columns) are a card's **state**. Moving a card to the next stage is a step in its life: To do →
   Doing → Done, or Ideas → Booked. Stages marked **done** finish a card.
-- **Lanes** (optional bands across the board) are a **group or kind** that a card mostly keeps: the trip a booking belongs
-  to, Warnings / Info, who a present is for.
+- **Lanes** (bands across the board) are a **group or kind** that a card mostly keeps: the trip a booking belongs
+  to, Warnings / Info, who a present is for. Every board has at least one; with just one (called Main unless you rename
+  it) there's no lane header and the board is a plain kanban.
 
 Rule of thumb: if a card changes it often, it's a stage. If it changes rarely, it's a lane. If it's just a label to read
 or filter on, make it a select field.
@@ -37,12 +38,12 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
 
 - **Switch boards** with the board title at the top left. It's a dropdown listing every board with its card count,
   plus **New board** and **Archived boards**.
-- **New board** asks for a name, a one-line purpose, and the stages and (optionally) lanes, one per line. A last stage
+- **New board** asks for a name, a one-line purpose, and the stages and lanes (none gives one lane, Main), one per line. A last stage
   called Done is marked as done. Fields and rules come later, in Settings.
 - A board's **purpose** shows under its title (two lines at most; hover for the rest). The **rules for MCP clients**
   are for MCP clients, not people, so they live in Settings rather than on the board.
 - **View controls** (board header), per board and only for you:
-  - The **Lane** filter (on a board with two or more lanes; it takes the board's lane label) shows **All** lanes or just one; **[** and **]** step through them. It lasts until you leave the tab.
+  - The **Lane** filter (on a board with two or more lanes) shows **All** lanes or just one; **[** and **]** step through them. It lasts until you leave the tab.
   - **View: Cards | List** (or **L**): List shows one line per card, the title and the first field on the face; Cards
     shows them at the board's card size (Settings). Remembered in this browser.
 - **Top bar:** your login name opens the **app settings** (your account and the MCP tokens); **Light / dark** switches
@@ -92,8 +93,8 @@ bin icon deletes a card for good, after a confirm.
   for none, or one of six): its title shows in it, with a bar of it across the top and a faint wash of it behind the
   stage. Uncoloured stages have a grey bar. Removing a
   stage that holds cards asks where to move them.
-- **Lanes:** optional. The first lane you add takes the cards already on the board. Removing a lane that holds cards
-  asks where to move them; removing the last lane puts them back on a board without lanes.
+- **Lanes:** one or more. A new lane starts empty; with two or more, each lane gets its header. Removing a lane that
+  holds cards asks where to move them; the last lane can't be removed (rename it instead).
 - **Fields:** see [Fields](#fields).
 - **History:** every setup change is a version, and **Roll back to this** restores an earlier one. No card data is
   lost: stages and lanes added since are removed only if empty, and fields added since are retired, not deleted.

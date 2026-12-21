@@ -157,3 +157,17 @@ test('mcp: a select field\'s chip colours: colour_mode and field_colour, and the
   assert.match((await call(client, 'update_field', { board: 'Tinted', field: 'Genre', field_colour: 9 })).error, /9|too big|less than/i);
   await client.close();
 });
+
+test('mcp: every board has a lane; a new board gets Main, a card always names its lane, the last lane stays', async () => {
+  const t = core.createToken('ui', { name: 'lanes-setup', access: 'config' });
+  const client = await connect(t.secret);
+  const b = await call(client, 'create_board', { name: 'One band' });
+  assert.deepEqual(b.lanes, ['Main']);
+  const c = await call(client, 'create_card', { board: 'One band', title: 'Made-up task' });
+  assert.equal(c.lane, 'Main');
+  assert.match((await call(client, 'remove_lane', { board: 'One band', lane: 'Main' })).error, /only lane/);
+  await call(client, 'add_lane', { board: 'One band', name: 'Later' });
+  assert.equal((await call(client, 'get_card', { card: c.id })).lane, 'Main', 'a new lane starts empty');
+  assert.match((await call(client, 'list_cards', { board: 'One band', lane: 'none' })).error, /lane/i);
+  await client.close();
+});

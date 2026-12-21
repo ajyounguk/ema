@@ -9,9 +9,9 @@ import { z } from 'zod';
 import { CoreError, ACCESS, FIELD_TYPES, CARD_SIZES, COLOUR_MODES, PALETTE, withVersion } from './core.js';
 
 const INSTRUCTIONS = `Ema holds kanban boards. A card sits in one stage (its state: moving it to another stage is a
-transition, e.g. Backlog → Done) and, on a board with lanes, in one lane (a group or kind of card, e.g. Expedite / Normal).
-A board may name its stages and lanes (stageLabel, laneLabel, e.g. "Status", "Trip"). Each board has its own
-fields. Before adding or changing cards on a board, call get_board and follow its purpose and rules: they say how the
+transition, e.g. Backlog → Done) and in one lane (a group or kind of card, e.g. Expedite / Normal). Every board has at
+least one lane; a board with one ("Main" unless renamed) is a plain kanban, and its lane can be left out.
+Each board has its own fields. Before adding or changing cards on a board, call get_board and follow its purpose and rules: they say how the
 board is meant to be used. Stages, lanes and fields can be given by name or id; card fields are read and written by
 name. To avoid duplicates, give cards an external_id (your own key, one you can work out again, e.g. an issue key):
 create_card with an external_id that is already on the board updates that card instead. If that card is archived it
@@ -88,7 +88,7 @@ export function buildServer({ core, token, version }) {
     }
     const out = {
       id: c.id, title: c.title, stage: b.stages.find((x) => x.id === c.stageId)?.name ?? null,
-      ...(b.lanes.length ? { lane: b.lanes.find((x) => x.id === c.laneId)?.name ?? null } : {}),
+      lane: b.lanes.find((x) => x.id === c.laneId)?.name,
       fields, description: c.description || undefined, externalId: c.externalId ?? undefined, version: c.version,
       archived: c.archived || undefined, comments: c.comments || undefined, createdAt: c.createdAt, updatedAt: c.updatedAt,
     };
@@ -100,9 +100,8 @@ export function buildServer({ core, token, version }) {
   function boardView(b, { counts = false } = {}) {
     const out = {
       id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.cardSize, archived: b.archived || undefined,
-      stageLabel: b.stageLabel || undefined, laneLabel: b.laneLabel || undefined,
       stages: b.stages.map((x) => ({ name: x.name, ...(x.done ? { done: true } : {}), ...(x.colour ? { colour: x.colour } : {}) })),
-      lanes: b.lanes.length ? b.lanes.map((x) => x.name) : undefined,
+      lanes: b.lanes.map((x) => x.name),
       fields: b.fields.filter((f) => !f.retired).map((f) => ({
         name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}),
         ...(f.required ? { required: true } : {}), ...(f.onFace ? { onFace: true } : {}),
@@ -115,7 +114,7 @@ export function buildServer({ core, token, version }) {
       const view = core.boardView(actor, b.id, { perCell: 0 });
       const n = (stageId, laneId) => view.cells.filter((c) => c.stageId === stageId && (laneId === undefined || c.laneId === laneId)).reduce((s, c) => s + c.total, 0);
       out.stages = b.stages.map((x, i) => ({ ...out.stages[i], cards: n(x.id) }));
-      if (b.lanes.length) out.cards = Object.fromEntries(b.lanes.map((l) => [l.name, Object.fromEntries(b.stages.map((x) => [x.name, n(x.id, l.id)]))]));
+      if (b.lanes.length > 1) out.cards = Object.fromEntries(b.lanes.map((l) => [l.name, Object.fromEntries(b.stages.map((x) => [x.name, n(x.id, l.id)]))]));
       out.archivedCards = view.archivedCards;
     }
     return out;
@@ -144,12 +143,12 @@ export function buildServer({ core, token, version }) {
   tool('list_boards', 'read', 'The boards this token can see, with purpose and card counts. Call get_board before writing to one.',
     { archived: z.boolean().optional().describe('List archived boards instead') },
     ({ archived }) => visibleBoards(!!archived));
-  tool('get_board', 'read', "A board's purpose and rules (read and follow them before adding or changing cards), its stages (done ones finish a card), lanes, their labels, fields and card counts.",
+  tool('get_board', 'read', "A board's purpose and rules (read and follow them before adding or changing cards), its stages (done ones finish a card), lanes, fields and card counts.",
     { board: boardArg },
     ({ board }) => boardView(core.getBoard(actor, boardId(board)), { counts: true }));
   tool('list_cards', 'read', "Cards on a board, in board order, filtered by stage, lane, text (title, description, external id) or last change; paged.",
     {
-      board: boardArg, stage: ref.optional(), lane: ref.optional().describe('Lane name or id; "none" for cards without a lane'),
+      board: boardArg, stage: ref.optional(), lane: ref.optional().describe('Lane name or id'),
       text: z.string().optional(), updated_since: z.string().optional().describe('ISO time; only cards changed after it'),
       archived: z.boolean().optional().describe('Archived cards instead'), limit: z.number().int().min(1).max(200).optional(), offset: z.number().int().min(0).optional(),
     },
@@ -202,7 +201,6 @@ export function buildServer({ core, token, version }) {
   const stageColourArg = z.union([z.number().int().min(1).max(PALETTE), z.literal('none'), z.null()])
     .describe(`The stage's colour on the board (its title and a bar across the top): a palette colour 1-${PALETTE}, or "none" (the default)`);
   const stageInput = z.union([z.string(), z.object({ name: z.string(), done: z.boolean().optional(), colour: stageColourArg.optional() })]);
-  const labelArg = (what) => z.string().max(40).optional().describe(`What this board calls its ${what}, e.g. ${what === 'stages' ? '"Status"' : '"Trip"'}; empty for the plain word`);
   const colourArgs = {
     colour_mode: z.enum(COLOUR_MODES).optional().describe("select and multiselect only: how the field's chips are coloured on the card face. none: grey (the default); option: each option its own palette colour, by its place in the option list; field: every chip of this field in the field's one colour (field_colour), so you can tell the fields apart at a glance"),
     field_colour: z.number().int().min(1).max(PALETTE).optional().describe(`select and multiselect only: the field's palette colour, 1-${PALETTE}, used when colour_mode is field. A new select field gets the first colour no other field on the board has`),
@@ -222,31 +220,31 @@ export function buildServer({ core, token, version }) {
     {
       name: z.string().min(1), purpose: z.string().optional(), rules: z.string().optional(), card_size: sizeArg.optional(),
       stages: z.array(stageInput).min(1).optional().describe('The states a card moves through. Default: To do, Doing, Done. {name, done: true} marks a finishing stage; colour (1-6) colours it'),
-      lanes: z.array(z.string()).optional().describe('Optional groups or kinds of card, across the board'),
-      stage_label: labelArg('stages'), lane_label: labelArg('lanes'), fields: z.array(z.object(fieldDef)).optional(),
+      lanes: z.array(z.string()).optional().describe('Groups or kinds of card, across the board. Default: one lane, "Main" (a plain kanban)'),
+      fields: z.array(z.object(fieldDef)).optional(),
     },
-    ({ fields, card_size, stage_label, lane_label, ...input }) => {
-      const b = core.createBoard(actor, { ...input, cardSize: card_size, stageLabel: stage_label, laneLabel: lane_label, fields: fields?.map(fieldIn) });
+    ({ fields, card_size, ...input }) => {
+      const b = core.createBoard(actor, { ...input, cardSize: card_size, fields: fields?.map(fieldIn) });
       core.grantBoard(token.id, b.id);
       token.boards?.push(b.id);
       return boardView(b);
     });
   tool('update_board', 'config', "Change a board's name, purpose, rules, card size, or what it calls its stages and lanes.",
-    { board: boardArg, name: z.string().min(1).optional(), purpose: z.string().optional(), rules: z.string().optional(), card_size: sizeArg.optional(), stage_label: labelArg('stages'), lane_label: labelArg('lanes') },
-    ({ board, card_size, stage_label, lane_label, ...input }) => boardView(core.updateBoard(actor, boardId(board), { ...input, cardSize: card_size, stageLabel: stage_label, laneLabel: lane_label })));
+    { board: boardArg, name: z.string().min(1).optional(), purpose: z.string().optional(), rules: z.string().optional(), card_size: sizeArg.optional() },
+    ({ board, card_size, ...input }) => boardView(core.updateBoard(actor, boardId(board), { ...input, cardSize: card_size })));
   tool('archive_board', 'config', 'Hide a board (kept, can be restored).', { board: boardArg },
     ({ board }) => boardView(core.archiveBoard(actor, boardId(board))));
   tool('restore_board', 'config', 'Bring an archived board back.', { board: boardArg },
     ({ board }) => boardView(core.restoreBoard(actor, boardId(board))));
   for (const [kind, Kind] of [['stage', 'Stage'], ['lane', 'Lane']]) {
     const extra = kind === 'stage' ? { done: z.boolean().optional().describe('A finishing stage'), colour: stageColourArg.optional() } : {};
-    tool(`add_${kind}`, 'config', `Add a ${kind} to a board${kind === 'lane' ? ' (the first lane added takes every card)' : ''}.`,
+    tool(`add_${kind}`, 'config', `Add a ${kind} to a board${kind === 'lane' ? ' (it starts empty)' : ''}.`,
       { board: boardArg, name: z.string().min(1), position: z.number().int().min(0).optional().describe('0 = first'), ...extra },
       ({ board, ...input }) => { const b = boardId(board); core[`add${Kind}`](actor, b, input); return changed(b); });
     tool(`update_${kind}`, 'config', `Rename or move a ${kind}${kind === 'stage' ? ', mark it done or set its colour' : ''}.`,
       { board: boardArg, [kind]: ref, name: z.string().min(1).optional(), position: z.number().int().min(0).optional(), ...extra },
       ({ board, [kind]: key, ...input }) => { const b = boardId(board); core[`update${Kind}`](actor, b, key, input); return changed(b); });
-    tool(`remove_${kind}`, 'config', `Remove a ${kind}. If it holds cards, say where they go with move_to${kind === 'lane' ? ' (not needed for the last lane)' : ''}.`,
+    tool(`remove_${kind}`, 'config', `Remove a ${kind}. If it holds cards, say where they go with move_to. A board keeps at least one ${kind}.`,
       { board: boardArg, [kind]: ref, move_to: ref.optional() },
       ({ board, [kind]: key, move_to }) => { const b = boardId(board); core[`remove${Kind}`](actor, b, key, { moveTo: move_to }); return changed(b); },
       { destructiveHint: true });

@@ -13,7 +13,7 @@ The name: an *ema* (絵馬) is a small wooden plaque people write a wish on and 
 
 ## Features
 
-- **Boards set up per use:** stages, optional lanes, and fields (text, number, date, select, image, checklist and
+- **Boards set up per use:** stages, lanes, and fields (text, number, date, select, image, checklist and
   more), with coloured chips and a board-wide card size.
 - **Cards:** drag and drop, a card panel with Markdown descriptions and comments, an archive, and no silent
   overwrites.
@@ -73,7 +73,8 @@ Log in as `demo` / `demo-password`. The demo has five boards: Trip planning, Iss
 (locked with the password `sleigh`).
 
 **Stages and lanes** are the two directions of a board. Stages (columns) are a card's state: moving a card to the
-next stage is a step in its life. Lanes (optional bands) are a group or kind a card mostly keeps, such as the trip a booking belongs to.
+next stage is a step in its life. Lanes (bands) are a group or kind a card mostly keeps, such as the trip a booking belongs to; a board with one lane
+is a plain kanban.
 Rule of thumb: if a card changes it often, it's a stage; if rarely, a lane; if it's just a label, a select field.
 
 The full guide to the UI (boards, cards, settings, fields, passwords) is in **[docs/guide.md](docs/guide.md)**.
@@ -259,8 +260,8 @@ Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](d
 
 ### Data model
 
-- **A board is its own ticket type:** its stages, optional lanes and fields. A card sits in one stage and, on a board
-  with lanes, one lane. Its field values are one JSON object keyed by field id, so renaming a field touches no cards.
+- **A board is its own ticket type:** its stages, lanes and fields. A card sits in one stage and one lane. Its field
+  values are one JSON object keyed by field id, so renaming a field touches no cards.
   A field's type is fixed once created.
 - **Nothing is overwritten silently:** a card's `version` goes up on every change, and a write from an older version
   is refused. Every setup change saves a `board_config` snapshot (for rollback). Every change of any kind goes into
@@ -287,15 +288,13 @@ erDiagram
   board ||--o{ card : holds
   board ||--o{ board_config : "setup versions"
   stage ||--o{ card : "is in"
-  lane |o--o{ card : "is in"
+  lane ||--o{ card : "is in"
   card ||--o{ comment : has
 
   board {
     text name
     text purpose
     text rules
-    text stage_label
-    text lane_label
     text card_size
     text password_hash
     int owner_id

@@ -93,13 +93,16 @@ flowchart LR
   cards, in every lane (uncoloured stages get a grey bar). Part of the setup (versioned,
   rolled back), in `get_board` and exports (`colour`, left out when none) and set with `add_/update_stage` (`colour`
   1-6 or `"none"`).
-- **Lanes**: none, one or several; add, rename, reorder, remove. A board with no lanes is a plain kanban. A lane is a
-  property of the card, set by whoever creates or moves it (new cards default to the first lane); it is not worked out
-  from a field. Adding the first lane puts every card in it; removing the last takes them out again; removing any other
-  lane with cards asks where they go.
-- **Labels**: a board may name its stages and its lanes (up to 40 characters each, e.g. "Watch status" and "Who for";
-  empty for the plain words). Shown in settings and on the card panel's pickers, and given to MCP clients in `get_board`, so
-  an MCP client knows what a move means without reading the rules. Part of the setup.
+- **Lanes**: one or several (0.11.0, migration 012: every board has at least one; until then a board could have
+  none, which turned out confusing: adding the first lane pulled every card into it). A new board gets one called
+  **Main** unless given lanes. **While a board has only one lane, no lane header is shown**: it looks and works as a
+  plain kanban. Add, rename, reorder, remove: a new lane starts empty, removing a lane with cards asks where they go,
+  and the last lane can't be removed (rename it instead). A lane is a property of the card, set by whoever creates or
+  moves it (new cards default to the first lane); it is not worked out from a field. Rolling back to a setup saved
+  without lanes (before 0.11) keeps the board's first lane.
+- **No labels for the axes** (dropped in 0.11.0, migration 012): it's always **Stage** and **Lane**. Until then a board
+  could rename them ("Status", "Kind"), which put a second word for the same thing on screen; the stage and lane names
+  already say what they are, and the purpose and rules say the rest.
 - **Fields**: the board's ticket type. One kind of ticket per board; a field list per board rather than shared ticket
   types (a board can be exported as a template to reuse its setup).
 - **Card size** (19 Dec 2026, migration 006): small, medium or large, for everyone who opens the board
@@ -109,7 +112,7 @@ flowchart LR
   versioned, rolled back and exported with it.
 - **Automations**, **password**: see below (Login and passwords).
 - Archive a board (hidden, kept) or delete it (asks first). Board config changes are versioned and can be rolled back:
-  the name, purpose, rules, card size, labels, stages, lanes and fields go back as they were; stages and lanes added
+  the name, purpose, rules, card size, stages, lanes and fields go back as they were; stages and lanes added
   since are removed if empty and kept if they hold cards; fields added since are retired; cards stay where they are.
   The board password is not part of the setup.
 - Stages, lanes and fields can be named by id or by name in calls (names are case-insensitive), so MCP clients needn't
@@ -153,7 +156,7 @@ flowchart LR
 ### Card
 
 - Title (always), description (Markdown), the board's fields.
-- Stage, lane (if the board has lanes), position in its cell (drag to reorder; new cards go to the top).
+- Stage, lane, position in its cell (drag to reorder; new cards go to the top).
 - **External id** (optional, unique per board): an MCP client's own key, one it can work out again without storing a
   mapping (an IMDb id, a finding id), so not a random GUID. Set by the MCP client; a card made in the UI has none unless
   typed in. Creating a card with an external id that exists updates that card instead, so MCP clients can re-send without
@@ -185,7 +188,7 @@ settings (with cards, or the setup only as a template).
 
 - `format: "ema-board"`, `formatVersion` (the export's own, independent of the database schema; changes only when
   the export's shape does), `emaVersion`, `exportedAt`.
-- `board`: name, purpose, rules, card size, stage and lane labels (when set), stages (with done), lanes, fields
+- `board`: name, purpose, rules, card size, stages (with done), lanes, fields
   (type, options, required, onFace, colourMode, fieldColour, retired). `formatVersion` 3 since 0.9 (colour modes; 2,
   since 0.8, had stages and lanes and a `colour` switch; 1 had columns and rows).
 - `cards` (unless the setup only): every card, archived ones flagged, in board order (stage, lane, position;
@@ -280,23 +283,23 @@ and fields too; card fields are read and written **by name** (Ema stores them by
 
 | Access | Tools |
 |---|---|
-| read | `list_boards` (purpose, counts), `get_board` (purpose, rules, labels, stages with done flags and counts, lanes, fields), `list_cards` (stage, lane, text, updated since, archived; paged), `get_card` (with comments and recent activity), `get_activity` (per board or across its boards, since a time), `export_board` (above) |
+| read | `list_boards` (purpose, counts), `get_board` (purpose, rules, stages with done flags and counts, lanes, fields), `list_cards` (stage, lane, text, updated since, archived; paged), `get_card` (with comments and recent activity), `get_activity` (per board or across its boards, since a time), `export_board` (above) |
 | write | `create_card` (with an external id already on the board: updates, and moves if a stage or lane is given, unless archived), `update_card` (needs the version), `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (needs `confirm: true`) |
-| config | `create_board`, `update_board` (name, purpose, rules, card size, labels), `archive_board`, `restore_board`, `add_/update_/remove_stage`, `add_/update_/remove_lane`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`), `get_board_history`, `rollback_board` |
+| config | `create_board`, `update_board` (name, purpose, rules, card size), `archive_board`, `restore_board`, `add_/update_/remove_stage`, `add_/update_/remove_lane`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`), `get_board_history`, `rollback_board` |
 
 Not over MCP: tokens, the login, board passwords, deleting a board. Tokens bypass the login and board passwords. Still to come: `list_instructions` / `ack_instruction` (with
 automations, M3) and `import_board` (backlog).
 
 ## Web UI
 
-- Board view with stages as columns across and lanes as bands down (no lanes = one band); cards show the title and the
+- Board view with stages as columns across and lanes as bands down (one lane = one band, no lane header); cards show the title and the
   fields marked for the card face; drag and drop between cells; adding a card per stage opens the card panel
   as a new card (every field, required ones marked; made on Save, nothing on cancel); filter on the board.
 - Switching boards: the board title is a dropdown listing the boards (locked ones with a lock), plus New board and
   Archived boards. No board tabs or sidebar.
-- Card detail: a side panel with stage and lane pickers (named by the board's labels), fields, description, comments, activity (actor on each line)
+- Card detail: a side panel with stage and lane pickers, fields, description, comments, activity (actor on each line)
   and any pending instruction.
-- Board settings: purpose, card size, rules, labels, stages, lanes, fields, history, export, password, automations,
+- Board settings: purpose, card size, rules, stages, lanes, fields, history, export, password, automations,
   archive or delete. **App settings** (from the login name in the top bar): the account (change password, log out) and
   the MCP tokens.
 - Login page (first visit: set up the login), unlock page for a board with a password, a Lock button on an unlocked one.
@@ -309,8 +312,8 @@ automations, M3) and `import_board` (backlog).
   done stage, or an empty stage in a lane without the add button, says "No cards"); done stages have a quieter tint;
   the panel lights up as a drop target while dragging. Alternating shades per stage were tried on the demo and dropped
   (20 Dec): with the outlines they added nothing. Every count (stage and lane) is the same grey pill. Cards with a 1px border,
-  square-ish corners and a 3px colour stripe on the left (the card's lane on a board with lanes, otherwise a select
-  field such as Film / TV), lighter than the panel they sit on. **On a board with lanes**, each lane has its own header
+  square-ish corners and a 3px colour stripe on the left (the card's lane on a board with two lanes or more, otherwise a select
+  field such as Film / TV), lighter than the panel they sit on. **On a board with two lanes or more**, each lane has its own header
   line (lane name, then the stage panels' titles with that lane's counts), which stays at the top while you scroll
   through that lane; lanes are separated by a gap and a thin line. System font, one blue accent.
 
