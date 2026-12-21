@@ -123,6 +123,8 @@ Fields are what a card holds besides its title and description.
 
 ![Field settings: each field with its type, On card and Required, and a row of colour swatches for the chips](screenshots/fields.png)
 
+- In **Settings → Fields** each field is one line: its chip colour, name, type and a summary. Click it to open its
+  editor underneath, one field at a time. Retired fields are folded away at the bottom.
 - **On card** shows a field on the card face; **Required** makes it mandatory.
 - **Images:** Ema stores only the address; your browser loads the picture from it. The card panel shows a preview.
 - **Checklists:** in the card panel, ticking an item saves straight away.

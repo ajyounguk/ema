@@ -17,16 +17,7 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   (a) group changes into one entry per sitting (same actor, gap under ~10 min, or one MCP call batch), rollback only
   to those; (b) collapse no-ops and moves (a rename undone, a field moved several times nets to one); (c) drop
   rollback from the UI and keep a plain history log, with recovery from an export once `import_board` lands (MCP
-  `rollback_board` could go too; film-tv's `CLAUDE.md` names it as the undo for config changes, so tell it). Also
-  stale: the History help text still says rollback restores "labels" (gone in 0.11).
-
-- **UI (21 Dec, from film-tv): Fields settings are too busy.** Every field shows everything at once (name, type,
-  Required, On card, arrows, Retire, and for selects the options box and colour swatches on their own rows), so with
-  13 fields it's hard to tell which options and colours belong to which field. Ideas, mock up first: one compact row
-  per field (grip, name, type badge, small summary such as "On card · 8 options" and its colour dot), collapsed by
-  default; click to open that field's editor (options, colour, Required, On card, Retire), one open at a time; each
-  field visibly its own block (border or tint) so nothing floats between rows; Retire into the open editor or a ⋯ menu.
-  Fits the settings sidebar item below (Fields as its own section). Drag to reorder from the item further down.
+  `rollback_board` could go too; film-tv's `CLAUDE.md` names it as the undo for config changes, so tell it).
 
 - **Next, own branch (21 Dec): split `src/core.js` into modules.** At 1,309 lines it's
   the one file that has outgrown itself (everything else is under 420). A pure move, no behaviour change: `src/core/`
@@ -63,8 +54,8 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   (cards without one: added, or skipped?), what happens to fields and stages the target lacks, comments and their
   actors, a dry run that says what would change. Design it against real exports.
 - **Nice to have (UI, 21 Dec, from film-tv): drag and drop to reorder stages and lanes** in board settings (a grip at
-  the row's left), keeping the up/down arrows for keyboard and phone. Fields too (same arrow rows; see the Fields
-  settings item).
+  the row's left), keeping the up/down arrows for keyboard and phone. Fields too (a grip on each
+  field's line; Move up / Move down stay in its editor).
   One drop = one config version (ties in with the history/rollback review above: today a move of four slots is four).
 - **Small, from M1 (18 Dec):** dragging works with a mouse only (on a phone, move a card with the stage/lane pickers in
   its panel); no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
