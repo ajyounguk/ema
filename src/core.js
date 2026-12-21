@@ -1192,6 +1192,12 @@ export function createCore({ db, now = () => new Date() }) {
       if (typeof secret === 'string') db.prepare('DELETE FROM session WHERE hash = ?').run(hashSecret(secret));
     },
 
+    // Whether this is the user's login password (asked again before changing it or deleting a board).
+    checkLoginPassword(userId, password) {
+      const u = db.prepare('SELECT password_hash FROM user WHERE id = ? AND disabled_at IS NULL').get(Number(userId));
+      return !!u?.password_hash && checkPassword(password, u.password_hash);
+    },
+
     // Changing the password ends every session of that user; the caller gets a new one.
     changePassword(userId, { current, password } = {}, { agent } = {}) {
       const u = db.prepare('SELECT * FROM user WHERE id = ?').get(Number(userId));

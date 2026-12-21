@@ -111,7 +111,8 @@ flowchart LR
   large puts the image across the top of the card (a poster wall) with stages of at least 320px. Part of the setup:
   versioned, rolled back and exported with it.
 - **Automations**, **password**: see below (Login and passwords).
-- Archive a board (hidden, kept) or delete it (asks first). Board config changes are versioned and can be rolled back:
+- Archive a board (hidden, kept) or delete it (UI only; asks for the user's login password,
+  checked on the server, wrong guesses slowed). Board config changes are versioned and can be rolled back:
   the name, purpose, rules, card size, stages, lanes and fields go back as they were; stages and lanes added
   since are removed if empty and kept if they hold cards; fields added since are retired; cards stay where they are.
   The board password is not part of the setup.

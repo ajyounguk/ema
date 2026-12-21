@@ -38,12 +38,13 @@ export async function renderSettings(boardId, keepScroll = false) {
   main.innerHTML = `<div class="page">
     <section>
       <h2>Board</h2>
-      <p class="hint">The purpose and rules are what an MCP client reads first, before it adds or changes cards.</p>
+      <p class="hint">An MCP client reads the purpose and its rules first, before it adds or changes cards.</p>
       <form class="form" id="board-form">
         <label>Name<input class="input" name="name" value="${esc(b.name)}" maxlength="80" required></label>
         <label>Purpose<input class="input" name="purpose" value="${esc(b.purpose)}" maxlength="500" placeholder="One or two lines: what this board is for"></label>
         <label>Card size<select class="select" name="cardSize">${[['small', 'Small: compact, a small picture beside the title'], ['medium', 'Medium: a bigger picture, wider stages'], ['large', 'Large: the picture across the top of the card']].map(([v, t]) => `<option value="${v}"${b.cardSize === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-        <label>Rules<textarea class="textarea" name="rules" rows="4" placeholder="How to use it: what a good card looks like, what not to add, how to name things">${esc(b.rules)}</textarea></label>
+        <label>MCP client rules<textarea class="textarea" name="rules" rows="4" placeholder="How to use it: what a good card looks like, what not to add, how to name things">${esc(b.rules)}</textarea>
+          <span class="muted small">Instructions for the MCP clients that use this board, not for the people using it.</span></label>
         <div class="actions"><button class="btn primary">Save</button></div>
       </form>
     </section>
@@ -109,7 +110,7 @@ export async function renderSettings(boardId, keepScroll = false) {
 
     <section>
       <h2>Export</h2>
-      <p class="hint">The board as a JSON file: its setup and, if you like, every card (archived ones too) with its comments. Not included: the activity log, the setup history, images (only their addresses are stored).</p>
+      <p class="hint">The board as a JSON file. <b>Download with cards</b> is the whole board, as a backup: the setup plus every card (archived ones too) with its comments. <b>Download setup only</b> is a template for a new board like this one: name, purpose, rules, card size, stages, lanes and fields, no cards. Not included in either: the activity log, the setup history, images (only their addresses are stored).</p>
       <div class="form actions"><a class="btn" href="api/boards/${b.id}/export" download>Download with cards</a><a class="btn" href="api/boards/${b.id}/export?cards=0" download>Download setup only</a></div>
     </section>
 
@@ -279,15 +280,24 @@ async function removeItem(kind, b, item, run) {
   }
 }
 
+// Asks for the login password, which the server checks; a wrong one asks again.
 async function deleteBoard(b, then) {
-  const v = await dialog({
-    title: `Delete ${b.name}?`, ok: 'Delete board', danger: true,
-    text: 'The board, its cards and their comments go for good. Type the board’s name to confirm.',
-    body: '<label>Board name<input class="input" name="name" autocomplete="off"></label>',
-  });
-  if (!v) return;
-  if (v.name.trim() !== b.name) return toast('The name didn’t match; nothing deleted', { error: true });
-  try { await api('DELETE', `boards/${b.id}?confirm=1`); toast('Board deleted'); then(); } catch (e) { fail(e); }
+  for (;;) {
+    const v = await dialog({
+      title: `Delete ${b.name}?`, ok: 'Delete board', danger: true,
+      text: 'The board, its cards and their comments go for good. Enter your login password to confirm.',
+      body: '<label>Your login password<input class="input" type="password" name="password" required autocomplete="current-password"></label>',
+    });
+    if (!v) return;
+    try {
+      await api('DELETE', `boards/${b.id}`, { password: v.password });
+      toast('Board deleted');
+      return then();
+    } catch (e) {
+      fail(e);
+      if (e.status !== 403) return;
+    }
+  }
 }
 
 // ================= a board's archive =================

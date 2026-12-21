@@ -92,6 +92,45 @@ test('login: wrong guesses are throttled (5, then a pause)', async () => {
   } finally { web.close(); }
 });
 
+test('changing the password: wrong guesses are throttled, together with those for deleting a board', async () => {
+  let clock = 0;
+  const core = createCore({ db: openDb(':memory:') });
+  const web = await serve(core, { guard: createGuard({ delayMs: 0, now: () => clock }) });
+  try {
+    const b = core.createBoard('ui', { name: 'Tasks' });
+    const change = (current) => web.call('POST', '/api/auth/password', { current, password: 'a new password' });
+    for (let i = 0; i < 4; i++) assert.equal((await change('nope')).status, 400);
+    assert.equal((await web.call('DELETE', `/api/boards/${b.id}`, { password: 'nope' })).status, 403);
+    assert.equal((await change(LOGIN.password)).status, 429, 'even the right password waits');
+    assert.equal((await web.call('DELETE', `/api/boards/${b.id}`, { password: LOGIN.password })).status, 429);
+    clock += 5 * 60 * 1000 + 1;
+    assert.equal((await change(LOGIN.password)).status, 200);
+  } finally { web.close(); }
+});
+
+test('deleting a board needs the login password, checked on the server and throttled', async () => {
+  let clock = 0;
+  const core = createCore({ db: openDb(':memory:') });
+  const web = await serve(core, { guard: createGuard({ delayMs: 0, now: () => clock }) });
+  try {
+    const b = core.createBoard('ui', { name: 'Presents' });
+    core.setBoardPassword('ui', b.id, 'sleigh');
+    await web.call('POST', `/api/boards/${b.id}/unlock`, { password: 'sleigh' });
+    const del = (body, query = '') => web.call('DELETE', `/api/boards/${b.id}${query}`, body);
+    assert.equal((await del(undefined, '?confirm=1')).status, 403, 'the cookie alone is not enough');
+    for (const body of [{ confirm: true }, { password: 'nope' }, { password: 'sleigh' }, { password: 'Presents' }]) {
+      const r = await del(body);
+      assert.equal(r.status, 403, JSON.stringify(body));
+      assert.equal(r.body.error, 'forbidden');
+    }
+    assert.equal((await del({ password: LOGIN.password })).status, 429, 'after 5 wrong tries even the right one waits');
+    assert.equal(core.getBoard('ui', b.id).name, 'Presents', 'still there');
+    clock += 5 * 60 * 1000 + 1;
+    assert.equal((await del({ password: LOGIN.password })).status, 200);
+    assert.throws(() => core.getBoard('ui', b.id), (e) => e.code === 'not_found');
+  } finally { web.close(); }
+});
+
 test('board passwords: a locked board shows its name only until this session unlocks it', async () => {
   const core = createCore({ db: openDb(':memory:') });
   const web = await serve(core);
@@ -110,7 +149,7 @@ test('board passwords: a locked board shows its name only until this session unl
     assert.equal(list.find((x) => x.id === open.id).cards, 0);
     for (const [method, url] of [['GET', `/api/boards/${b.id}`], ['GET', `/api/boards/${b.id}/view`], ['GET', `/api/boards/${b.id}/export`],
       ['GET', `/api/cards/${card.id}`], ['POST', `/api/cards/${card.id}/comments`], ['GET', `/api/activity?board=${b.id}`],
-      ['PUT', `/api/boards/${b.id}/password`], ['DELETE', `/api/boards/${b.id}?confirm=1`]]) {
+      ['PUT', `/api/boards/${b.id}/password`], ['DELETE', `/api/boards/${b.id}`]]) {
       const r = await call(method, url, method === 'GET' ? undefined : { body: 'x' });
       assert.equal(r.status, 423, `${method} ${url}`);
       assert.equal(r.body.error, 'locked');

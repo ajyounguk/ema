@@ -11,6 +11,23 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   browser over CDP; written as a throwaway three times, 20-21 Dec): one command to retake `docs/screenshots/` from the
   demo seed.
 
+- **Review (21 Dec, from film-tv): board history and rollback are too fine-grained; rethink or drop.** Every single
+  UI edit is its own version and rollback point (one real board: 78 versions in 3 days; dragging one field up four slots
+  = four versions; a rename and its undo = two). The list is noise and picking a point is guesswork. Options to weigh:
+  (a) group changes into one entry per sitting (same actor, gap under ~10 min, or one MCP call batch), rollback only
+  to those; (b) collapse no-ops and moves (a rename undone, a field moved several times nets to one); (c) drop
+  rollback from the UI and keep a plain history log, with recovery from an export once `import_board` lands (MCP
+  `rollback_board` could go too; film-tv's `CLAUDE.md` names it as the undo for config changes, so tell it). Also
+  stale: the History help text still says rollback restores "labels" (gone in 0.11).
+
+- **UI (21 Dec, from film-tv): Fields settings are too busy.** Every field shows everything at once (name, type,
+  Required, On card, arrows, Retire, and for selects the options box and colour swatches on their own rows), so with
+  13 fields it's hard to tell which options and colours belong to which field. Ideas, mock up first: one compact row
+  per field (grip, name, type badge, small summary such as "On card · 8 options" and its colour dot), collapsed by
+  default; click to open that field's editor (options, colour, Required, On card, Retire), one open at a time; each
+  field visibly its own block (border or tint) so nothing floats between rows; Retire into the open editor or a ⋯ menu.
+  Fits the settings sidebar item below (Fields as its own section). Drag to reorder from the item further down.
+
 - **Next, own branch (21 Dec): split `src/core.js` into modules.** At 1,309 lines it's
   the one file that has outgrown itself (everything else is under 420). A pure move, no behaviour change: `src/core/`
   with shared helpers (errors, validation, statements, log), boards + stages + lanes, fields, config history and
@@ -45,6 +62,10 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   ([design.md](design.md) → Export). Settle first: new board vs into an existing one, cards matched on external id
   (cards without one: added, or skipped?), what happens to fields and stages the target lacks, comments and their
   actors, a dry run that says what would change. Design it against real exports.
+- **Nice to have (UI, 21 Dec, from film-tv): drag and drop to reorder stages and lanes** in board settings (a grip at
+  the row's left), keeping the up/down arrows for keyboard and phone. Fields too (same arrow rows; see the Fields
+  settings item).
+  One drop = one config version (ties in with the history/rollback review above: today a move of four slots is four).
 - **Small, from M1 (18 Dec):** dragging works with a mouse only (on a phone, move a card with the stage/lane pickers in
   its panel); no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
 

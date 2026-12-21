@@ -11,7 +11,7 @@ const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 // The REST API is the UI's private API: not a contract, free to change. Outside clients use MCP (/mcp).
 // Every call needs a login session (a cookie), except /api/auth and its login and setup; the actor is
 // { client: "ui", userId }. A board with a password is refused (423 locked) until the session unlocks it.
-const STATUS = { invalid: 400, login: 401, not_found: 404, conflict: 409, locked: 423, wait: 429 };
+const STATUS = { invalid: 400, login: 401, forbidden: 403, not_found: 404, conflict: 409, locked: 423, wait: 429 };
 const COOKIE = 'ema_session';
 
 export function createApp({ core, guard = createGuard() }) {
@@ -85,8 +85,21 @@ export function createApp({ core, guard = createGuard() }) {
   });
   const A = (req) => req.actor;
 
+  // The login password asked again inside a session. Wrong guesses are counted per user, across every route that asks.
+  async function checkLogin(req, password, error) {
+    const key = `password:${req.session.userId}`;
+    const wait = guard.blocked(key);
+    if (wait) throw waitError(wait);
+    if (!core.checkLoginPassword(req.session.userId, password)) {
+      await guard.failed(key);
+      throw error;
+    }
+    guard.succeeded(key);
+  }
+
   // A new password ends every session of the user, this one included; this browser gets a new one.
-  api.post('/auth/password', (req, res) => {
+  api.post('/auth/password', async (req, res) => {
+    await checkLogin(req, req.body?.current, new CoreError('invalid', 'the current password is wrong'));
     const s = core.changePassword(req.session.userId, req.body ?? {}, { agent: agentOf(req) });
     guard.endSession(req.session.id);
     setCookie(res, s.secret);
@@ -149,7 +162,12 @@ export function createApp({ core, guard = createGuard() }) {
   api.patch('/boards/:board', (req, res) => res.json(core.updateBoard(A(req), B(req), req.body)));
   api.post('/boards/:board/archive', (req, res) => res.json(core.archiveBoard(A(req), B(req))));
   api.post('/boards/:board/restore', (req, res) => res.json(core.restoreBoard(A(req), B(req))));
-  api.delete('/boards/:board', (req, res) => res.json(core.deleteBoard(A(req), B(req), { confirm: confirm(req) })));
+  // Deleting a board needs the user's login password, so a session cookie alone can't do it.
+  api.delete('/boards/:board', async (req, res) => {
+    const board = B(req);
+    await checkLogin(req, req.body?.password, new CoreError('forbidden', 'wrong password: the board was not deleted'));
+    res.json(core.deleteBoard(A(req), board, { confirm: true }));
+  });
   api.get('/boards/:board/view', (req, res) => res.json(core.boardView(A(req), B(req))));
   // A download: ?cards=0 for the setup only (a template).
   api.get('/boards/:board/export', (req, res) => {
