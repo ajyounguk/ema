@@ -48,7 +48,8 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   **Phone:** as BirdNET-Go does it, the sidebar is hidden behind a burger menu at the left of the top bar, beside the
   page title, and slides in over the page; the folded rail is desktop only. For Ema: Board → General (name, purpose,
   rules, card size, labels), Stages, Lanes, Fields, Archived cards (moved off the board header, 21 Dec), Export, Password, History, Archive & delete; App → Account, Tokens. Mock
-  it up first. Keep deep links (`#/b/3/settings/fields`).
+  it up first. Keep deep links (`#/b/3/settings/fields`). One entry point since 21 Dec: the cog at the right of the top bar (board
+  settings on a board, app settings elsewhere); the sidebar's nav then picks board or app settings.
 
 - **From the data model review (19 Dec):**
   - `list_cards` can't filter by a field's value (e.g. a select or a date before X); clients page through all cards.

@@ -90,9 +90,16 @@ function topBar() {
   return `<header class="top">
     <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span>Ema<span class="stage"
       title="Alpha: everything is subject to change, and upgrades won't be backwards compatible until the beta">alpha</span></a>
-    <a class="toplink" href="#/settings" title="Settings: your account and MCP tokens">${I.user}<span class="label">${esc(state.auth?.login ?? 'Settings')}</span></a>
+    <a class="toplink" href="#/settings" title="Your account and MCP tokens">${I.user}<span class="label">${esc(state.auth?.login ?? 'Account')}</span></a>
     <button class="toplink" id="theme" title="Light / dark">${I.moon}<span class="label">Light / dark</span></button>
+    ${settingsLink()}
   </header>`;
+}
+// The one settings cog: a board's settings on a board, the app's elsewhere (until settings get their own menu).
+function settingsLink() {
+  const id = state.route?.board;
+  const [href, what] = id ? [`#/b/${id}/settings`, 'Board settings'] : ['#/settings', 'Settings: your account and MCP tokens'];
+  return `<a class="toplink" href="${href}" title="${what}" aria-label="${what}">${I.gear}</a>`;
 }
 // The page frame for non-board pages: top bar, a title row, and an empty main area returned to the caller.
 export function shell(title, boardId) {
@@ -272,7 +279,6 @@ function renderBoard() {
         <div class="viewpick" role="group" aria-label="View" title="Cards, or one line per card (L), in this browser">View:<button data-view="cards" aria-pressed="${!list}">Cards</button><button data-view="list" aria-pressed="${list}">List</button></div>
         <label class="filter">${I.search}<input type="search" placeholder="Filter" aria-label="Filter cards" value="${esc(state.filter)}"></label>
         ${board.locked ? `<button class="btn" id="lock" title="Lock this board in this browser now">${I.lock} Lock</button>` : ''}
-        <a class="btn square" href="#/b/${board.id}/settings" title="Board settings" aria-label="Board settings">${I.gear}</a>
       </div>
     </div>
     <main class="main"><div class="board size-${board.cardSize}${list ? ' list' : ''}${board.lanes.length ? ' has-lanes' : ''}" style="--ncols:${stages.length}">

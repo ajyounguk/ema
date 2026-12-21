@@ -47,7 +47,6 @@ code { font-family: var(--mono); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 .btn.danger { color: var(--danger); }
 .btn.small { height: 26px; padding: 0 8px; font-size: 12px; }
-.btn.square { width: 30px; padding: 0; justify-content: center; }
 .btn:disabled { opacity: .5; cursor: default; }
 .iconbtn { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 1px solid transparent; border-radius: var(--r); background: none; color: var(--muted); }
 .iconbtn:hover { background: var(--hover); color: var(--text); }

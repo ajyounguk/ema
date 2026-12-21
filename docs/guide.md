@@ -45,8 +45,8 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
   - The **Lane** filter (on a board with two or more lanes; it takes the board's lane label) shows **All** lanes or just one; **[** and **]** step through them. It lasts until you leave the tab.
   - **View: Cards | List** (or **L**): List shows one line per card, the title and the first field on the face; Cards
     shows them at the board's card size (Settings). Remembered in this browser.
-- **Light / dark** at the top right switches the theme (remembered per browser). Your login name next to it opens the
-  **app settings**: your account and the MCP tokens.
+- **Top bar:** your login name opens the **app settings** (your account and the MCP tokens); **Light / dark** switches
+  the theme (remembered per browser); the **cog** opens the board's settings on a board, and the app settings elsewhere.
 
 ## Cards
 
@@ -78,7 +78,7 @@ bin icon deletes a card for good, after a confirm.
 
 ## Setting up a board
 
-**Settings** (the cog at the top right of a board) holds the whole setup.
+**Settings** (the cog at the right of the top bar, when you're on a board) holds the whole setup.
 
 ![Board settings: name, purpose, rules, card size and the stage and lane names, then the stages with their done flags](screenshots/settings.png)
 
