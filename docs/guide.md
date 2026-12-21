@@ -46,7 +46,8 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
   - **View: Cards | List** (or **L**): List shows one line per card, the title and the first field on the face; Cards
     shows them at the board's card size (Settings). Remembered in this browser.
 - **Top bar:** your login name opens the **app settings** (your account and the MCP tokens); **Light / dark** switches
-  the theme (remembered per browser); the **cog** opens the board's settings on a board, and the app settings elsewhere.
+  the theme (remembered per browser); the **cog** opens the board's settings on a board, and the app settings elsewhere. Each settings page links to the
+  other (**App settings**; **Board settings** for the board you came from).
 
 ## Cards
 

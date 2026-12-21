@@ -29,7 +29,8 @@ const colourPicker = (f) => {
 export async function renderSettings(boardId, keepScroll = false) {
   const scroll = keepScroll ? $('.main')?.scrollTop : 0;
   const [b, history] = await Promise.all([api('GET', `boards/${boardId}`), api('GET', `boards/${boardId}/config`)]);
-  const main = shell(b.name, b.id);
+  state.lastBoard = b.id;
+  const main = shell(b.name, b.id, { links: '<a class="btn" href="#/settings">App settings</a>' });
   const updown = (i, n) => `<button class="iconbtn" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Move up">${I.up}</button>
     <button class="iconbtn" data-act="down" ${i === n - 1 ? 'disabled' : ''} aria-label="Move down">${I.down}</button>`;
   const latest = history[0]?.version;
