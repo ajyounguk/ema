@@ -26,7 +26,7 @@ Rule of thumb: if a card changes it often, it's a stage. If it changes rarely, i
 or filter on, make it a select field.
 
 A board can name its stages and lanes in its own words, say "Status" and "Trip". The card panel uses those
-names, and so does an AI client reading the board.
+names, and so does an MCP client reading the board.
 
 ![A findings board in the dark theme: Warnings, Info and Recommendations lanes, each repeating the stage titles](screenshots/findings-dark.png)
 
@@ -39,8 +39,8 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
   plus **New board** and **Archived boards**.
 - **New board** asks for a name, a one-line purpose, and the stages and (optionally) lanes, one per line. A last stage
   called Done is marked as done. Fields and rules come later, in Settings.
-- A board's **purpose** shows under its title (two lines at most; hover for the rest). The **rules for clients**
-  are for AI clients, not people, so they live in Settings rather than on the board.
+- A board's **purpose** shows under its title (two lines at most; hover for the rest). The **rules for MCP clients**
+  are for MCP clients, not people, so they live in Settings rather than on the board.
 - **View controls** (board header), per board and only for you:
   - The **Lane** filter (on a board with two or more lanes; it takes the board's lane label) shows **All** lanes or just one; **[** and **]** step through them. It lasts until you leave the tab.
   - **View: Cards | List** (or **L**): List shows one line per card, the title and the first field on the face; Cards
@@ -61,13 +61,13 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
 ![The new-card panel on a tasks board: title, stage and the board's fields, with Add card and Cancel](screenshots/new-card.png)
 
 In the panel you can edit the title, stage and lane, every field, the description (Markdown) and the **external id**.
-The external id is a client's own key for the card (an issue key, a finding id): a client that sends the same key again
+The external id is an MCP client's own key for the card (an issue key, a finding id): an MCP client that sends the same key again
 updates this card instead of adding a duplicate. It's never shown on the card face (it's for MCP clients), but the filter matches it.
 
 ![The card panel for an issue: stage picker, fields, details, comments, Save and Archive](screenshots/card.png)
 
 - **Save.** Changes stay in the panel until you save; **Undo changes** puts them back.
-- **No silent overwrites.** If someone (or an AI client) changed the card since you opened it, Save is refused with a
+- **No silent overwrites.** If someone (or an MCP client) changed the card since you opened it, Save is refused with a
   **Reload it** banner.
 - **Comments** post straight away and show who wrote them. The panel also lists the card's activity.
 - **Esc** closes the panel, asking first if you have unsaved changes.
@@ -83,7 +83,7 @@ bin icon deletes a card for good, after a confirm.
 ![Board settings for an issues board: name, purpose, rules, card size and the lane name, then the stages with their done flags and colour swatches](screenshots/settings.png)
 
 - **Board:** name, purpose, rules, card size, and the names for its stages and lanes. The purpose and rules are what
-  an AI client reads first. **Card size** is the same for everyone (each browser can still switch **View** to **List**):
+  an MCP client reads first. **Card size** is the same for everyone (each browser can still switch **View** to **List**):
   - small: compact cards;
   - medium: a bigger picture and wider stages;
   - large: the picture across the top of each card (a photo wall for a trip board).
@@ -103,7 +103,7 @@ bin icon deletes a card for good, after a confirm.
 - **Archive or delete:** an archived board moves to **Archived boards**, where you can restore it. Deleting a board
   asks you to type its name.
 
-Every change, by hand or by a client, goes into the activity log with who made it.
+Every change, by hand or by an MCP client, goes into the activity log with who made it.
 
 ## Fields
 

@@ -12,14 +12,14 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   script again: the third time, so the repo's screenshot script is worth doing).
 
 - **Built 21 Dec on branch `stage-colours` (0.10.0, migration 011; 011 rehearsed on a copy of the live DB 21 Dec, passed;
-  still to do: release, deploy; moved ahead of always-one-lane): a colour per stage** (Andrew, after Jira's board, where
+  still to do: release, deploy; moved ahead of always-one-lane): a colour per stage** (after Jira's board, where
   each status title has its own colour). Picked per stage in Settings → Stages with the same swatch row as fields
   (grey = none, the default, plus the 6 field colours); shown as the stage title in that colour, a bar along the top and
-  a faint wash behind the stage (option 3, Andrew 21 Dec; uncoloured stages get a grey bar) (stage panels: `stage-panels` branch), in every lane.
+  a faint wash behind the stage (option 3, picked 21 Dec; uncoloured stages get a grey bar) (stage panels: `stage-panels` branch), in every lane.
   Part of the setup: a migration (`011-…`; always-one-lane renumbers to 012), versioned and
   rolled back, in `get_board`, exports and `add_/update_stage` over MCP (`colour` 1-6 or none). Rehearse on a copy of
   the live DB like every schema change.
-- **Then, own branch after `stage-colours` merges (20 Dec): a board always has at least one lane.** Andrew found
+- **Then, own branch after `stage-colours` merges (20 Dec): a board always has at least one lane.** Found
   "no lanes" confusing in use: adding the first lane silently pulls every card into it, and a new lane lands far down
   the page under it. Agreed: every board has one lane or more; **while there's only one, its header is hidden** (the
   board looks as a lane-less one does today); a second lane is a new empty band, nothing moves, and the first lane's
@@ -27,7 +27,7 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   lane-less board gets a "Main" lane holding its cards, and `card.lane_id` becomes NOT NULL (table rebuild);
   rehearse on a copy of the live DB. Drops the null-lane cases in the core, REST (`lane=none`), MCP, export and UI.
   MCP: `lane` stays optional on `create_card` (first lane), `create_board` makes "Main" when given no lanes. The
-  lead-select stripe applies on a one-lane board, lane colours from two lanes. Update design.md (lanes were optional) and film-tv's notes if its board has no lanes.
+  lead-select stripe applies on a one-lane board, lane colours from two lanes. Update design.md (lanes were optional) and the MCP clients' notes if a board has no lanes.
 - **Then, own branch after `always-one-lane` merges (21 Dec): split `src/core.js` into modules.** At 1,309 lines it's
   the one file that has outgrown itself (everything else is under 420). A pure move, no behaviour change: `src/core/`
   with shared helpers (errors, validation, statements, log), boards + stages + lanes, fields, config history and

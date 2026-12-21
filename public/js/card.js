@@ -137,7 +137,7 @@ function render() {
       </div>
       <div class="dfields">
         ${live().map((f) => `<label class="${f.required ? 'req' : ''}" for="f${f.id}">${esc(f.name)}</label><div>${input(f, c.fields[f.id])}</div>`).join('')}
-        <label>External id</label><div><input class="input" name="externalId" value="${esc(c.externalId ?? '')}" placeholder="optional: a client's own key" style="font-family:var(--mono)"></div>
+        <label>External id</label><div><input class="input" name="externalId" value="${esc(c.externalId ?? '')}" placeholder="optional: an MCP client's own key" style="font-family:var(--mono)"></div>
         ${retiredWithValues.map((f) => `<label class="muted">${esc(f.name)} (retired)</label><div class="muted">${esc(show(f, c.fields[f.id]))}</div>`).join('')}
       </div>
       <h4>Description ${editingDesc ? '' : '<button class="btn small" data-act="edit-desc">Edit</button>'}</h4>

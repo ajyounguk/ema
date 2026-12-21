@@ -37,7 +37,7 @@ export async function renderSettings(boardId, keepScroll = false) {
   main.innerHTML = `<div class="page">
     <section>
       <h2>Board</h2>
-      <p class="hint">The purpose and rules are what an AI client reads first, before it adds or changes cards.</p>
+      <p class="hint">The purpose and rules are what an MCP client reads first, before it adds or changes cards.</p>
       <form class="form" id="board-form">
         <label>Name<input class="input" name="name" value="${esc(b.name)}" maxlength="80" required></label>
         <label>Purpose<input class="input" name="purpose" value="${esc(b.purpose)}" maxlength="500" placeholder="One or two lines: what this board is for"></label>
@@ -53,7 +53,7 @@ export async function renderSettings(boardId, keepScroll = false) {
 
     <section data-kind="stages">
       <h2>Stages${b.stageLabel ? ` <span class="muted">(${esc(b.stageLabel)})</span>` : ''}</h2>
-      <p class="hint">The states a card moves through, left to right: moving a card is a step from one to the next. Mark the finishing ones as done: that tells AI clients which stages finish a card. A colour shows on the stage's title, as a bar across its top and as a faint wash behind it.</p>
+      <p class="hint">The states a card moves through, left to right: moving a card is a step from one to the next. Mark the finishing ones as done: that tells MCP clients which stages finish a card. A colour shows on the stage's title, as a bar across its top and as a faint wash behind it.</p>
       <ul class="items">${b.stages.map((x, i) => `<li data-id="${x.id}">
         <input class="input" value="${esc(x.name)}" maxlength="60" aria-label="Stage name">
         <label class="check small"><input type="checkbox" data-act="done"${x.done ? ' checked' : ''}> Done</label>
@@ -119,7 +119,7 @@ export async function renderSettings(boardId, keepScroll = false) {
     <section>
       <h2>Password</h2>
       <p class="hint">${b.locked ? 'This board has a password: each browser needs it once (after logging in), and locks it again after 30 minutes unused.' : 'Optional: a password that keeps this board shut inside a logged-in browser, e.g. on a shared screen.'}
-        MCP tokens aren't affected: give a client the board, or not, in its token. Over plain HTTP this keeps out casual eyes; it isn't strong security.</p>
+        MCP tokens aren't affected: give an MCP client the board, or not, in its token. Over plain HTTP this keeps out casual eyes; it isn't strong security.</p>
       <form class="addrow" id="board-password">
         <input class="input" type="password" name="password" minlength="4" required placeholder="${b.locked ? 'New password' : 'Password (at least 4 characters)'}" autocomplete="new-password">
         <button class="btn">${b.locked ? 'Change password' : 'Set password'}</button>
