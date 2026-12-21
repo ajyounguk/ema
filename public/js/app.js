@@ -7,7 +7,7 @@ import { renderLogin, renderUnlock, renderAppSettings } from './auth.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
-export const state = { auth: null, boards: [], view: null, route: {}, filter: '', lane: {}, extra: {} };
+export const state = { auth: null, boards: [], view: null, route: {}, filter: '', lane: {}, lastBoard: null, extra: {} };
 
 // ---------- theme ----------
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
@@ -52,7 +52,11 @@ async function route() {
       return renderEmpty();
     }
     if (r.page === 'archived') return renderArchivedBoards(shell('Archived boards'));
-    if (r.page === 'app-settings') { closeCard(); state.view = null; lastKey = ''; return renderAppSettings(shell('Settings'), state.auth); }
+    if (r.page === 'app-settings') {
+      closeCard(); state.view = null; lastKey = '';
+      const last = state.boards.find((b) => b.id === state.lastBoard); // a way back to the board settings you came from
+      return renderAppSettings(shell('Settings', null, { links: last ? `<a class="btn" href="#/b/${last.id}/settings">Board settings: ${esc(last.name)}</a>` : '' }), state.auth);
+    }
     store.set('ema-board', String(r.board));
     const listed = state.boards.find((b) => b.id === r.board);
     if (listed?.locked && !listed.unlocked) return unlockFirst(listed);
@@ -102,10 +106,10 @@ function settingsLink() {
   return `<a class="toplink" href="${href}" title="${what}" aria-label="${what}">${I.gear}</a>`;
 }
 // The page frame for non-board pages: top bar, a title row, and an empty main area returned to the caller.
-export function shell(title, boardId) {
+export function shell(title, boardId, { links = '' } = {}) {
   app.innerHTML = `<div class="app">${topBar()}
     <div class="bhead"><div class="btitle">${switcher(boardId, title)}</div>
-      ${boardId ? `<div class="bactions"><a class="btn" href="${boardHash(boardId)}">Back to the board</a></div>` : ''}</div>
+      ${boardId || links ? `<div class="bactions">${links}${boardId ? `<a class="btn" href="${boardHash(boardId)}">Back to the board</a>` : ''}</div>` : ''}</div>
     <main class="main"></main></div>`;
   wireFrame();
   return $('.main');
@@ -240,6 +244,7 @@ function cardHtml(board, card, stripe) {
 
 function renderBoard() {
   const { board, cells } = state.view;
+  state.lastBoard = board.id;
   const stripe = stripeFor(board);
   const stages = board.stages;
   const lanes = board.lanes.length ? board.lanes : [null];
