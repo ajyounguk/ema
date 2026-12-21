@@ -5,6 +5,8 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
+- **First: release 0.12.0** (on a branch, 21 Dec): bump the version, retake `settings.png` and `fields.png`, date the
+  changelog entry. No migration.
 - **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested); they can
   also set `colour_mode` / `field_colour` (0.9.0) and stage colours (0.10.0); from 0.11 there are no stage/lane labels
   (film-tv set the lane label "Kind") and every board has a lane. A screenshot script in the repo (headless
