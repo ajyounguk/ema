@@ -11,22 +11,11 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   browser over CDP; written as a throwaway three times, 20-21 Dec): one command to retake `docs/screenshots/` from the
   demo seed.
 
-- **Next, own branch (20 Dec): a board always has at least one lane.** Built on `always-one-lane` (21 Dec, with the
-  stage and lane labels dropped, same migration 012; 73 tests pass): still to do: try it in the browser, rehearse 012
-  on a copy of the live DB, retake screenshots, release 0.11.0. Found
-  "no lanes" confusing in use: adding the first lane silently pulls every card into it, and a new lane lands far down
-  the page under it. Agreed: every board has one lane or more; **while there's only one, its header is hidden** (the
-  board looks as a lane-less one does today); a second lane is a new empty band, nothing moves, and the first lane's
-  header appears (default name "Main", renamable). Removing the last lane is refused. Migration `012-…`: each
-  lane-less board gets a "Main" lane holding its cards, and `card.lane_id` becomes NOT NULL (table rebuild);
-  rehearse on a copy of the live DB. Drops the null-lane cases in the core, REST (`lane=none`), MCP, export and UI.
-  MCP: `lane` stays optional on `create_card` (first lane), `create_board` makes "Main" when given no lanes. The
-  lead-select stripe applies on a one-lane board, lane colours from two lanes. Update design.md (lanes were optional) and the MCP clients' notes if a board has no lanes.
-- **Then, own branch after `always-one-lane` merges (21 Dec): split `src/core.js` into modules.** At 1,309 lines it's
+- **Next, own branch (21 Dec): split `src/core.js` into modules.** At 1,309 lines it's
   the one file that has outgrown itself (everything else is under 420). A pure move, no behaviour change: `src/core/`
   with shared helpers (errors, validation, statements, log), boards + stages + lanes, fields, config history and
   rollback, cards, export, auth (tokens, login, board passwords), and `index.js` composing `createCore()`. REST, MCP and
-  the tests stay as they are and prove it. After always-one-lane because its stash is written against the single file.
+  the tests stay as they are and prove it.
 - **Then, own branch (20 Dec): browser tests** (Playwright, a dev dependency; Chromium download locally and in CI).
   Today's UI bugs (lead select ignoring its colour, Grey doing nothing on it, quick add always failing on a board with
   a required field) passed all the core/REST/MCP tests because nothing runs the browser. Start with a few journeys
