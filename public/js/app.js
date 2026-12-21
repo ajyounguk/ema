@@ -7,7 +7,7 @@ import { renderLogin, renderUnlock, renderAppSettings } from './auth.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
-export const state = { auth: null, boards: [], view: null, route: {}, filter: '', extra: {} };
+export const state = { auth: null, boards: [], view: null, route: {}, filter: '', lane: {}, extra: {} };
 
 // ---------- theme ----------
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
@@ -90,9 +90,16 @@ function topBar() {
   return `<header class="top">
     <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span>Ema<span class="stage"
       title="Alpha: everything is subject to change, and upgrades won't be backwards compatible until the beta">alpha</span></a>
-    <a class="toplink" href="#/settings" title="Settings: your account and MCP tokens">${I.user}<span class="label">${esc(state.auth?.login ?? 'Settings')}</span></a>
+    <a class="toplink" href="#/settings" title="Your account and MCP tokens">${I.user}<span class="label">${esc(state.auth?.login ?? 'Account')}</span></a>
     <button class="toplink" id="theme" title="Light / dark">${I.moon}<span class="label">Light / dark</span></button>
+    ${settingsLink()}
   </header>`;
+}
+// The one settings cog: a board's settings on a board, the app's elsewhere (until settings get their own menu).
+function settingsLink() {
+  const id = state.route?.board;
+  const [href, what] = id ? [`#/b/${id}/settings`, 'Board settings'] : ['#/settings', 'Settings: your account and MCP tokens'];
+  return `<a class="toplink" href="${href}" title="${what}" aria-label="${what}">${I.gear}</a>`;
 }
 // The page frame for non-board pages: top bar, a title row, and an empty main area returned to the caller.
 export function shell(title, boardId) {
@@ -232,28 +239,27 @@ function cardHtml(board, card, stripe) {
 }
 
 function renderBoard() {
-  const { board, cells, archivedCards } = state.view;
+  const { board, cells } = state.view;
   const stripe = stripeFor(board);
   const stages = board.stages;
   const lanes = board.lanes.length ? board.lanes : [null];
+  const shown = board.lanes.some((l) => l.id === state.lane[board.id]) ? state.lane[board.id] : null; // lane filter, this tab only
   const byKey = new Map(cells.map((c) => [cellKey(c.stageId, c.laneId), c]));
   const list = store.get(`ema-list-${board.id}`) === '1';
-  const showXid = store.get(`ema-xid-${board.id}`) === '1';
-  const hasXid = cells.some((c) => c.cards.some((x) => x.externalId));
   const stageTotal = (stageId) => cells.filter((c) => c.stageId === stageId).reduce((n, c) => n + c.total, 0);
-  const head = (stage, laneId, n) => `<div class="colhead${stage.done ? ' done' : ''}"><span class="cname" title="${esc(stage.name)}">${esc(stage.name)}</span><span class="n">${n}</span>
-    <button class="iconbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="top" title="Add a card">${I.plus}</button></div>`;
+  const head = (stage, laneId, n) => `<div class="colhead${stage.done ? ' done' : ''}${stage.colour ? ' tinted' : ''}"${stage.colour ? ` style="--stage:var(--c${stage.colour})"` : ''}><span class="cname" title="${esc(stage.name)}">${esc(stage.name)}</span><span class="n">${n}</span>
+    <button class="iconbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="top" title="Add a card to ${esc(stage.name)}" aria-label="Add a card to ${esc(stage.name)}">${I.plus}</button></div>`;
 
   const lanesHtml = lanes.map((lane, li) => {
     const laneId = lane?.id ?? null;
+    if (shown && laneId !== shown) return '';
     const cellsHtml = stages.map((stage) => {
       const cell = byKey.get(cellKey(stage.id, laneId)) ?? { cards: [], total: 0 };
       const left = cell.total - cell.cards.length;
-      return `<div class="cell${stage.done ? ' done' : ''}" data-stage="${stage.id}" data-lane="${laneId ?? ''}">
+      return `<div class="cell${stage.done ? ' done' : ''}${stage.colour ? ' tinted' : ''}"${stage.colour ? ` style="--stage:var(--c${stage.colour})"` : ''} data-stage="${stage.id}" data-lane="${laneId ?? ''}">
         ${cell.cards.map((c) => cardHtml(board, c, stripe)).join('')}
-        ${!cell.total && (stage.done || li > 0) ? '<p class="nocards">No cards</p>' : ''}
+        ${!cell.total ? '<p class="nocards">No cards</p>' : ''}
         ${left > 0 ? `<button class="cellbtn more" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-offset="${cell.cards.length}">Show ${Math.min(25, left)} more (${left} left)</button>` : ''}
-        ${!stage.done && li === 0 ? `<button class="cellbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="end">${I.plus} Add a card</button>` : ''}
       </div>`;
     }).join('');
     if (!lane) return `<section class="lane"><div class="cells">${cellsHtml}</div></section>`;
@@ -269,16 +275,13 @@ function renderBoard() {
     <div class="bhead">
       <div class="btitle">${switcher(board.id, board.name)}${board.purpose ? `<p class="purpose" title="${esc(board.purpose)}">${esc(board.purpose)}</p>` : ''}</div>
       <div class="bactions">
-        ${board.lanes.length > 1 ? `<select class="select lanejump" aria-label="Jump to a lane" title="Jump to a lane ( [ and ] )"><option value="">Lane…</option>${board.lanes.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select>` : ''}
-        <button class="btn listbtn" aria-pressed="${list}" title="One line per card (L), in this browser">List</button>
-        ${hasXid ? `<button class="btn xidbtn" aria-pressed="${showXid}" title="Show each card's external id (in this browser)">IDs</button>` : ''}
+        ${board.lanes.length > 1 ? `<label class="lanepick" title="Show one ${esc(board.laneLabel || 'lane')} or all ( [ and ] )">${esc(board.laneLabel || 'Lane')}:<select class="lanejump"><option value="">All</option>${board.lanes.map((l) => `<option value="${l.id}"${l.id === shown ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>` : ''}
+        <div class="viewpick" role="group" aria-label="View" title="Cards, or one line per card (L), in this browser">View:<button data-view="cards" aria-pressed="${!list}">Cards</button><button data-view="list" aria-pressed="${list}">List</button></div>
         <label class="filter">${I.search}<input type="search" placeholder="Filter" aria-label="Filter cards" value="${esc(state.filter)}"></label>
         ${board.locked ? `<button class="btn" id="lock" title="Lock this board in this browser now">${I.lock} Lock</button>` : ''}
-        <a class="btn" href="#/b/${board.id}/archive">Archive${archivedCards ? ` <span class="muted">${archivedCards}</span>` : ''}</a>
-        <a class="btn" href="#/b/${board.id}/settings">Settings</a>
       </div>
     </div>
-    <main class="main"><div class="board size-${board.cardSize}${list ? ' list' : ''}${showXid ? ' show-xid' : ''}${board.lanes.length ? ' has-lanes' : ''}" style="--ncols:${stages.length}">
+    <main class="main"><div class="board size-${board.cardSize}${list ? ' list' : ''}${board.lanes.length ? ' has-lanes' : ''}" style="--ncols:${stages.length}">
       ${board.lanes.length ? '' : `<div class="colheads">${stages.map((c) => head(c, null, stageTotal(c.id))).join('')}</div>`}
       ${lanesHtml}
     </div></main></div>`;
@@ -296,17 +299,8 @@ function wireBoard() {
   filter.oninput = () => { state.filter = filter.value; applyFilter(); };
   applyFilter();
   const jump = $('.lanejump');
-  if (jump) jump.onchange = () => { if (jump.value) jumpToLane(jump.value); jump.value = ''; };
-  $('.listbtn').onclick = toggleList;
-  const xid = $('.xidbtn');
-  if (xid) {
-    xid.onclick = () => {
-      const on = !board.classList.contains('show-xid');
-      board.classList.toggle('show-xid', on);
-      xid.setAttribute('aria-pressed', String(on));
-      store.set(`ema-xid-${state.view.board.id}`, on ? '1' : '');
-    };
-  }
+  if (jump) jump.onchange = () => setLane(jump.value ? Number(jump.value) : null);
+  document.querySelectorAll('.viewpick button').forEach((b) => { b.onclick = () => setList(b.dataset.view === 'list'); });
   const lock = $('#lock');
   if (lock) {
     lock.onclick = async () => {
@@ -343,28 +337,24 @@ function wireBoard() {
   wireDrag(board);
 }
 
-// ---------- view choices kept in this browser: list (one line per card) or the board's card size, lane jumps ----------
-function toggleList() {
-  const el = $('.board');
-  const on = !el.classList.contains('list');
-  el.classList.toggle('list', on);
-  $('.listbtn').setAttribute('aria-pressed', String(on));
+// ---------- view choices kept in this browser: list (one line per card) or the board's card size; the lane filter (this tab) ----------
+function setList(on) {
+  $('.board').classList.toggle('list', on);
+  document.querySelectorAll('.viewpick button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.view === 'list') === on)));
   store.set(`ema-list-${state.view.board.id}`, on ? '1' : '');
 }
-function jumpToLane(id) {
-  const lane = $(`.lane[data-lane="${id}"]`);
-  const main = $('.main');
-  if (lane && main) main.scrollTo({ top: main.scrollTop + lane.getBoundingClientRect().top - main.getBoundingClientRect().top, behavior: 'smooth' });
+const toggleList = () => setList(!$('.board').classList.contains('list'));
+function setLane(id) {
+  state.lane[state.view.board.id] = id;
+  renderBoard();
+  $('.main')?.scrollTo({ top: 0 });
 }
-function stepLane(dir) {
-  const main = $('.main');
-  const lanes = [...document.querySelectorAll('.lane[data-lane]')];
-  if (!main || lanes.length < 2) return;
-  const top = main.getBoundingClientRect().top + 8;
-  let i = lanes.findLastIndex((l) => l.getBoundingClientRect().top <= top);
-  if (i < 0) i = 0;
-  const next = lanes[Math.min(lanes.length - 1, Math.max(0, i + dir))];
-  jumpToLane(next.dataset.lane);
+function stepLane(dir) { // [ and ] walk All → each lane
+  const ids = [null, ...state.view.board.lanes.map((l) => l.id)];
+  if (ids.length < 3) return;
+  const i = Math.max(0, ids.indexOf(state.lane[state.view.board.id] ?? null));
+  const next = ids[Math.min(ids.length - 1, Math.max(0, i + dir))];
+  if (next !== (state.lane[state.view.board.id] ?? null)) setLane(next);
 }
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || state.route.page !== 'board' || !$('.board')) return;

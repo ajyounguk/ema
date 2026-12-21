@@ -1,4 +1,4 @@
-// The Tokens page: named, scoped MCP tokens, one per client. The secret is shown once, right after creation.
+// The Tokens page: named, scoped MCP tokens, one per MCP client. The secret is shown once, right after creation.
 import { api, esc, I, when, toast, fail, dialog, confirmDialog } from './util.js';
 import { state } from './app.js';
 
@@ -28,7 +28,7 @@ export async function renderTokens(main) {
   main.innerHTML = `<div class="page">
     <section>
       <h2>Tokens in use</h2>
-      <p class="hint">One token per client (an assistant project, a scheduled job, a script). Its name signs everything it does
+      <p class="hint">One token per MCP client (an assistant project, a scheduled job, a script). Its name signs everything it does
         in the activity log. It sees only its boards and only the tools its access allows.</p>
       <ul class="items tokens">${tokens.length ? tokens.map((t) => `<li data-id="${t.id}">
         <span class="tname"><b>${esc(t.name)}</b> <span class="chip">${esc(t.access)}</span> <span class="small muted">…${esc(t.hint)}</span></span>
@@ -66,7 +66,7 @@ export async function renderTokens(main) {
     if (!li || !act) return;
     const t = tokens.find((x) => x.id === Number(li.dataset.id));
     if (act === 'revoke') {
-      if (!(await confirmDialog(`Revoke ${t.name}?`, 'The client using it stops working at once. You can make a new token with the same name.', 'Revoke'))) return;
+      if (!(await confirmDialog(`Revoke ${t.name}?`, 'The MCP client using it stops working at once. You can make a new token with the same name.', 'Revoke'))) return;
       try { await api('DELETE', `tokens/${t.id}`); toast(`${t.name} revoked`); renderTokens(main); } catch (err) { fail(err); }
     }
     if (act === 'edit') {

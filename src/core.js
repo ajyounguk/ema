@@ -110,7 +110,7 @@ export function createCore({ db, now = () => new Date() }) {
     activity: db.prepare(`INSERT INTO activity (at, actor, user_id, board_id, card_id, action, detail)
       VALUES (@at, @actor, @userId, @boardId, @cardId, @action, @detail)`),
     board: db.prepare('SELECT * FROM board WHERE id = ?'),
-    stages: db.prepare('SELECT id, name, position, done FROM stage WHERE board_id = ? ORDER BY position, id'),
+    stages: db.prepare('SELECT id, name, position, done, colour FROM stage WHERE board_id = ? ORDER BY position, id'),
     lanes: db.prepare('SELECT id, name, position FROM lane WHERE board_id = ? ORDER BY position, id'),
     fields: db.prepare('SELECT * FROM field WHERE board_id = ? ORDER BY position, id'),
     card: db.prepare('SELECT * FROM card WHERE id = ?'),
@@ -135,6 +135,12 @@ export function createCore({ db, now = () => new Date() }) {
       onFace: !!f.on_face, colourMode: f.colour_mode, fieldColour: f.field_colour ?? null, position: f.position, retired: !!f.retired_at,
     };
   }
+  // A stage's colour: 1-6 from the palette, or null / 0 / "none" for none.
+  function stageColour(v) {
+    if (v == null || v === 0 || v === 'none') return null;
+    if (!Number.isInteger(v) || v < 1 || v > PALETTE) throw invalid(`stage colour must be a palette colour from 1 to ${PALETTE}, or none`);
+    return v;
+  }
   function boardRow(boardId) {
     const b = q.board.get(Number(boardId));
     if (!b) throw notFound(`no board ${boardId}`);
@@ -147,7 +153,7 @@ export function createCore({ db, now = () => new Date() }) {
       stageLabel: b.stage_label, laneLabel: b.lane_label, locked: b.password_hash != null, archived: !!b.archived_at,
       createdAt: b.created_at, updatedAt: b.updated_at,
       configVersion: q.lastConfig.get(b.id).v ?? 0,
-      stages: q.stages.all(b.id).map((x) => ({ ...x, done: !!x.done })), lanes: q.lanes.all(b.id), fields: q.fields.all(b.id).map(fieldOut),
+      stages: q.stages.all(b.id).map((x) => ({ ...x, done: !!x.done, colour: x.colour ?? null })), lanes: q.lanes.all(b.id), fields: q.fields.all(b.id).map(fieldOut),
     };
   }
   // A snapshot of the board's setup after every config change, for rollback.
@@ -449,6 +455,7 @@ export function createCore({ db, now = () => new Date() }) {
       if (!Array.isArray(stageInput)) throw invalid('Stages must be a list of names');
       const stages = names(stageInput.map((x) => (x && typeof x === 'object' ? x.name : x)), 'Stages', { min: 1 });
       const doneStages = stageInput.map((x) => (x && typeof x === 'object' && x.done ? 1 : 0));
+      const stageColours = stageInput.map((x) => (x && typeof x === 'object' ? stageColour(x.colour) : null));
       const lanes = names(input.lanes ?? [], 'Lanes');
       const stageLabel = text(input.stageLabel, 'Stage label', { max: 40 });
       const laneLabel = text(input.laneLabel, 'Lane label', { max: 40 });
@@ -459,8 +466,8 @@ export function createCore({ db, now = () => new Date() }) {
         const position = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM board').get().p;
         const boardId = Number(db.prepare(`INSERT INTO board (name, purpose, rules, card_size, stage_label, lane_label, owner_id, position, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(name, purpose, rules, size, stageLabel, laneLabel, who(actor).userId, position, at, at).lastInsertRowid);
-        const st = db.prepare('INSERT INTO stage (board_id, name, position, done) VALUES (?, ?, ?, ?)');
-        stages.forEach((n, i) => st.run(boardId, n, i + 1, doneStages[i]));
+        const st = db.prepare('INSERT INTO stage (board_id, name, position, done, colour) VALUES (?, ?, ?, ?, ?)');
+        stages.forEach((n, i) => st.run(boardId, n, i + 1, doneStages[i], stageColours[i]));
         const ln = db.prepare('INSERT INTO lane (board_id, name, position) VALUES (?, ?, ?)');
         lanes.forEach((n, i) => ln.run(boardId, n, i + 1));
         const fld = db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, colour_mode, field_colour, position)
@@ -534,21 +541,22 @@ export function createCore({ db, now = () => new Date() }) {
 
     // ===== stages =====
     // The states a card moves through, left to right. At least one per board; "done" ones finish a card.
-    addStage(actor, boardId, { name, position, done } = {}) {
+    addStage(actor, boardId, { name, position, done, colour } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
       const n = text(name, 'Stage name', { required: true, max: 60 });
+      const c = stageColour(colour);
       const stages = q.stages.all(b.id);
       if (stages.some((x) => x.name.toLowerCase() === n.toLowerCase())) throw invalid(`there's already a stage called ${n}`);
       tx(() => {
-        const newId = Number(db.prepare('INSERT INTO stage (board_id, name, position, done) VALUES (?, ?, 0, ?)').run(b.id, n, done ? 1 : 0).lastInsertRowid);
+        const newId = Number(db.prepare('INSERT INTO stage (board_id, name, position, done, colour) VALUES (?, ?, 0, ?, ?)').run(b.id, n, done ? 1 : 0, c).lastInsertRowid);
         reorder('stage', b.id, newId, position ?? stages.length);
         configChanged(actor, b.id, { change: 'stage.added', name: n });
       })();
       return boardOut(b.id);
     },
 
-    updateStage(actor, boardId, stageId, { name, position, done } = {}) {
+    updateStage(actor, boardId, stageId, { name, position, done, colour } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
       const stage = item('stage', b.id, stageId);
@@ -563,6 +571,10 @@ export function createCore({ db, now = () => new Date() }) {
         if (done !== undefined && (done ? 1 : 0) !== stage.done) {
           db.prepare('UPDATE stage SET done = ? WHERE id = ?').run(done ? 1 : 0, stage.id);
           change.push(done ? 'marked done' : 'not done');
+        }
+        if (colour !== undefined) {
+          const c = stageColour(colour);
+          if (c !== (stage.colour ?? null)) { db.prepare('UPDATE stage SET colour = ? WHERE id = ?').run(c, stage.id); change.push(c ? `colour ${c}` : 'no colour'); }
         }
         if (change.length) configChanged(actor, b.id, { change: 'stage.updated', name: stage.name, what: change });
       })();
@@ -765,7 +777,7 @@ export function createCore({ db, now = () => new Date() }) {
           for (const x of list) {
             if (current.some((c) => c.id === x.id)) db.prepare(`UPDATE ${table} SET name = ?, position = ? WHERE id = ?`).run(x.name, x.position, x.id);
             else x.id = Number(db.prepare(`INSERT INTO ${table} (board_id, name, position) VALUES (?, ?, ?)`).run(b.id, x.name, x.position).lastInsertRowid);
-            if (table === 'stage') db.prepare('UPDATE stage SET done = ? WHERE id = ?').run(x.done ? 1 : 0, x.id);
+            if (table === 'stage') db.prepare('UPDATE stage SET done = ?, colour = ? WHERE id = ?').run(x.done ? 1 : 0, x.colour ?? null, x.id); // none before 0.10
           }
           renumber(table, b.id);
         }
@@ -1032,7 +1044,7 @@ export function createCore({ db, now = () => new Date() }) {
         board: {
           name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.cardSize, archived: b.archived || undefined,
           ...(b.stageLabel ? { stageLabel: b.stageLabel } : {}), ...(b.laneLabel ? { laneLabel: b.laneLabel } : {}),
-          stages: b.stages.map((x) => ({ name: x.name, ...(x.done ? { done: true } : {}) })),
+          stages: b.stages.map((x) => ({ name: x.name, ...(x.done ? { done: true } : {}), ...(x.colour ? { colour: x.colour } : {}) })),
           lanes: b.lanes.map((x) => x.name),
           fields: b.fields.map((f) => ({
             name: fieldName.get(String(f.id)), type: f.type, ...(f.options ? { options: f.options } : {}),

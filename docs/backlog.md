@@ -7,25 +7,32 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 
 - **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested). 0.9.0 (colour per field, new cards in the panel) released and deployed 20 Dec (migration
   010 rehearsed on a copy of the live DB first); film-tv can now set `colour_mode` / `field_colour`. 0.9.1 (stage
-  panels, UI only) and 0.9.2 (board view tidy, new demo data; UI only) released and deployed 20 Dec.
+  panels, UI only) and 0.9.2 (board view tidy, new demo data; UI only) released and deployed 20 Dec. 0.9.3 (board view
+  polish, UI only) and 0.10.0 (stage colours) released together 21 Dec; screenshots retaken (a throwaway CDP
+  script again: the third time, so the repo's screenshot script is worth doing).
 
-- **Do next, own branch after `colour-per-field` merges (20 Dec): a board always has at least one lane.** Andrew found
+- **Built 21 Dec on branch `stage-colours` (0.10.0, migration 011; 011 rehearsed on a copy of the live DB 21 Dec, passed;
+  still to do: release, deploy; moved ahead of always-one-lane): a colour per stage** (after Jira's board, where
+  each status title has its own colour). Picked per stage in Settings → Stages with the same swatch row as fields
+  (grey = none, the default, plus the 6 field colours); shown as the stage title in that colour, a bar along the top and
+  a faint wash behind the stage (option 3, picked 21 Dec; uncoloured stages get a grey bar) (stage panels: `stage-panels` branch), in every lane.
+  Part of the setup: a migration (`011-…`; always-one-lane renumbers to 012), versioned and
+  rolled back, in `get_board`, exports and `add_/update_stage` over MCP (`colour` 1-6 or none). Rehearse on a copy of
+  the live DB like every schema change.
+- **Then, own branch after `stage-colours` merges (20 Dec): a board always has at least one lane.** Found
   "no lanes" confusing in use: adding the first lane silently pulls every card into it, and a new lane lands far down
   the page under it. Agreed: every board has one lane or more; **while there's only one, its header is hidden** (the
   board looks as a lane-less one does today); a second lane is a new empty band, nothing moves, and the first lane's
-  header appears (default name "Main", renamable). Removing the last lane is refused. Migration `011-…`: each
+  header appears (default name "Main", renamable). Removing the last lane is refused. Migration `012-…`: each
   lane-less board gets a "Main" lane holding its cards, and `card.lane_id` becomes NOT NULL (table rebuild);
   rehearse on a copy of the live DB. Drops the null-lane cases in the core, REST (`lane=none`), MCP, export and UI.
   MCP: `lane` stays optional on `create_card` (first lane), `create_board` makes "Main" when given no lanes. The
-  lead-select stripe applies on a one-lane board, lane colours from two lanes. **Add a card** at the bottom of every
-  lane, not only the first. Update design.md (lanes were optional) and film-tv's notes if its board has no lanes.
-- **Then, own branch after `always-one-lane` merges (20 Dec): a colour per stage** (Andrew, after Jira's board, where
-  each status title has its own colour). Picked per stage in Settings → Stages with the same swatch row as fields
-  (grey = none, the default, plus the 6 field colours); shown as the stage title in that colour and a thin bar of it
-  along the top edge of the stage panel (stage panels: `stage-panels` branch), in every lane. Done stages keep their
-  quieter panel. Part of the setup: a migration (`012-…`, after lanes' 011; numbers can't have gaps), versioned and
-  rolled back, in `get_board`, exports and `add_/update_stage` over MCP (`colour` 1-6 or none). Rehearse on a copy of
-  the live DB like every schema change.
+  lead-select stripe applies on a one-lane board, lane colours from two lanes. Update design.md (lanes were optional) and the MCP clients' notes if a board has no lanes.
+- **Then, own branch after `always-one-lane` merges (21 Dec): split `src/core.js` into modules.** At 1,309 lines it's
+  the one file that has outgrown itself (everything else is under 420). A pure move, no behaviour change: `src/core/`
+  with shared helpers (errors, validation, statements, log), boards + stages + lanes, fields, config history and
+  rollback, cards, export, auth (tokens, login, board passwords), and `index.js` composing `createCore()`. REST, MCP and
+  the tests stay as they are and prove it. After always-one-lane because its stash is written against the single file.
 - **Then, own branch (20 Dec): browser tests** (Playwright, a dev dependency; Chromium download locally and in CI).
   Today's UI bugs (lead select ignoring its colour, Grey doing nothing on it, quick add always failing on a board with
   a required field) passed all the core/REST/MCP tests because nothing runs the browser. Start with a few journeys
@@ -40,18 +47,14 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   the open group, the open group outlined in the accent colour, the version at the foot. One section shown at a time.
   **Phone:** as BirdNET-Go does it, the sidebar is hidden behind a burger menu at the left of the top bar, beside the
   page title, and slides in over the page; the folded rail is desktop only. For Ema: Board → General (name, purpose,
-  rules, card size, labels), Stages, Lanes, Fields, Password, History, Archive & delete; App → Account, Tokens. Mock
-  it up first. Keep deep links (`#/b/3/settings/fields`).
+  rules, card size, labels), Stages, Lanes, Fields, Archived cards (moved off the board header, 21 Dec), Export, Password, History, Archive & delete; App → Account, Tokens. Mock
+  it up first. Keep deep links (`#/b/3/settings/fields`). One entry point since 21 Dec: the cog at the right of the top bar (board
+  settings on a board, app settings elsewhere); the sidebar's nav then picks board or app settings.
 
 - **From the data model review (19 Dec):**
   - `list_cards` can't filter by a field's value (e.g. a select or a date before X); clients page through all cards.
   - M3: automations point at stages, but rollback doesn't cover them; settle what a rollback that removes a
     stage does to its automations.
-
-- **To revisit (20 Dec): done stages are muted** (quieter panel tint, grey title, cards at 80% opacity). Andrew asked
-  why Watched and Not for us looked grey; kept as is for now, to reconsider later: muted keeps the active stages in
-  front, but finished cards may deserve equal weight. Options then: show them like any other stage, or a per-board
-  choice.
 
 - **Then M3:** automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP),
   live updates (board passwords shipped early, in 0.8.0).

@@ -6,7 +6,7 @@ reads that setup to know how to use it. The boards stay dumb: the judgement come
 
 The name: an *ema* (絵馬) is a small wooden plaque people write a wish on and hang on a board at a shrine.
 
-> **Alpha (v0.9.2).** Features and the MCP tools can still change. Since 0.8 the data model is stable: upgrades keep
+> **Alpha (v0.10.0).** Features and the MCP tools can still change. Since 0.8 the data model is stable: upgrades keep
 > your boards. Keep backups anyway.
 
 ![A trip planning board: lanes for three trips, stages from Ideas to Skipped, picture cards with type, date and cost](docs/screenshots/board.png)
@@ -28,7 +28,7 @@ The name: an *ema* (絵馬) is a small wooden plaque people write a wish on and 
 import, more users and sharing.
 
 **Why not another kanban app?** Most boards treat an AI assistant as an afterthought. In Ema the assistant is a
-first-class client: each board carries its own instructions for it, cards take the client's own keys so a scheduled
+first-class MCP client: each board carries its own instructions for it, cards take the MCP client's own keys so a scheduled
 job can re-send what it found without duplicates, and everything it does is signed and logged.
 
 ## What it's for
@@ -146,11 +146,11 @@ The login keeps people out of the web UI; it is not hard security.
 Ema serves MCP at `/mcp` (Streamable HTTP). MCP is the only interface for anything outside Ema; the REST API is the
 web UI's own.
 
-1. Open the app settings (your login name, top right) and, under **MCP tokens**, make a token for the client. Give it
-   a name (it signs everything the client does in the activity log), an access level, and the boards it may use.
+1. Open the app settings (your login name, top right) and, under **MCP tokens**, make a token for the MCP client. Give it
+   a name (it signs everything the MCP client does in the activity log), an access level, and the boards it may use.
 2. Copy the token when it's shown: it is shown once, and Ema keeps only a hash. The page also gives a ready
    `.mcp.json`.
-3. Add it to the client. For a Claude Code project, in its `.mcp.json` (keep this file out of git):
+3. Add it to the MCP client. For a Claude Code project, in its `.mcp.json` (keep this file out of git):
 
 ```json
 {
@@ -166,10 +166,10 @@ web UI's own.
 
 ![The MCP tokens in the app settings: two tokens with their access and boards, and the form for a new one](docs/screenshots/tokens.png)
 
-A client sees only the boards its token allows (others answer "not found") and only the tools its access allows.
+An MCP client sees only the boards its token allows (others answer "not found") and only the tools its access allows.
 Change a token's access or boards, or revoke it, on the same page.
 
-| Access | What the client can do | Tools |
+| Access | What the MCP client can do | Tools |
 |---|---|---|
 | read | List boards; read a board's purpose, rules, stages, lanes and fields; list and read cards; read the activity log; export a board | `list_boards`, `get_board`, `list_cards`, `get_card`, `get_activity`, `export_board` |
 | write | Also add, edit, move, comment on, archive, restore and delete cards | `create_card`, `update_card`, `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` |
@@ -197,9 +197,9 @@ A CI job asks Claude to file a failing test. With a write token for the issues b
 The card appears on the board signed with the token's name. When the next run fails the same way, Claude sends the
 same external id and Ema updates that card instead of adding a second one.
 
-### What a client should know
+### What an MCP client should know
 
-The server's instructions tell the client this too.
+The server's instructions tell the MCP client this too.
 
 - **Read `get_board` first.** A board's purpose and rules say how it's meant to be used. The board is the instruction
   manual: nothing board-specific is built into the server.
@@ -209,16 +209,16 @@ The server's instructions tell the client this too.
   an issue key or a finding id, rather than a random one. Creating a card with a key that's already on the board updates
   that card instead, so a job can re-send what it found. An archived card stays archived when its key is re-sent (the
   reply says so); call `restore_card` to bring it back. Cards made by hand have no key: matching those (say, by title)
-  is the client's job.
+  is the MCP client's job.
 - **Versions stop overwrites.** `update_card` needs the card's version as last read. If someone changed it since, the
-  call is refused and the client reads it again.
+  call is refused and the MCP client reads it again.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
   browser[Browser UI] -->|REST /api, private, login| core
-  clients[AI assistants and scripts] -->|MCP /mcp, token| core
+  clients[MCP clients: AI assistants and scripts] -->|MCP /mcp, token| core
   core[Core: rules, validation, actor on every call] --> db[(SQLite)]
   core --> log[Activity log]
   core --> auto[Automations: webhook, instruction, planned]

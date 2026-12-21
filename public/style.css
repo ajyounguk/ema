@@ -8,7 +8,7 @@
   --danger: #c0262d; --warn-bg: #fdf0d5; --warn-fg: #a15c00; --ok: #15803d;
   --c1: #e5531a; --c2: #2f7de1; --c3: #8b5cf6; --c4: #0d9488; --c5: #d97706; --c6: #db2777; --c7: #4b5563;
   --colw: 238px; --r: 5px;
-  --panel: #eceef2; --panel-done: #f1f2f5; --gap: 10px; --pr: 8px; /* a stage is a tinted panel; cards sit on it */
+  --panel: #eceef2; --gap: 10px; --pr: 8px; /* a stage is a tinted panel; cards sit on it */
   color-scheme: light;
 }
 [data-theme="dark"] {
@@ -17,7 +17,7 @@
   --danger: #f2827a; --warn-bg: #33270f; --warn-fg: #f5b74e; --ok: #4ade80;
   --c1: #ff7a45; --c2: #5aa2ff; --c3: #a78bfa; --c4: #2dd4bf; --c5: #fbbf24; --c6: #f472b6; --c7: #9ca3af;
   --card: #1d2129;
-  --panel: #15181d; --panel-done: #121419;
+  --panel: #15181d;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -63,9 +63,15 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .btitle { min-width: 0; flex: 1 1 380px; }
 .btitle h1 { margin: 0; font-size: 17px; display: inline; }
 .purpose { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; max-width: 90ch; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; } /* full text on hover */
-.lanejump { height: 30px; width: auto; max-width: 160px; }
+.lanepick { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r); padding: 0 4px 0 10px; color: var(--muted); height: 30px; }
+.lanejump { border: 0; background: none; color: var(--text); height: 28px; max-width: 160px; outline: none; cursor: pointer; }
+.lanejump option { background: var(--surface); color: var(--text); }
 .btn[aria-pressed="true"] { background: var(--chip-bg); color: var(--text); }
-.board:not(.show-xid) .card .xid { display: none; } /* still in the card's text, so the filter matches it */
+.card .xid { display: none; } /* for MCP clients, never on the face; kept in the card's text so the filter matches it */
+.viewpick { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r); padding: 0 3px 0 10px; color: var(--muted); height: 30px; }
+.viewpick button { border: 0; background: none; color: var(--muted); height: 24px; padding: 0 9px; border-radius: calc(var(--r) - 2px); cursor: pointer; font: inherit; }
+.viewpick span + button, .viewpick button:first-of-type { margin-left: 6px; }
+.viewpick button[aria-pressed="true"] { background: var(--line); color: var(--text); }
 .bactions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .filter { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r); padding: 0 10px; color: var(--muted); height: 30px; }
 .filter input { border: 0; background: none; outline: none; width: 130px; color: var(--text); }
@@ -94,19 +100,21 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .colheads { position: sticky; top: 0; z-index: 3; background: var(--bg); padding-top: 8px; }
 .colhead { display: flex; align-items: center; gap: 8px; padding: 9px 10px 7px; font-size: 15px; font-weight: 650; min-width: 0;
   background: var(--panel); border-radius: var(--pr) var(--pr) 0 0; border: 1px solid var(--line); } /* a faint outline round the panel, and a line where the cards start */
-.colhead.done { background: var(--panel-done); }
 .colhead .cname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.colhead.done .cname { color: var(--muted); }
+.colhead { box-shadow: inset 0 3px 0 var(--stage, var(--c7)); } /* a bar across every stage's top: grey, or the stage's colour */
+.colhead.tinted { background: color-mix(in srgb, var(--stage) 16%, var(--panel)); } /* a coloured stage: title, heading and */
+.colhead.tinted .cname { color: var(--stage); }
+.cell.tinted { background: color-mix(in srgb, var(--stage) 8%, var(--panel)); }          /* a fainter wash behind its cards */
 
 .colhead .qadd { margin-left: auto; width: 26px; height: 26px; }
 .lane { min-width: var(--minw); }
 .has-lanes .lane + .lane { margin-top: 10px; border-top: 1px solid var(--line); }
 .lanetop { position: sticky; top: 0; z-index: 3; background: var(--bg); }
-.lanehead { position: sticky; left: 0; display: inline-flex; align-items: center; gap: 8px; padding: 14px 6px 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--lane); }
+.lanehead { position: sticky; left: 0; display: inline-flex; align-items: center; gap: 8px; padding: 16px 6px 6px; font-size: 17px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; color: var(--lane); }
+.has-lanes .colhead { padding: 6px 10px 5px; font-size: 12.5px; font-weight: 600; } /* in a lane the stage names step back so the lane leads */
 .lanehead .n, .colhead .n { background: var(--chip-bg); color: var(--muted); border-radius: 4px; padding: 0 6px; font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; } /* every count is the same pill */
 .cell { display: flex; flex-direction: column; gap: 6px; padding: 3px 8px 8px; min-height: 52px; min-width: 0;
   background: var(--panel); border-radius: 0 0 var(--pr) var(--pr); border: 1px solid var(--line); border-top: 0; }
-.cell.done { background: var(--panel-done); }
 .board:not(.has-lanes) .cell { min-height: calc(100dvh - 170px); } /* a panel runs to the foot, empty or not */
 .cell .nocards { margin: 6px 2px; font-size: 12px; color: var(--muted); }
 .cell.drop { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -117,7 +125,6 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
   padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; min-width: 0; }
 .card:hover { border-color: var(--muted); border-left-color: var(--stripe, var(--muted)); }
 .card.dragging { opacity: .4; }
-.cell.done .card { opacity: .8; }
 .card .title { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .card .xid { font-family: var(--mono); font-size: 10.5px; color: var(--muted); overflow-wrap: anywhere; }
 .face { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--muted); }
@@ -190,7 +197,12 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .dplace .select { width: auto; min-width: 140px; font-size: 13.5px; }
 .dfields { display: grid; grid-template-columns: minmax(90px, max-content) minmax(0, 1fr); gap: 8px 14px; margin: 16px 0 4px; align-items: center; }
 .dfields > label { color: var(--muted); }
-.dfields .req::after { content: " *"; color: var(--danger); }
+.dfields .req::after, .dlabel.req::after { content: " *"; color: var(--danger); }
+.dlabel { display: block; color: var(--muted); font-size: 12.5px; margin: 4px 0 2px; }
+.dlabel.missing { color: var(--danger); font-weight: 600; }
+.dlabel + .dtitle { margin-top: 0; }
+.dfields > label.missing { color: var(--danger); font-weight: 600; }
+.dtitle.missing { box-shadow: inset 0 -2px 0 var(--danger); }
 .ms { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .drawer h4 { margin: 18px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .drawer h4 .btn { text-transform: none; letter-spacing: 0; margin-left: auto; }
@@ -216,7 +228,7 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .page .hint { color: var(--muted); margin: 0 0 12px; font-size: 12.5px; }
 .form { display: grid; gap: 10px; }
 .form label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-.form .actions { display: flex; gap: 8px; }
+.form .actions, .form.actions { display: flex; flex-wrap: wrap; gap: 8px; } /* a row of buttons, each its own width */
 .items { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .items li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .items li .input { flex: 1 1 180px; width: auto; }

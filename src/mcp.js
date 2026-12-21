@@ -101,7 +101,7 @@ export function buildServer({ core, token, version }) {
     const out = {
       id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.cardSize, archived: b.archived || undefined,
       stageLabel: b.stageLabel || undefined, laneLabel: b.laneLabel || undefined,
-      stages: b.stages.map((x) => ({ name: x.name, ...(x.done ? { done: true } : {}) })),
+      stages: b.stages.map((x) => ({ name: x.name, ...(x.done ? { done: true } : {}), ...(x.colour ? { colour: x.colour } : {}) })),
       lanes: b.lanes.length ? b.lanes.map((x) => x.name) : undefined,
       fields: b.fields.filter((f) => !f.retired).map((f) => ({
         name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}),
@@ -199,7 +199,9 @@ export function buildServer({ core, token, version }) {
     { destructiveHint: true });
 
   // config
-  const stageInput = z.union([z.string(), z.object({ name: z.string(), done: z.boolean().optional() })]);
+  const stageColourArg = z.union([z.number().int().min(1).max(PALETTE), z.literal('none'), z.null()])
+    .describe(`The stage's colour on the board (its title and a bar across the top): a palette colour 1-${PALETTE}, or "none" (the default)`);
+  const stageInput = z.union([z.string(), z.object({ name: z.string(), done: z.boolean().optional(), colour: stageColourArg.optional() })]);
   const labelArg = (what) => z.string().max(40).optional().describe(`What this board calls its ${what}, e.g. ${what === 'stages' ? '"Status"' : '"Trip"'}; empty for the plain word`);
   const colourArgs = {
     colour_mode: z.enum(COLOUR_MODES).optional().describe("select and multiselect only: how the field's chips are coloured on the card face. none: grey (the default); option: each option its own palette colour, by its place in the option list; field: every chip of this field in the field's one colour (field_colour), so you can tell the fields apart at a glance"),
@@ -219,7 +221,7 @@ export function buildServer({ core, token, version }) {
   tool('create_board', 'config', 'Make a board. Write a purpose (what it is for) and rules (how clients should use it).',
     {
       name: z.string().min(1), purpose: z.string().optional(), rules: z.string().optional(), card_size: sizeArg.optional(),
-      stages: z.array(stageInput).min(1).optional().describe('The states a card moves through. Default: To do, Doing, Done. {name, done: true} marks a finishing stage'),
+      stages: z.array(stageInput).min(1).optional().describe('The states a card moves through. Default: To do, Doing, Done. {name, done: true} marks a finishing stage; colour (1-6) colours it'),
       lanes: z.array(z.string()).optional().describe('Optional groups or kinds of card, across the board'),
       stage_label: labelArg('stages'), lane_label: labelArg('lanes'), fields: z.array(z.object(fieldDef)).optional(),
     },
@@ -237,11 +239,11 @@ export function buildServer({ core, token, version }) {
   tool('restore_board', 'config', 'Bring an archived board back.', { board: boardArg },
     ({ board }) => boardView(core.restoreBoard(actor, boardId(board))));
   for (const [kind, Kind] of [['stage', 'Stage'], ['lane', 'Lane']]) {
-    const extra = kind === 'stage' ? { done: z.boolean().optional().describe('A finishing stage') } : {};
+    const extra = kind === 'stage' ? { done: z.boolean().optional().describe('A finishing stage'), colour: stageColourArg.optional() } : {};
     tool(`add_${kind}`, 'config', `Add a ${kind} to a board${kind === 'lane' ? ' (the first lane added takes every card)' : ''}.`,
       { board: boardArg, name: z.string().min(1), position: z.number().int().min(0).optional().describe('0 = first'), ...extra },
       ({ board, ...input }) => { const b = boardId(board); core[`add${Kind}`](actor, b, input); return changed(b); });
-    tool(`update_${kind}`, 'config', `Rename or move a ${kind}${kind === 'stage' ? ', or mark it done' : ''}.`,
+    tool(`update_${kind}`, 'config', `Rename or move a ${kind}${kind === 'stage' ? ', mark it done or set its colour' : ''}.`,
       { board: boardArg, [kind]: ref, name: z.string().min(1).optional(), position: z.number().int().min(0).optional(), ...extra },
       ({ board, [kind]: key, ...input }) => { const b = boardId(board); core[`update${Kind}`](actor, b, key, input); return changed(b); });
     tool(`remove_${kind}`, 'config', `Remove a ${kind}. If it holds cards, say where they go with move_to${kind === 'lane' ? ' (not needed for the last lane)' : ''}.`,

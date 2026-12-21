@@ -78,7 +78,7 @@ const issues = core.createBoard(A, {
     + '- CI failures: Kind bug, Component from the failing suite, Priority P2; P1 and the Expedite lane if main is red.\n'
     + '- Put the failing test and a link to the run in Details.\n'
     + '- Never close a card: people move cards to Done.',
-  stages: ['Backlog', 'In progress', 'In review', { name: 'Done', done: true }, { name: "Won't do", done: true }],
+  stages: ['Backlog', { name: 'In progress', colour: 1 }, { name: 'In review', colour: 3 }, { name: 'Done', done: true, colour: 2 }, { name: "Won't do", done: true }],
   lanes: ['Expedite', 'Normal'], laneLabel: 'Swimlane',
   fields: [
     { name: 'Priority', type: 'select', options: ['P1', 'P2', 'P3'], onFace: true, required: true, colourMode: 'option' },
