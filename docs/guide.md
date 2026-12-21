@@ -80,7 +80,7 @@ bin icon deletes a card for good, after a confirm.
 
 **Settings** (the cog at the right of the top bar, when you're on a board) holds the whole setup.
 
-![Board settings: name, purpose, rules, card size and the stage and lane names, then the stages with their done flags](screenshots/settings.png)
+![Board settings for an issues board: name, purpose, rules, card size and the lane name, then the stages with their done flags and colour swatches](screenshots/settings.png)
 
 - **Board:** name, purpose, rules, card size, and the names for its stages and lanes. The purpose and rules are what
   an AI client reads first. **Card size** is the same for everyone (each browser can still switch **View** to **List**):

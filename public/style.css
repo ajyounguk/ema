@@ -228,7 +228,7 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .page .hint { color: var(--muted); margin: 0 0 12px; font-size: 12.5px; }
 .form { display: grid; gap: 10px; }
 .form label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-.form .actions { display: flex; gap: 8px; }
+.form .actions, .form.actions { display: flex; flex-wrap: wrap; gap: 8px; } /* a row of buttons, each its own width */
 .items { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .items li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .items li .input { flex: 1 1 180px; width: auto; }

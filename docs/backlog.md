@@ -8,11 +8,11 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 - **Next:** update the MCP clients' instructions to the 0.8 names (film-tv first: a session is suggested). 0.9.0 (colour per field, new cards in the panel) released and deployed 20 Dec (migration
   010 rehearsed on a copy of the live DB first); film-tv can now set `colour_mode` / `field_colour`. 0.9.1 (stage
   panels, UI only) and 0.9.2 (board view tidy, new demo data; UI only) released and deployed 20 Dec. 0.9.3 (board view
-  polish, UI only) committed 21 Dec on `lane-filter`, not released; the README/guide screenshots predate it
-  (old header buttons) and want retaking before the release.
+  polish, UI only) and 0.10.0 (stage colours) released together 21 Dec; screenshots retaken (a throwaway CDP
+  script again: the third time, so the repo's screenshot script is worth doing).
 
-- **Built 21 Dec on branch `stage-colours` (0.10.0, migration 011; still to do: rehearse 011 on a copy of the live DB,
-  release, deploy; moved ahead of always-one-lane): a colour per stage** (Andrew, after Jira's board, where
+- **Built 21 Dec on branch `stage-colours` (0.10.0, migration 011; 011 rehearsed on a copy of the live DB 21 Dec, passed;
+  still to do: release, deploy; moved ahead of always-one-lane): a colour per stage** (Andrew, after Jira's board, where
   each status title has its own colour). Picked per stage in Settings → Stages with the same swatch row as fields
   (grey = none, the default, plus the 6 field colours); shown as the stage title in that colour, a bar along the top and
   a faint wash behind the stage (option 3, Andrew 21 Dec; uncoloured stages get a grey bar) (stage panels: `stage-panels` branch), in every lane.
