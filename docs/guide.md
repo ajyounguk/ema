@@ -60,6 +60,7 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
   a card back. Or open the card and pick another stage or lane under its title.
 - **Filter** (in the top bar) narrows the cards on screen by text. A stage shows 25 cards at a time; **Show more** loads
   the next 25.
+- **Changes made elsewhere** (in another browser, on your phone, by an MCP client) show on the open board by themselves, within a second or so.
 - **Open a card** by clicking it: a panel slides in from the right, with the card laid out to read.
 - **Edit a card** with the **Edit** button at the foot of that panel.
 
@@ -83,8 +84,8 @@ Esc does too, asking first if you have unsaved changes.
 The **MCP client's id for this card** (`client_card_id` over MCP) is the client's own key, such as an issue key or a finding id. A client
 that sends the same key again updates this card instead of adding a duplicate. You can't edit it here, and it's never shown on the card face, but the filter matches it.
 
-**No silent overwrites.** If someone (or an MCP client) changed the card since you opened it, your change is refused with a
-**Reload it** banner.
+**No silent overwrites.** If someone (or an MCP client) changes a card you're reading, it updates in front of you. If you're editing it,
+a banner says so and what you typed stays; **Reload it** shows the new version and drops your edits. Saving over their change is refused.
 
 **Archive** hides a card from the board without deleting it. **Settings → Archived cards** lists archived cards (with
 a search) and restores them. It can also clear out a stage: archive every card in it that hasn't changed for N days. The

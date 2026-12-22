@@ -1,8 +1,9 @@
 // Cards and their comments, and the board view made of them.
 import { CoreError, invalid, notFound, PAGE } from './rules.js';
 import { who, checkActor, text, fieldValue } from './checks.js';
+import { contains, fieldFilter } from './filter.js';
 
-export function cardsApi({ db, now, ts, q, tx, log, boardRow, boardOut, item }) {
+export function cardsApi({ db, now, ts, live, q, tx, log, boardRow, boardOut, item }) {
   // Values may be keyed by field id or by field name (case-insensitive). Stored by id.
   function mergeFields(boardId, current, input, { creating }) {
     if (input == null) input = {};
@@ -83,8 +84,9 @@ export function cardsApi({ db, now, ts, q, tx, log, boardRow, boardOut, item }) 
   });
 
   const api = {
-    // The board as the UI shows it: each cell (stage × lane) with its first `perCell` cards and its total.
-    boardView(actor, boardId, { perCell = PAGE } = {}) {
+    // The board as the UI shows it: each cell (stage × lane) with its first `perCell` cards and its total. `shown` asks for
+    // more in some cells: { "stageId:laneId": how many }. `rev` is the board's revision (live.js).
+    boardView(actor, boardId, { perCell = PAGE, shown = {} } = {}) {
       checkActor(actor);
       const board = boardOut(boardId);
       const cards = db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM comment m WHERE m.card_id = c.id) AS n_comments
@@ -95,23 +97,30 @@ export function cardsApi({ db, now, ts, q, tx, log, boardRow, boardOut, item }) 
         if (!cells.has(key)) cells.set(key, { stageId: c.stage_id, laneId: c.lane_id, total: 0, cards: [] });
         const cell = cells.get(key);
         cell.total++;
-        if (cell.cards.length < perCell) cell.cards.push(c);
+        if (cell.cards.length < Math.max(perCell, shown[key] ?? 0)) cell.cards.push(c);
       }
       return {
+        rev: live.rev(board.id),
         board,
         cells: [...cells.values()].map((cell) => ({ ...cell, cards: cell.cards.map((c) => cardOut(c)) })),
         archivedCards: db.prepare('SELECT COUNT(*) AS n FROM card WHERE board_id = ? AND archived_at IS NOT NULL').get(board.id).n,
       };
     },
 
-    listCards(actor, boardId, { stage, lane, archived = false, text: search, updatedSince, limit = PAGE, offset = 0 } = {}) {
+    // `fields` narrows by field values, { field id or name: condition } (filter.js); a card has to meet them all.
+    listCards(actor, boardId, { stage, lane, archived = false, text: search, fields, updatedSince, limit = PAGE, offset = 0 } = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
       const where = ['board_id = @board', archived ? 'archived_at IS NOT NULL' : 'archived_at IS NULL'];
       const p = { board: b.id };
       if (stage != null) { where.push('stage_id = @stage'); p.stage = item('stage', b.id, stage).id; }
       if (lane != null) { where.push('lane_id = @lane'); p.lane = item('lane', b.id, lane).id; }
-      if (search) { where.push("(title LIKE @s ESCAPE '\\' OR description LIKE @s ESCAPE '\\' OR client_card_id LIKE @s ESCAPE '\\')"); p.s = `%${String(search).replace(/[\\%_]/g, '\\$&')}%`; }
+      if (search) { where.push("(title LIKE @s ESCAPE '\\' OR description LIKE @s ESCAPE '\\' OR client_card_id LIKE @s ESCAPE '\\')"); p.s = contains(search); }
+      Object.entries(fields ?? {}).forEach(([key, want], i) => {
+        const { sql, params } = fieldFilter(item('field', b.id, key), want, `f${i}`);
+        where.push(sql);
+        Object.assign(p, params);
+      });
       if (updatedSince) { where.push('updated_at > @since'); p.since = String(updatedSince); }
       const w = where.join(' AND ');
       limit = Math.min(Math.max(Number(limit) || PAGE, 1), 200);
@@ -212,7 +221,7 @@ export function cardsApi({ db, now, ts, q, tx, log, boardRow, boardOut, item }) 
           .run(to.stage.id, laneId, position, ts(), c.id);
         if (!sameCell) {
           log(actor, 'card.moved', { boardId: c.board_id, cardId: c.id, detail: { title: c.title, from: where(c.board_id, c.stage_id, c.lane_id), to: where(c.board_id, to.stage.id, laneId) } });
-        }
+        } else live.changed(c.board_id); // a new order isn't worth a line in the history, but open boards show it
       })();
       return cardOut(q.card.get(c.id));
     },
@@ -285,7 +294,14 @@ export function cardsApi({ db, now, ts, q, tx, log, boardRow, boardOut, item }) 
       return api.getCard(actor, c.id);
     },
 
-    // Which board a card is on (for token scope checks), without the rest of the card.
+    // The cards a client could mean, as { id, boardId }: a number is Ema's id, text is a client's own id, which is only
+    // unique per board.
+    findCard(key) {
+      const [column, value] = typeof key === 'number' ? ['id', key] : ['client_card_id', String(key).trim()];
+      return db.prepare(`SELECT id, board_id AS boardId FROM card WHERE ${column} = ?`).all(value);
+    },
+
+    // Which board a card is on (for board lock checks), without the rest of the card.
     boardOfCard(cardId) {
       return cardRow(cardId).board_id;
     },

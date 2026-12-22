@@ -13,10 +13,13 @@ const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 // { client: "ui", userId }. A board with a password is refused (423 locked) until the session unlocks it.
 const STATUS = { invalid: 400, login: 401, forbidden: 403, not_found: 404, conflict: 409, locked: 423, wait: 429 };
 const COOKIE = 'ema_session';
+const BEAT_MS = 25 * 1000; // how often a quiet live update stream says it's still there
 
 // `backups` (ema.js) is left out where there's no data folder to keep them in, such as most tests.
 export function createApp({ core, guard = createGuard(), backups = null }) {
   const app = express();
+  const streams = new Set(); // how to end each open live update stream
+  app.endStreams = () => { for (const end of [...streams]) end(); };
   app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
 
@@ -90,6 +93,7 @@ export function createApp({ core, guard = createGuard(), backups = null }) {
     if (!s) throw new CoreError('login', 'log in first');
     req.session = s;
     req.actor = { client: 'ui', userId: s.userId };
+    req.byItself = req.query.live === '1';
     next();
   });
   const A = (req) => req.actor;
@@ -116,7 +120,8 @@ export function createApp({ core, guard = createGuard(), backups = null }) {
   });
 
   // ---------- board passwords ----------
-  const unlocked = (req, boardId) => guard.isUnlocked(req.session.id, boardId);
+  // A page keeping itself up to date (?live=1) isn't someone using the board, so it doesn't keep it unlocked.
+  const unlocked = (req, boardId) => guard.isUnlocked(req.session.id, boardId, { use: !req.byItself });
   function gate(req, boardId) {
     if (core.lockedBoards().has(Number(boardId)) && !unlocked(req, boardId)) {
       throw new CoreError('locked', 'this board has a password: unlock it first', { boardId: Number(boardId) });
@@ -177,8 +182,41 @@ export function createApp({ core, guard = createGuard(), backups = null }) {
     await checkLogin(req, req.body?.password, new CoreError('forbidden', 'wrong password: the board was not deleted'));
     res.json(core.deleteBoard(A(req), board, { confirm: true }));
   });
-  api.get('/boards/:board/view', (req, res) => res.json(core.boardView(A(req), B(req))));
+  // `shown`: the cells where "Show more" was used, as stage:lane:cards,…
+  api.get('/boards/:board/view', (req, res) => {
+    const shown = String(req.query.shown ?? '').split(',').map((x) => /^(\d+:\d+):(\d+)$/.exec(x)).filter(Boolean);
+    res.json(core.boardView(A(req), B(req), { shown: Object.fromEntries(shown.map(([, cell, n]) => [cell, Number(n)])) }));
+  });
   api.get('/boards/:board/changes', (req, res) => res.json(core.listSettingsChanges(A(req), B(req))));
+
+  // Live updates: an open board listens here (Server-Sent Events). It's told the board's revision, now and after every
+  // change, and nothing else; the page then loads the board as usual. Before each message the login and the board's
+  // lock are checked again: if they no longer hold it's sent a 0 and the stream ends. Loading the board then tells the page why.
+  api.get('/boards/:board/events', (req, res) => {
+    req.byItself = true;
+    const { id } = core.getBoard(A(req), B(req));
+    const secret = cookieOf(req);
+    const allowed = () => !!core.session(secret) && (!core.lockedBoards().has(id) || unlocked(req, id));
+    const tell = (rev) => {
+      const ok = allowed();
+      res.write(`data: ${ok ? rev : 0}\n\n`);
+      if (!ok) end();
+    };
+    const stop = core.watchBoard(id, tell);
+    const beat = setInterval(() => res.write(':\n\n'), BEAT_MS);
+    beat.unref();
+    const end = () => {
+      stop();
+      clearInterval(beat);
+      streams.delete(end);
+      res.end();
+    };
+    streams.add(end);
+    res.on('close', end);
+    res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
+    res.write('retry: 3000\n\n');
+    tell(core.boardRev(id));
+  });
 
   // stages, lanes, fields
   for (const [path, add, update, remove] of [

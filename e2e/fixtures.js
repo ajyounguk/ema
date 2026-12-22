@@ -28,6 +28,7 @@ export const test = base.extend({
 
     await use({
       url,
+      get core() { return running.core; }, // for changes made elsewhere: by an MCP client, or in another browser
       // Logs in without the login page, then opens a board, or one of its pages ('/settings').
       async open(name, sub = '') {
         const login = await page.request.post(`${url}/api/auth/login`, { data: LOGIN });

@@ -24,6 +24,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, () => {
     const done = () => { ema.close(); process.exit(0); };
     server.close(done);
+    ema.endStreams();
     setTimeout(done, 3000).unref();
   });
 }

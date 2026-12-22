@@ -27,6 +27,7 @@ export function openEma({ dataDir, now = () => new Date(), newGuard = createGuar
     try {
       const core = createCore({ db, now });
       core.sweepSessions(); // expired logins
+      live?.app.endStreams(); // open boards were listening to the database this one replaces
       live = { db, core, app: createApp({ core, guard: newGuard(), backups }) }; // a new guard: boards lock again
     } catch (e) { closeDb(db); throw e; }
   }
@@ -103,6 +104,8 @@ export function openEma({ dataDir, now = () => new Date(), newGuard = createGuar
     get core() { return live.core; },
     daily,
     startDaily() { daily(); timer = setInterval(daily, CHECK_MS); timer.unref(); },
-    close() { clearInterval(timer); closeDb(live.db); },
+    // Open boards hold a connection each: ended first, or the server would wait for them.
+    endStreams() { live.app.endStreams(); },
+    close() { clearInterval(timer); live.app.endStreams(); closeDb(live.db); },
   };
 }

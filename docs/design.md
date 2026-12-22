@@ -293,6 +293,16 @@ triggers, since reminders are an MCP client's job.
 An open board listens on Server-Sent Events: when anyone changes it (another browser, an MCP client), the change shows
 within a second. Together with card versions, nothing is silently overwritten.
 
+- **The stream says only that the board changed**, as a revision number kept in memory; the page then loads the board as usual, so there
+  is one way to draw it. A burst of changes is one reload, and a page that already has that revision does nothing.
+- **It doesn't get in the way:** a card being dragged, a filter being typed, an open menu, the scroll position and the focus stay as they are.
+  An open card follows changes and keeps a half-typed comment. A form keeps what was typed and says the card changed.
+- **Locks still hold.** The login and the board's lock are checked before every message, and a page updating itself doesn't count as using
+  a locked board, so it still locks after 30 minutes unused.
+- **Nothing is open while the tab is hidden:** browsers allow about six connections to one server over plain HTTP, and each open board
+  takes one. Coming back to the tab catches up.
+- Only the board view is live; the settings pages load when opened.
+
 ## MCP server (`/mcp`, Streamable HTTP, token in `Authorization: Bearer …`)
 
 Stateless (a fresh server per request, JSON responses, POST only), so nothing to resume or expire. The server's
@@ -303,9 +313,12 @@ and fields too; card fields are read and written **by name** (Ema stores them by
 
 | Access | Tools |
 |---|---|
-| read | `list_boards` (purpose, counts), `get_board` (purpose, rules, stages with finished flags and counts, lanes, fields), `list_cards` (stage, lane, text, updated since, archived; paged), `get_card` (with comments and recent history), `get_history` (per board or across its boards, since a time), `export_board` (above) |
+| read | `list_boards` (purpose, counts), `get_board` (purpose, rules, stages with finished flags and counts, lanes, fields), `list_cards` (stage, lane, field values, text, updated since, archived; paged), `get_card` (with comments and recent history), `get_history` (per board or across its boards, since a time), `export_board` (above) |
 | write | `create_card` (with a `client_card_id` already on the board: updates, and moves if a stage or lane is given, unless archived), `update_card` (needs the version), `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (needs `confirm: true`) |
 | settings | `create_board`, `update_board` (name, purpose, rules, card size), `archive_board`, `restore_board`, `add_/update_/remove_stage`, `add_/update_/remove_lane`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`) |
+
+Tools that take a card take Ema's id (a number) or the client's own (`client_card_id`, text; with `board` if it's on more than one
+board the token sees).
 
 A parameter a tool doesn't have is refused, not ignored (0.14), so a client still using an old name finds out at once.
 

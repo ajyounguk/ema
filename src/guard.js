@@ -34,13 +34,14 @@ export function createGuard({ now = () => Date.now(), delayMs = DELAY_MS } = {})
       if (!unlocks.has(sessionId)) unlocks.set(sessionId, new Map());
       unlocks.get(sessionId).set(Number(boardId), now());
     },
-    // Whether the session has this board unlocked (and still in use); using it keeps it unlocked.
-    isUnlocked(sessionId, boardId) {
+    // Whether the session has this board unlocked (and still in use); using it keeps it unlocked. `use: false` only looks:
+    // for what a page does by itself.
+    isUnlocked(sessionId, boardId, { use = true } = {}) {
       const m = unlocks.get(sessionId);
       const at = m?.get(Number(boardId));
       if (at == null) return false;
       if (now() - at > UNLOCK_IDLE_MS) { m.delete(Number(boardId)); return false; }
-      m.set(Number(boardId), now());
+      if (use) m.set(Number(boardId), now());
       return true;
     },
     lock(sessionId, boardId) { unlocks.get(sessionId)?.delete(Number(boardId)); },
