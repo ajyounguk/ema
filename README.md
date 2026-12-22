@@ -210,7 +210,7 @@ Settings (environment): `PORT` (default 3000), `DATA_DIR` (default `./data`; `/d
 - **Backups:** the database is one SQLite file in `/data`. The WAL is folded back into it when the container stops, so
   a copy of a stopped container's `/data` is complete.
 - **Upgrades:** back up `/data`, then pull the new pinned tag. Migrations run on start, and an upgrade keeps every
-  board and card. A database from before 0.13.0 has to be opened by 0.13.0 first. Ema refuses a database from a newer
+  board and card. A database from before 0.14.0 has to be opened by 0.15.0 first. Ema refuses a database from a newer
   version.
 - **Health:** `/health` returns `{"ok":true,"version":…}` and backs the image's healthcheck.
 

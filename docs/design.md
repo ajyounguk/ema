@@ -43,7 +43,7 @@ These are reviewed over time; until then a feature that needs Ema to make a judg
 | Users | **App login** (one user, *arr-style; 20 Dec 2026, for an open-source release) plus an **optional password per board** | See Login and passwords. **Several users and sharing later** (see Users and sharing): the model is in place, with one default user for now |
 | Stack | Node + Express, SQLite (`better-sqlite3`), MCP TypeScript SDK (`@modelcontextprotocol/sdk`), plain HTML/JS/CSS frontend, no build step | JS throughout; small container, easy to hack on |
 | Data | One SQLite file in the `/data` volume; WAL checkpointed on stop | A stopped-container copy is consistent. Backups are the host's job (its container-data backup) |
-| Schema | **Numbered migrations** from a **baseline**: `migrations/012-baseline.sql` is the whole schema as of 0.13.0 (baselined 20 Dec 2026, squashed again up to 012 on 22 Dec); later changes are `013-…` and on, applied in order at start-up and recorded in the DB. A database newer than the code is refused; one older than 0.13.0 must be opened by 0.13.0 first | Real data from the baseline on: every later release keeps it, never edits a shipped migration, and upgrades in place |
+| Schema | **Numbered migrations** from a **baseline**: `migrations/013-baseline.sql` is the whole schema as of 0.14.0 (squashed 22 Dec 2026); later changes are `014-…` and on, applied in order at start-up and recorded in the DB. A database newer than the code is refused; one older than 0.14.0 must be opened by 0.15.0 first | Real data from the baseline on: every later release keeps it, never edits a shipped migration, and upgrades in place |
 | Repo | Public GitHub repo, code only | See Public repo |
 | Image | GitHub Action builds to GHCR on a version tag | Repeatable, roll back by changing the tag |
 | Deploy | Pinned tag + digest, bumped by hand. Never `:latest` | Updates are deliberate |
@@ -78,7 +78,7 @@ flowchart LR
 - **Name, purpose, rules.** Purpose = one or two lines on what the board is for. Rules = free text on how to use it
   (what a good card looks like, what not to add, how to name things). MCP returns both first, so the board itself says
   how it should be used; nothing board-specific is hard-coded in the MCP server.
-- **Stages and lanes** (20 Dec 2026, migration 009; were columns and rows, renamed everywhere: UI, REST, MCP, export,
+- **Stages and lanes** (20 Dec 2026; were columns and rows, renamed everywhere: UI, REST, MCP, export,
   database). The two directions of a board mean different things:
   - a **stage** is a card's **state**, and moving it to another stage is a **transition** (To do → Doing → Done,
     Suggested → Watched). Shown as columns, left to right;
@@ -88,22 +88,22 @@ flowchart LR
   read or filter on, a select field.
 - **Stages**: add, rename, reorder, remove. At least one. Removing a stage that still has cards asks where they go. A
   stage can be marked **finished** (Done, Watched, Won't fix; called `done` before 0.14): shown like any other stage, and it tells MCP clients where work ends.
-  A stage can have a **colour** (0.10.0, migration 011): none (the default) or one of the six palette colours, shown as
+  A stage can have a **colour** (0.10.0): none (the default) or one of the six palette colours, shown as
   its title in that colour, a bar of it across the top, a faint wash behind its heading and a fainter one behind its
   cards, in every lane (uncoloured stages get a grey bar). Part of the settings, in `get_board` and exports (`colour`, left out when none) and set with `add_/update_stage` (`colour`
   1-6 or `"none"`).
-- **Lanes**: one or several (0.11.0, migration 012: every board has at least one; until then a board could have
+- **Lanes**: one or several (0.11.0: every board has at least one; until then a board could have
   none, which turned out confusing: adding the first lane pulled every card into it). A new board gets one called
   **Main** unless given lanes. **While a board has only one lane, no lane header is shown**: it looks and works as a
   plain kanban. Add, rename, reorder, remove: a new lane starts empty, removing a lane with cards asks where they go,
   and the last lane can't be removed (rename it instead). A lane is a property of the card, set by whoever creates or
   moves it (new cards default to the first lane); it is not worked out from a field.
-- **No labels for the axes** (dropped in 0.11.0, migration 012): it's always **Stage** and **Lane**. Until then a board
+- **No labels for the axes** (dropped in 0.11.0): it's always **Stage** and **Lane**. Until then a board
   could rename them ("Status", "Kind"), which put a second word for the same thing on screen; the stage and lane names
   already say what they are, and the purpose and rules say the rest.
 - **Fields**: the board's ticket type. One kind of ticket per board; a field list per board rather than shared ticket
   types (a board can be exported as a template to reuse its settings).
-- **Card size** (19 Dec 2026, migration 006): small, medium or large, for everyone who opens the board
+- **Card size** (19 Dec 2026): small, medium or large, for everyone who opens the board
   (since 0.9.2 a viewer can switch **View: Cards | List**, List being one line per card, in the board header: per board, in that browser). Small is the
   compact look (a 40px thumbnail beside the title); medium has a 72px thumbnail and wider stages (at least 280px);
   large puts the image across the top of the card (a poster wall) with stages of at least 320px. Part of the settings,
@@ -126,16 +126,16 @@ flowchart LR
   Each field: name, type, required or not, options (selects), shown on the card face or only in the card detail.
 - **Long text on the card face** (20 Dec 2026): a paragraph under the chips, Markdown dropped, cut to 2 / 3 / 4 lines
   for small / medium / large cards, with the whole text on hover (e.g. a film's synopsis).
-- **Image** (19 Dec 2026, migration 005): a picture's web address (http/https), e.g. a film poster. On the card face
+- **Image** (19 Dec 2026): a picture's web address (http/https), e.g. a film poster. On the card face
   the first image field with a value is a portrait thumbnail (its size follows the board's card size); an open card shows the whole picture.
   Ema stores the address only, never the file; the browser loads it directly, with no referrer. Getting the address
   (e.g. from a film database) is the MCP client's job.
-- **Checklist** (20 Dec 2026, migration 007): a list of items to tick, each with its text (up to 300 characters) and
+- **Checklist** (20 Dec 2026): a list of items to tick, each with its text (up to 300 characters) and
   done or not; up to 100 items. Stored on the card as `[{text, done}]`; an MCP client may send a plain string for an item
   not done. On the card face it shows done/total (e.g. ☑ 2/5). On an open card ticking an item saves it straight
   away; adding, editing, reordering and removing items are done in the card's form. Over MCP the whole list is sent
   (ticking one = sending it back changed, with the card's version), so there are no per-item tools or ids.
-- **Chip colours** (20 Dec 2026; switch in migration 008, modes in 010): a select or multi-select field has a colour
+- **Chip colours** (20 Dec 2026): a select or multi-select field has a colour
   mode for its chips on the card face. **None** (grey, the default); **per option** (each option a palette colour by
   its place in the option list: rename keeps the colour, reordering options changes it); **field** (every chip of the
   field in the field's one palette colour, so you can tell at a glance which field a chip belongs to, e.g. all
@@ -143,7 +143,7 @@ flowchart LR
   hex, so chips stay readable in light and dark), used in field mode; a new one gets the first colour no other live
   field on the board has, round again past 6. Other field types have no colour: they show their name on the face.
   The lead select (stripe, see Web UI) follows its mode too: the field's colour, a colour per option, or none (a
-  plain stripe and label). Before 0.9 it was always per option, so migration 010 sets today's lead selects to per
+  plain stripe and label). Before 0.9 it was always per option, so the upgrade set existing lead selects to per
   option. Part of the settings.
 - **Changing fields on a board with cards** (same rules as the targets in Tickweek): rename freely (fields have a stable
   internal id); delete = **retire** first (hidden, values kept, can be brought back), then delete a retired field
@@ -228,7 +228,7 @@ The model is in place and the default user has a login (0.8); more users and sha
 - **The owner shares a board** with other users and can take it back at any time. A user a board is shared with
   **works its cards** (add, edit, move, comment, archive) but **can't change the board itself** (name, purpose, rules,
   stages, lanes, fields, archive, delete) or share it on, and can **leave** it.
-- **Model (migration 004):** a `user` table (name, login and `scrypt` hash, both empty until logins exist; users are
+- **Model:** a `user` table (name, login and `scrypt` hash, both empty until logins exist; users are
   disabled, never deleted); `board.owner_id`; `board_member` (board, user, the member's own order, who shared it,
   when; goes with its board); `token.user_id`. The default user (id 1) owns every board and token, through the column
   defaults, until the core sets them.
@@ -238,7 +238,7 @@ The model is in place and the default user has a login (0.8); more users and sha
   within what the caller can see; the history's actor as user plus client (e.g. a user via the `films` token), with a
   migration giving the existing log to the default user.
 - Board passwords stay alongside logins: they lock a board inside a logged-in browser.
-- **In place since 0.8 (migration 009):** the app login for the default user, sessions, and the user next to the
+- **In place since 0.8:** the app login for the default user, sessions, and the user next to the
   client on every change (`user_id` on `history`, `comment`, `board_config`; the actor stays the client: `ui` or a
   token's name).
 
@@ -253,7 +253,7 @@ The model is in place and the default user has a login (0.8); more users and sha
   change, archive, stages, lanes, fields). A token only gets the tools its level allows, and
   boards outside its list answer "not found". A board created by a list-scoped settings token joins its list.
 - The history names the token, so it shows which MCP client did what. "Last used" is noted at most once a minute.
-- Ids are never reused (`AUTOINCREMENT`, migration 002), so a deleted board's id can't pass its history, or a token's
+- Ids are never reused (`AUTOINCREMENT`), so a deleted board's id can't pass its history, or a token's
   scope, to a new board.
 
 ## Automations
