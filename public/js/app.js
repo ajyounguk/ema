@@ -278,6 +278,9 @@ function renderBoard() {
       <div class="cells">${cellsHtml}</div></section>`;
   }).join('');
 
+  // Redrawing the board that's already on screen (a card moved, saved or closed) keeps its scroll position.
+  const was = $('.board')?.dataset.id === String(board.id) ? $('.main') : null;
+  const scroll = { top: was?.scrollTop ?? 0, left: was?.scrollLeft ?? 0 };
   app.innerHTML = `<div class="app">${topBar()}
     <div class="bhead">
       <div class="btitle">${switcher(board.id, board.name)}${board.purpose ? `<p class="purpose" title="${esc(board.purpose)}">${esc(board.purpose)}</p>` : ''}</div>
@@ -288,12 +291,13 @@ function renderBoard() {
         ${board.locked ? `<button class="btn" id="lock" title="Lock this board in this browser now">${I.lock} Lock</button>` : ''}
       </div>
     </div>
-    <main class="main"><div class="board size-${board.cardSize}${list ? ' list' : ''}${single ? '' : ' has-lanes'}" style="--ncols:${stages.length}">
+    <main class="main"><div class="board size-${board.cardSize}${list ? ' list' : ''}${single ? '' : ' has-lanes'}" data-id="${board.id}" style="--ncols:${stages.length}">
       ${single ? `<div class="colheads">${stages.map((c) => head(c, lanes[0].id, stageTotal(c.id))).join('')}</div>` : ''}
       ${lanesHtml}
     </div></main></div>`;
   wireFrame();
-  wireBoard();
+  wireBoard(); // applies the text filter first, so the height is right
+  $('.main').scrollTo(scroll);
 }
 
 function wireBoard() {
