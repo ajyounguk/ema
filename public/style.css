@@ -221,7 +221,7 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .empty-state h2 { color: var(--text); font-size: 18px; }
 
 /* ---------- card panel ---------- */
-.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.28); z-index: 20; }
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.1); z-index: 20; }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); background: var(--surface); border-left: 2px solid var(--stripe, var(--line-strong)); /* the card's stripe */
   box-shadow: -10px 0 30px rgba(0,0,0,.12); z-index: 21; display: flex; flex-direction: column; }
 [data-theme="dark"] .drawer { --surface: #1e222a; --line: #373e4b; --line-strong: #525a6b; --field: #616b7e; --field-bg: #171a20; --chip-bg: #2b313c; --muted: #98a0ae; } /* lighter than the board, so it stands clear of it */
