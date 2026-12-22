@@ -23,7 +23,10 @@ too, through the built-in MCP server. That's entirely optional: Ema is complete 
 The name comes from Japan: an *ema* (絵馬) is a small wooden plaque that people write a wish on and hang on a board at a
 shrine.
 
-![A trip planning board with a lane for each trip and a colour for each stage. One card is open beside it: a steam train ride, with its photo, date, cost, packing list and notes](docs/screenshots/card.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/card-light.png">
+  <img src="docs/screenshots/card.png" alt="A trip planning board with a lane for each trip and a colour for each stage. One card is open beside it: a steam train ride, with its photo, date, cost, packing list and notes">
+</picture>
 
 ## What you can use it for
 
@@ -59,7 +62,10 @@ Start with a name and a few columns, and add the rest when you need it.
 - **The look** is yours too: coloured labels, small, medium or large cards, a compact list view, and light and dark
   themes.
 
-![The settings of the trip planning board: the pages on the left, and the Stages page with a name and a colour for each stage](docs/screenshots/settings.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/settings-light.png">
+  <img src="docs/screenshots/settings.png" alt="The settings of the trip planning board: the pages on the left, and the Stages page with a name and a colour for each stage">
+</picture>
 
 The everyday things are there as well:
 
