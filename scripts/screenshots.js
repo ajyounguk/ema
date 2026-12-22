@@ -30,12 +30,12 @@ const SHOTS = {
     await run(`[...document.querySelectorAll('.card')].find((c) => c.textContent.includes('WEB-231')).click()`);
     await wait('.drawer .comments li');
   } },
-  settings: { height: 900, steps: () => open(ISSUES, '/settings', '[data-kind=fields]') },
+  settings: { height: 760, steps: () => open(ISSUES, '/settings/stages', '[data-kind=stages]') },
   fields: { height: 900, steps: async () => {
-    await open(TRIPS, '/settings', '[data-kind=fields] .frow');
+    await open(TRIPS, '/settings/fields', '[data-kind=fields] .frow');
     await run(`document.querySelector('[data-kind=fields] .frow').click()`);
     await wait('.fedit:not([hidden])');
-    await run(`document.querySelector('[data-kind=fields]').scrollIntoView({ block: 'start' }); document.activeElement.blur()`);
+    await run('document.activeElement.blur()');
   } },
   tokens: { height: 760, steps: async () => {
     await run(`(async () => {
@@ -48,7 +48,7 @@ const SHOTS = {
         if (!r.ok) throw new Error('token: ' + await r.text());
       }
     })()`);
-    await load('#/settings', '.tokens [data-id]');
+    await load('#/settings/tokens', '.tokens [data-id]');
   } },
   'findings-dark': { height: 900, dark: true, steps: () => open(FINDINGS, '', '.board .card') },
 };
@@ -145,7 +145,7 @@ try {
     if (wanted.length && !wanted.includes(name)) continue;
     if (!shot.loggedOut && !loggedIn) {
       await run(`fetch('api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ login: 'demo', password: 'demo-password' }) }).then((r) => { if (!r.ok) throw new Error('login failed'); })`);
+        body: JSON.stringify({ login: 'demo', password: 'password' }) }).then((r) => { if (!r.ok) throw new Error('login failed'); })`);
       loggedIn = true;
     }
     await viewport(shot.height);

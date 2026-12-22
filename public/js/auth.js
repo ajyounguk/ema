@@ -1,12 +1,11 @@
-// The login (and first-run setup), unlocking a board with a password, and the app settings page (account, MCP tokens).
-import { $, api, esc, I, toast, fail } from './util.js';
-import { renderTokens } from './tokens.js';
+// The login (and first-run setup), and unlocking a board with a password.
+import { $, api, esc, I, logo } from './util.js';
 
 // The login page, or the first-run setup when no login exists yet. Resolves when logged in.
 export function renderLogin(app, { setUp }) {
   return new Promise((resolve) => {
     app.innerHTML = `<div class="app"><main class="main"><div class="authbox">
-      <div class="brand"><span class="mark" aria-hidden="true"></span>Ema</div>
+      <div class="brand">${logo}</div>
       ${setUp ? '<h2>Log in</h2>' : `<h2>Set up your login</h2>
         <p class="hint">Ema has no login yet. Choose one: you'll need it in every browser you use Ema from.
         MCP clients keep using their tokens.</p>`}
@@ -65,41 +64,4 @@ export function renderUnlock(main, board) {
       } finally { btn.disabled = false; }
     };
   });
-}
-
-// App settings: the account (password, log out) and the MCP tokens.
-export async function renderAppSettings(main, auth) {
-  main.innerHTML = `<div class="page">
-    <section>
-      <h2>Account</h2>
-      <p class="hint">Logged in as <b>${esc(auth.login)}</b>. A login lasts 30 days in a browser while you use it.
-        Changing the password logs out every other browser.</p>
-      <form class="form" id="password">
-        <label>Current password<input class="input" type="password" name="current" required autocomplete="current-password"></label>
-        <label>New password <span class="muted">(at least 8 characters)</span><input class="input" type="password" name="password" required minlength="8" autocomplete="new-password"></label>
-        <label>New password again<input class="input" type="password" name="again" required minlength="8" autocomplete="new-password"></label>
-        <div class="actions"><button class="btn primary">Change password</button><button type="button" class="btn" id="logout">Log out</button></div>
-      </form>
-    </section>
-    <h1 class="pagehead">MCP tokens</h1>
-    <div id="tokens"></div>
-  </div>`;
-  const form = $('#password', main);
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    const f = form.elements;
-    if (f.password.value !== f.again.value) return toast('The two new passwords differ', { error: true });
-    try {
-      await api('POST', 'auth/password', { current: f.current.value, password: f.password.value });
-      form.reset();
-      toast('Password changed; other browsers are logged out');
-    } catch (ex) { fail(ex); }
-  };
-  $('#logout', main).onclick = async () => {
-    try { await api('POST', 'auth/logout'); } catch { /* gone anyway */ }
-    dispatchEvent(new Event('ema:logged-out'));
-  };
-  const tokens = $('#tokens', main);
-  tokens.classList.add('embedded');
-  await renderTokens(tokens);
 }

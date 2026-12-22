@@ -3,7 +3,7 @@
 // when it's saved, so its required fields can be filled in first.
 import { $, api, esc, I, md, when, day, actorHtml, activityText, toast, fail, confirmDialog } from './util.js';
 import { state } from './state.js';
-import { go, boardHash } from './nav.js';
+import { go, boardHash, settingsHash } from './nav.js';
 import { imgHtml } from './face.js';
 
 let card = null; // the card as last loaded or saved
@@ -41,7 +41,7 @@ export function closeCard() {
 }
 async function close() {
   if (dirty() && !(await confirmDialog('Discard changes?', 'Your edits to this card haven’t been saved.', 'Discard'))) return;
-  const back = card?.archived ? `#/b/${card.boardId}/archive` : boardHash(card?.boardId ?? state.route.board);
+  const back = card?.archived ? settingsHash(card.boardId, 'archived') : boardHash(card?.boardId ?? state.route.board);
   closeCard();
   go(back);
 }
@@ -245,7 +245,7 @@ function wire() {
         if (!(await confirmDialog('Delete this card?', `<b>${esc(card.title)}</b> and its comments go for good. Archive it instead to keep it.`))) return;
         await api('DELETE', `cards/${card.id}?confirm=1`);
         toast('Card deleted');
-        const back = card.archived ? `#/b/${card.boardId}/archive` : boardHash(card.boardId);
+        const back = card.archived ? settingsHash(card.boardId, 'archived') : boardHash(card.boardId);
         closeCard();
         go(back);
       }

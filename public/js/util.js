@@ -39,6 +39,9 @@ export const I = {
   user: svg(`<circle cx="8" cy="5.5" r="2.5" ${st}/><path d="M3 13.5c.8-2.4 2.7-3.5 5-3.5s4.2 1.1 5 3.5" ${st}/>`),
 };
 
+// The logo: the plaque, then the name in its own lettering (drawn, so it needs no font), in the text's colour.
+export const logo = `<span class="mark" aria-hidden="true"></span><svg class="wordmark" viewBox="-4 -6 414 122" role="img" aria-label="Ema" fill="none" stroke="currentColor" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"><path d="M12 55H100A45 45 0 1 0 84 90M138 10V100M138 47A32 36 0 0 1 202 47V100M202 47A32 36 0 0 1 266 47V100M393 10V100M393 55A45 45 0 1 1 303 55A45 45 0 1 1 393 55"/></svg>`;
+
 // ---------- dates (shown dd/mm, local time) ----------
 const pad = (n) => String(n).padStart(2, '0');
 export function when(iso) {

@@ -1,17 +1,18 @@
-// The Tokens page: named, scoped MCP tokens, one per MCP client. The secret is shown once, right after creation.
-import { api, esc, I, when, toast, fail, dialog, confirmDialog } from './util.js';
-import { state } from './state.js';
+// Access tokens: named, scoped MCP tokens, one per MCP client. The secret is shown once, right after creation.
+import { api, esc, I, when, toast, fail, dialog, confirmDialog } from '../util.js';
+import { state } from '../state.js';
+import { panel, field } from './parts.js';
 
 const ACCESS = {
-  read: 'Read: boards, cards, activity',
-  write: 'Write: also add, edit, move, comment, archive cards',
-  config: 'Config: also make boards and change stages, lanes and fields',
+  read: 'Read: see boards, cards and activity',
+  write: 'Write: also add, change, move, comment on, archive and delete cards',
+  config: 'Config: also create boards and change their settings',
 };
 
 const boardNames = (ids) => (ids ? ids.map((id) => state.boards.find((b) => b.id === id)?.name ?? `board ${id} (archived or deleted)`).join(', ') : 'every board');
 function scopeFields(t = { access: 'write', boards: null }) {
-  return `<label>Access<select class="select" name="access">${Object.entries(ACCESS).map(([k, v]) => `<option value="${k}"${k === t.access ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
-    <fieldset class="scope"><legend>Boards</legend>
+  return `${field('Access', `<select class="select" name="access">${Object.entries(ACCESS).map(([k, v]) => `<option value="${k}"${k === t.access ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`)}
+    <fieldset class="scope"><legend><b>Boards</b></legend>
       <label class="check"><input type="radio" name="all" value="1"${t.boards ? '' : ' checked'}> Every board (and new ones)</label>
       <label class="check"><input type="radio" name="all" value="0"${t.boards ? ' checked' : ''}> Only these:</label>
       <div class="boardpick">${state.boards.map((b) => `<label class="check"><input type="checkbox" name="b${b.id}"${t.boards?.includes(b.id) ? ' checked' : ''}> ${esc(b.name)}</label>`).join('') || '<span class="muted small">No boards yet</span>'}</div>
@@ -23,30 +24,21 @@ function readScope(form) {
   return { access: form.elements.access.value, boards };
 }
 
+// One line per token; with buttons, on the tokens page.
+export const tokenRows = (tokens, buttons = '') => tokens.map((t) => `<li data-id="${t.id}">
+  <span class="tname"><b>${esc(t.name)}</b> <span class="chip">${esc(t.access)}</span> <span class="small muted">…${esc(t.hint)}</span></span>
+  <span class="small muted tscope">${esc(boardNames(t.boards))} · made ${when(t.createdAt)} · ${t.lastUsedAt ? `last used ${when(t.lastUsedAt)}` : 'never used'}</span>${buttons}</li>`).join('');
+
 export async function renderTokens(main) {
   const tokens = await api('GET', 'tokens');
-  main.innerHTML = `<div class="page">
-    <section>
-      <h2>Tokens in use</h2>
-      <p class="hint">One token per MCP client (an assistant project, a scheduled job, a script). Its name signs everything it does
-        in the activity log. It sees only its boards and only the tools its access allows.</p>
-      <ul class="items tokens">${tokens.length ? tokens.map((t) => `<li data-id="${t.id}">
-        <span class="tname"><b>${esc(t.name)}</b> <span class="chip">${esc(t.access)}</span> <span class="small muted">…${esc(t.hint)}</span></span>
-        <span class="small muted tscope">${esc(boardNames(t.boards))} · made ${when(t.createdAt)} · ${t.lastUsedAt ? `last used ${when(t.lastUsedAt)}` : 'never used'}</span>
-        <span class="tact"><button class="btn small" data-act="edit">Change</button><button class="btn small danger" data-act="revoke">Revoke</button></span></li>`).join('')
-        : '<li class="muted">No tokens yet.</li>'}</ul>
-    </section>
-    <section>
-      <h2>New token</h2>
-      <form class="form" id="new-token">
-        <label><span>Name <span class="muted">(lower-case letters, digits and dashes, e.g. ci-agent or trip-planner)</span></span>
-          <input class="input" name="name" required maxlength="40" pattern="[a-z0-9][a-z0-9\\-]*" autocomplete="off"></label>
-        ${scopeFields()}
-        <div class="actions"><button class="btn primary">Create token</button></div>
-      </form>
-    </section>
-    <div id="secret"></div>
-  </div>`;
+  main.innerHTML = `${panel('Access tokens', ['Only needed to connect an AI assistant or a script to Ema over MCP. Each one (an “MCP client”) gets its own token, limited to the boards it needs. Its name appears beside every change it makes.',
+    'Board passwords don’t apply to tokens: a token opens the boards you give it.'],
+  `<ul class="items tokens">${tokenRows(tokens, '<span class="tact"><button class="btn small" data-act="edit">Change</button><button class="btn small danger" data-act="revoke">Revoke</button></span>') || '<li class="muted">No tokens yet.</li>'}</ul>`)}
+    ${panel('Add a token', 'The token is shown once, with the settings to paste into your MCP client.', `<form class="form" id="new-token">
+      ${field('Name', '<input class="input" name="name" required maxlength="40" pattern="[a-z0-9][a-z0-9\\-]*" placeholder="trip-planner" autocomplete="off">', 'Which MCP client it’s for. Lower-case letters, digits and dashes.')}
+      ${scopeFields()}
+      <div class="actions"><button class="btn primary">Create token</button></div></form>`)}
+    <div id="secret"></div>`;
 
   const form = main.querySelector('#new-token');
   form.onsubmit = async (e) => {
