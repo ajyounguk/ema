@@ -300,7 +300,8 @@ automations, M3) and `import_board` (backlog).
   as a new card (every field, required ones marked; made on Save, nothing on cancel); filter on the board.
 - Switching boards: the board title is a dropdown listing the boards (locked ones with a lock), plus New board and
   Archived boards. No board tabs or sidebar.
-- Card detail: a side panel. **A card opens to be read** (22 Dec 2026; picked from two mockups, over clicking any part to edit
+- Card detail: a side panel, with a thin line in the card's stripe colour down its left; in the dark theme it's a shade
+  lighter than the board, so it stands clear of it (22 Dec 2026). **A card opens to be read** (22 Dec 2026; picked from two mockups, over clicking any part to edit
   it: an Edit button is more deliberate): picture, filled-in fields, formatted text, comments, any pending instruction, and
   history (actor on each line) folded away with the client's id. Stage, lane, ticks and comments work there and save
   straight away. **Edit** turns the card into a form where everything, stage and lane included, waits for Save.
