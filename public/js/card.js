@@ -1,13 +1,15 @@
 // The card panel: add, edit, move, comment, archive, delete. Every save sends the card's version; if someone else
 // changed the card since it was opened, the save is refused and the panel offers a reload. A new card is only made
 // when it's saved, so its required fields can be filled in first.
-import { api, esc, I, md, when, day, actorHtml, activityText, toast, fail, confirmDialog } from './util.js';
-import { state, go, boardHash, loadBoard, imgHtml } from './app.js';
+import { $, api, esc, I, md, when, day, actorHtml, activityText, toast, fail, confirmDialog } from './util.js';
+import { state } from './state.js';
+import { go, boardHash } from './nav.js';
+import { imgHtml } from './face.js';
 
-const $ = (s, el = document) => el.querySelector(s);
 let card = null; // the card as last loaded or saved
 let board = null;
 let editingDesc = false;
+const changed = () => dispatchEvent(new Event('ema:card-changed')); // board.js redraws the board
 
 export async function openCard(id) {
   try {
@@ -232,7 +234,7 @@ function wire() {
         const back = boardHash(card.boardId);
         closeCard();
         go(back);
-        return loadBoard().catch(() => {});
+        return changed();
       }
       if (act === 'restore') {
         card = await api('POST', `cards/${card.id}/restore`);
@@ -261,7 +263,7 @@ function wire() {
         card = await api('GET', `cards/${moved.id}`);
         render();
         restore(keep);
-        loadBoard().catch(() => {});
+        changed();
       } catch (err) { handle(err); }
     };
   }
@@ -293,7 +295,7 @@ async function save() {
     editingDesc = false;
     render();
     toast('Saved');
-    if (!card.archived) loadBoard().catch(() => {});
+    if (!card.archived) changed();
   } catch (err) { handle(err); }
 }
 
@@ -318,7 +320,7 @@ async function create(body) {
     const back = boardHash(card.boardId);
     closeCard();
     go(back);
-    loadBoard().catch(() => {});
+    changed();
   } catch (err) { fail(err); }
 }
 
@@ -332,7 +334,7 @@ async function tick(f) {
     card = await api('GET', `cards/${card.id}`);
     render();
     restore(keep);
-    if (!card.archived) loadBoard().catch(() => {});
+    if (!card.archived) changed();
   } catch (err) { handle(err); }
 }
 
@@ -345,7 +347,7 @@ async function comment() {
     card = await api('POST', `cards/${card.id}/comments`, { body: text });
     render();
     restore(keep);
-    if (!card.archived) loadBoard().catch(() => {});
+    if (!card.archived) changed();
   } catch (err) { handle(err); }
 }
 

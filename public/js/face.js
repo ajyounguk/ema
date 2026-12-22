@@ -1,0 +1,69 @@
+// How a card looks on the board: its stripe, chips, picture and text; and the colours they use.
+import { esc, I, day } from './util.js';
+
+const COLOURS = 7; // lanes and options: --c1 … --c7, then round again
+export const PALETTE = 6; // a field's or stage's own colour: --c1 … --c6 (--c7, grey, is no colour)
+export const colour = (i) => `var(--c${(i % COLOURS) + 1})`;
+
+export function stripeFor(board) {
+  if (board.lanes.length > 1) return { lane: (laneId) => colour(board.lanes.findIndex((l) => l.id === laneId)) };
+  const f = board.fields.find((x) => x.onFace && !x.retired && x.type === 'select');
+  // The lead select follows its colour mode: the field's colour, a colour per option, or none (a plain stripe and label).
+  const of = (v) => (f.colourMode === 'field' ? colour((f.fieldColour ?? 1) - 1) : f.colourMode === 'option' ? colour(f.options.indexOf(v)) : null);
+  return f ? { field: f, of: (card) => (card.fields[f.id] != null ? of(card.fields[f.id]) : null) } : {};
+}
+
+// The card's thumbnail: the first image field on the card face that has a value. The browser loads it straight from
+// its address (Ema stores no files), without sending a referrer.
+const thumbField = (board, card) => board.fields.find((f) => f.type === 'image' && f.onFace && !f.retired && card.fields[f.id] != null);
+export const imgHtml = (src, cls) => `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false">`;
+
+// An option chip: tinted with the field's one colour, or its option's colour by its place in the list, or grey.
+export function chip(f, v) {
+  const i = f.colourMode === 'field' ? (f.fieldColour ?? 1) - 1 : f.colourMode === 'option' ? f.options.indexOf(v) : -1;
+  return i < 0 ? `<span class="chip">${esc(v)}</span>` : `<span class="chip tint" style="--chip:${colour(i)}">${esc(v)}</span>`;
+}
+
+function faceHtml(board, card, stripe) {
+  return board.fields.filter((f) => f.onFace && !f.retired && f.type !== 'image' && f.type !== 'longtext' && card.fields[f.id] != null).map((f) => {
+    const v = card.fields[f.id];
+    switch (f.type) {
+      case 'select': return stripe.field?.id === f.id ? `<span class="chip lead">${esc(v)}</span>` : chip(f, v);
+      case 'multiselect': return v.map((x) => chip(f, x)).join('');
+      case 'number': return `<span class="meta">${esc(f.name)} <b>${esc(v)}</b></span>`;
+      case 'date': return `<span class="meta">${esc(f.name)} <b>${day(v)}</b></span>`;
+      case 'checkbox': return v ? `<span class="meta">✓ ${esc(f.name)}</span>` : '';
+      case 'checklist': { const n = v.filter((x) => x.done).length; return `<span class="meta${n === v.length ? ' alldone' : ''}" title="${esc(f.name)}">☑ <b>${n}/${v.length}</b></span>`; }
+      case 'url': { let host = v; try { host = new URL(v).hostname; } catch { /* keep */ } return `<span class="meta">${I.link} ${esc(host)}</span>`; }
+      default: return `<span class="meta">${esc(String(v).length > 60 ? `${String(v).slice(0, 60)}…` : v)}</span>`;
+    }
+  }).join('');
+}
+
+// Long text on the card face: a paragraph under the chips, Markdown dropped, cut to a few lines by the card size (CSS);
+// the whole text shows on hover.
+const plainText = (src) => String(src ?? '')
+  .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/gm, '')
+  .replace(/(^|\W)(\*\*|__|\*|_|~~|`)(?=\S)([^]*?\S)\2(?!\w)/g, '$1$3')
+  .replace(/\s+/g, ' ')
+  .trim();
+function blurbHtml(board, card) {
+  return board.fields.filter((f) => f.onFace && !f.retired && f.type === 'longtext' && card.fields[f.id] != null).map((f) => {
+    const t = plainText(card.fields[f.id]);
+    return t ? `<p class="blurb" title="${esc(t)}">${esc(t)}</p>` : '';
+  }).join('');
+}
+
+export function cardHtml(board, card, stripe) {
+  const c = stripe.lane ? stripe.lane(card.laneId) : stripe.of?.(card);
+  const thumb = thumbField(board, card);
+  return `<article class="card${thumb ? ' withthumb' : ''}" draggable="true" tabindex="0" data-id="${card.id}" data-version="${card.version}"${c ? ` style="--stripe:${c}"` : ''}>
+    ${thumb ? imgHtml(card.fields[thumb.id], 'thumb') : ''}
+    <h3 class="title">${esc(card.title)}</h3>
+    ${card.externalId ? `<code class="xid">${esc(card.externalId)}</code>` : ''}
+    <div class="face">${faceHtml(board, card, stripe)}</div>
+    ${blurbHtml(board, card)}
+    ${card.comments ? `<div class="foot"><span>${I.comment} ${card.comments}</span></div>` : ''}
+  </article>`;
+}
