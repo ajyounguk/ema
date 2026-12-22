@@ -1,4 +1,4 @@
-// What every browser test starts with: `ema`, its own server on a free port with a fresh copy of the demo boards.
+// What every browser test starts with: `ema`, its own server on a free port with a fresh copy of the test boards.
 // An uncaught error in the page fails the test, even if everything it looked at was right.
 import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
@@ -7,10 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { openDb, closeDb } from '../src/db.js';
 import { createCore } from '../src/core.js';
 import { createApp } from '../src/app.js';
-import { PICTURES } from './seed.js';
+import { LOGIN, PICTURES } from './seed.js';
 
-export { expect };
-export const LOGIN = { login: 'demo', password: 'password' };
+export { expect, LOGIN };
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
 
 export const test = base.extend({

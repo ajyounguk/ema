@@ -30,9 +30,9 @@ Spec: [design.md](design.md). Plan and open items: [backlog.md](backlog.md). Cha
 | `public/` | The web UI: plain HTML/JS/CSS, ES modules, no build step |
 | `public/js/` | `app.js` (entry point: which page to show), `board.js` (board view), `drag.js` (drag and drop), `face.js` (a card's look, colours), `card.js` (card panel), `auth.js` (login, unlock), `settings/` (`index.js`: the list of pages and the one that's open; a module per page; `parts.js`: what they share), `frame.js` (top bar, board switcher). Shared: `nav.js` (addresses), `state.js`, `util.js`. Imports go one way: a module never imports one that uses it |
 | `bin/` | Admin scripts run on the server: `reset-login.js`, `clear-board-password.js` |
-| `scripts/` | `demo-seed.js`: made-up example boards for `npm run demo`; `screenshots.js`: retakes the docs' screenshots |
-| `test/` | Tests of the core, the REST API and MCP (`npm test`) |
-| `e2e/` | Browser tests (Playwright, `npm run test:e2e`): journeys through the UI, each on its own server with a fresh copy of the demo boards |
+| `scripts/` | `demo-seed.js`: made-up example boards for `npm run demo`; `screenshots.js`: retakes the docs' screenshots, in the dark theme |
+| `test/` | Tests of the core, the REST API, MCP and the demo seed (`npm test`) |
+| `e2e/` | Browser tests (Playwright, `npm run test:e2e`): journeys through the UI, each on its own server with a fresh copy of the test boards (`boards.js`, picked for variety and separate from the demo) |
 | `migrations/` | `012-baseline.sql` (the whole schema as of 0.13.0; earlier migrations are in the git history up to v0.13.0), then numbered changes. Never edit one that has shipped; add the next number |
 | `docs/` | The user guide, MCP guide, this page, spec, backlog and changelogs; `screenshots/` (made-up demo data) |
 

@@ -27,10 +27,10 @@ A board has two directions, and they mean different things:
 Rule of thumb: if a card changes it often, it's a stage. If it changes rarely, it's a lane. If it's just a label to read
 or filter on, make it a select field.
 
-![A findings board in the dark theme: Warnings, Info and Recommendations lanes, each repeating the stage titles](screenshots/findings-dark.png)
+![The trip planning board: a lane for each trip, each repeating the stage titles, and picture cards with type, date and cost](screenshots/board.png)
 
 Each lane repeats the stage titles with that lane's counts, so a tall board stays readable. Stages marked as done
-(here Resolved and Won't fix) look like any other stage.
+(here Done and Skipped) look like any other stage.
 
 ## Boards
 
@@ -59,9 +59,9 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
 - **Open a card** by clicking it: a panel slides in from the right, with the card laid out to read.
 - **Edit a card** with the **Edit** button at the foot of that panel.
 
-![The new-card panel on a tasks board: title, stage and the board's fields, with Add card and Cancel](screenshots/new-card.png)
+![The new-card panel on the trip planning board: title, stage, lane and the board's fields, with Add card and Cancel](screenshots/new-card.png)
 
-![An open card for an issue: title, stage and lane, its fields, details and comments, with Edit and Archive at the foot](screenshots/card.png)
+![An open card on the trip planning board: title, stage and lane, its photo and fields, with Edit and Archive at the foot](screenshots/card.png)
 
 An open card shows what's filled in and leaves out empty fields. Without pressing Edit you can:
 
@@ -92,7 +92,7 @@ The cog at the right of the top bar opens the settings: a list of pages on the l
 starts on the board you came from; the **Board** picker switches to another board and keeps the page. **Back to board** goes to
 the board in the picker. On a phone the list is a screen of its own: tap a page, then **All settings** to go back.
 
-![The settings of an issues board: the list of pages with the board picker, and the Stages page with a colour for each stage](screenshots/settings.png)
+![The settings of the trip planning board: the list of pages with the board picker, and the Stages page with a colour for each stage](screenshots/settings.png)
 
 **Board settings**
 
