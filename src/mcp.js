@@ -232,7 +232,7 @@ export function buildServer({ core, token, version }) {
       token.boards?.push(b.id);
       return boardView(b);
     });
-  tool('update_board', 'config', "Change a board's name, purpose, rules, card size, or what it calls its stages and lanes.",
+  tool('update_board', 'config', "Change a board's name, purpose, rules or card size.",
     { board: boardArg, name: z.string().min(1).optional(), purpose: z.string().optional(), rules: z.string().optional(), card_size: sizeArg.optional() },
     ({ board, card_size, ...input }) => boardView(core.updateBoard(actor, boardId(board), { ...input, cardSize: card_size })));
   tool('archive_board', 'config', 'Hide a board (kept, can be restored).', { board: boardArg },
