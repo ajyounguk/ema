@@ -14,15 +14,7 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 - **Then (UI, 22 Dec): a shorter header on a phone.** Title, purpose, lane, view and filter take a quarter of the screen: fold
   the last three behind one button.
 
-- **README rewrite (22 Dec): for people first, MCP as the extra.** It should serve both people who only want a board and people who
-  use it with an AI assistant. Lead with what Ema is: a simple, fully configurable kanban-style board, for anything, run
-  locally. Then present MCP as a standout feature, not the main purpose, and say plainly that Ema is complete without it.
-  Sell that part with a simple workflow diagram (Mermaid), along the lines of: an AI assistant adds tasks over Ema's MCP →
-  you review them on the board → you or the assistant do them → done (the order is open). Check the GitHub description and the guide's
-  opening say the same.
-  **Make the links to the docs hard to miss:** a short row near the top (User guide, Install, Connect an AI assistant,
-  Changelog), and again where each topic comes up. Today the guide is one line about 80 lines down. The app has no link to
-  the guide at all: consider a Help link in the settings.
+- **A Help link in the app (22 Dec):** nothing in the app links to the [guide](guide.md). Consider one in the settings.
 
 - **From the data model review (19 Dec):**
   - `list_cards` can't filter by a field's value (e.g. a select or a date before X); clients page through all cards.

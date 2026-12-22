@@ -1,7 +1,8 @@
 # Using Ema
 
-The full guide to the web UI. For what Ema is, installing it and connecting an AI assistant, see the
-[README](../README.md).
+Ema is a simple kanban board you set up your way, for anything you want to keep track of. This is the full guide to
+using it. To install it, see the [README](../README.md#install). Connecting an AI assistant is optional and has
+[its own page](mcp.md).
 
 To follow along, run the demo (`npm run demo`). It seeds five made-up boards: Trip planning, Issues: web app, Tasks,
 Monitoring findings and Presents (a locked board). Log in as `demo` / `password`; the locked board's password is `password` too.
@@ -9,7 +10,7 @@ Monitoring findings and Presents (a locked board). Log in as `demo` / `password`
 - [Stages and lanes](#stages-and-lanes)
 - [Boards](#boards)
 - [Cards](#cards)
-- [Setting up a board](#setting-up-a-board)
+- [Settings](#settings)
 - [Fields](#fields)
 - [Login and board passwords](#login-and-board-passwords)
 
@@ -112,7 +113,7 @@ the board in the picker. On a phone the list is a screen of its own: tap a page,
 - **AI rules for this board:** what an MCP client is told to read, with the purpose, before it adds or changes cards. Rules are
   guidance: Ema doesn't enforce them. **Finished stages** are the ones where work ends, so an MCP client can tell which cards are
   finished. **Who has access** lists the tokens that reach this board.
-- **Access tokens:** see [Connecting an AI assistant](../README.md#connecting-an-ai-assistant-mcp).
+- **Access tokens:** see [Connecting an AI assistant](mcp.md).
 
 **Reorder** stages, lanes and fields by dragging the grip at the left, with a mouse or a finger, or with the up and down
 buttons. The name, purpose, card size and rules have a **Save** button, and leaving the page with unsaved edits asks first;
