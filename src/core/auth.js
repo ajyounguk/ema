@@ -143,7 +143,7 @@ export function authApi({ db, now, ts, q, tx, log, boardRow, boardOut }) {
     // The session for a cookie's secret, or null. Pushes the expiry on (at most once a minute, to spare writes).
     session(secret) {
       if (typeof secret !== 'string' || !secret) return null;
-      const s = db.prepare(`SELECT s.*, u.login FROM session s JOIN user u ON u.id = s.user_id
+      const s = db.prepare(`SELECT s.*, u.login, u.admin FROM session s JOIN user u ON u.id = s.user_id
         WHERE s.hash = ? AND u.disabled_at IS NULL`).get(hashSecret(secret));
       if (!s) return null;
       const at = now();
@@ -151,14 +151,14 @@ export function authApi({ db, now, ts, q, tx, log, boardRow, boardOut }) {
       if (at.getTime() - Date.parse(s.last_seen_at) > 60000) {
         db.prepare('UPDATE session SET last_seen_at = ?, expires_at = ? WHERE id = ?').run(at.toISOString(), expiry(at), s.id);
       }
-      return { id: s.id, userId: s.user_id, login: s.login };
+      return { id: s.id, userId: s.user_id, login: s.login, admin: !!s.admin };
     },
 
     logout(secret) {
       if (typeof secret === 'string') db.prepare('DELETE FROM session WHERE hash = ?').run(hashSecret(secret));
     },
 
-    // Whether this is the user's login password (asked again before changing it or deleting a board).
+    // Whether this is the user's login password (asked again before changing it, deleting a board, or taking a copy of everything).
     checkLoginPassword(userId, password) {
       const u = db.prepare('SELECT password_hash FROM user WHERE id = ? AND disabled_at IS NULL').get(Number(userId));
       return !!u?.password_hash && checkPassword(password, u.password_hash);

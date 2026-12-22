@@ -10,10 +10,11 @@ import { fieldsApi } from './core/fields.js';
 import { cardsApi } from './core/cards.js';
 import { exportApi } from './core/export.js';
 import { authApi } from './core/auth.js';
+import { adminApi } from './core/admin.js';
 import { historyApi } from './core/history.js';
 
 export {
-  CoreError, DEFAULT_USER, FIELD_TYPES, CARD_SIZES, CHECKLIST_MAX, EXPORT_FORMAT, EXPORT_VERSION, COLOUR_MODES,
+  CoreError, DEFAULT_USER, FIELD_TYPES, CARD_SIZES, CHECKLIST_MAX, EXPORT_FORMAT, EXPORT_ALL_FORMAT, EXPORT_VERSION, COLOUR_MODES,
   PALETTE, PAGE, DEFAULT_LANE, ACCESS, SESSION_DAYS, LOGIN_MIN, BOARD_PASSWORD_MIN,
 } from './core/rules.js';
 export { hashPassword, checkPassword } from './core/secrets.js';
@@ -28,6 +29,7 @@ export function createCore({ db, now = () => new Date() }) {
     ...cardsApi(ctx),
     ...exportApi(ctx),
     ...authApi(ctx),
+    ...adminApi(ctx),
     ...historyApi(ctx),
   };
 }

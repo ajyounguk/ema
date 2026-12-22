@@ -12,8 +12,8 @@ test('the cog opens the first page for the board on screen, and every page opens
   await expect(heading(page, 'Name & appearance')).toBeVisible();
   await expect(picker(page).locator('option:checked')).toHaveText('Issues: web app');
   for (const [name, title] of [['Stages', 'Stages'], ['Card fields', 'Card fields'], ['Lanes', 'Lanes (optional)'], ['Archived cards', 'Archived cards'],
-    ['Board password', 'Board password (optional)'], ['Backup & history', 'Download a copy'], ['Archive or delete', 'Archive or delete this board'],
-    ['Your account', 'Your account'], ['Archived boards', 'Archived boards'], ['AI rules for this board', 'AI rules for Issues: web app'], ['Access tokens', 'Access tokens']]) {
+    ['Board password', 'Board password (optional)'], ['History', 'Settings changes'], ['Archive or delete', 'Archive or delete this board'],
+    ['Your account', 'Your account'], ['Backup & restore', 'Backups'], ['Archived boards', 'Archived boards'], ['AI rules for this board', 'AI rules for Issues: web app'], ['Access tokens', 'Access tokens']]) {
     await link(page, name).click();
     await expect(heading(page, title)).toBeVisible();
     await expect(link(page, name)).toHaveAttribute('aria-current', 'page');

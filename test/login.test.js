@@ -19,7 +19,7 @@ test('login: set up on the first visit, then required for every API call but /he
   const web = await serve(core, { setUp: false });
   const { call } = web;
   try {
-    assert.deepEqual((await call('GET', '/api/auth')).body, { setUp: false, loggedIn: false });
+    assert.deepEqual((await call('GET', '/api/auth')).body, { setUp: false, loggedIn: false, canRestore: false });
     assert.equal((await call('GET', '/api/boards')).status, 401);
     assert.equal((await call('GET', '/health')).status, 200);
     assert.equal((await call('POST', '/api/auth/setup', { login: 'andy', password: 'short' })).status, 400);
@@ -27,7 +27,7 @@ test('login: set up on the first visit, then required for every API call but /he
     const setup = await call('POST', '/api/auth/setup', LOGIN);
     assert.equal(setup.status, 201);
     assert.match(setup.headers.get('set-cookie'), /^ema_session=[\w-]+; Path=\/; HttpOnly; SameSite=Strict; Max-Age=2592000$/);
-    assert.deepEqual((await call('GET', '/api/auth')).body, { setUp: true, loggedIn: true, login: 'andy' });
+    assert.deepEqual((await call('GET', '/api/auth')).body, { setUp: true, loggedIn: true, login: 'andy', admin: true, canRestore: false });
     assert.equal((await call('GET', '/api/boards')).status, 200);
     assert.equal((await call('POST', '/api/auth/setup', { login: 'eve', password: 'take it over' }, { as: {} })).status, 400, 'only once');
     assert.equal(core.getHistory('ui').find((a) => a.action === 'login.set-up').detail.login, 'andy');
@@ -60,7 +60,7 @@ test('login: changing the password ends every other session; the reset script fo
 
     core.resetLogin();
     assert.equal((await call('GET', '/api/boards')).status, 401);
-    assert.deepEqual((await call('GET', '/api/auth')).body, { setUp: false, loggedIn: false });
+    assert.deepEqual((await call('GET', '/api/auth')).body, { setUp: false, loggedIn: false, canRestore: false });
   } finally { web.close(); }
 });
 
@@ -147,7 +147,7 @@ test('board passwords: a locked board shows its name only until this session unl
     const list = (await call('GET', '/api/boards')).body;
     assert.deepEqual(list.find((x) => x.id === b.id), { id: b.id, name: 'Presents', archived: false, locked: true });
     assert.equal(list.find((x) => x.id === open.id).cards, 0);
-    for (const [method, url] of [['GET', `/api/boards/${b.id}`], ['GET', `/api/boards/${b.id}/view`], ['GET', `/api/boards/${b.id}/export`],
+    for (const [method, url] of [['GET', `/api/boards/${b.id}`], ['GET', `/api/boards/${b.id}/view`],
       ['GET', `/api/cards/${card.id}`], ['POST', `/api/cards/${card.id}/comments`], ['GET', `/api/history?board=${b.id}`],
       ['PUT', `/api/boards/${b.id}/password`], ['DELETE', `/api/boards/${b.id}`]]) {
       const r = await call(method, url, method === 'GET' ? undefined : { body: 'x' });

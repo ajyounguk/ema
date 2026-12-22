@@ -207,11 +207,14 @@ Settings (environment): `PORT` (default 3000), `DATA_DIR` (default `./data`; `/d
 
 ### Backups and upgrades
 
-- **Backups:** the database is one SQLite file in `/data`. The WAL is folded back into it when the container stops, so
-  a copy of a stopped container's `/data` is complete.
-- **Upgrades:** back up `/data`, then pull the new pinned tag. Migrations run on start, and an upgrade keeps every
-  board and card. A database from before 0.14.0 has to be opened by 0.15.0 first. Ema refuses a database from a newer
-  version.
+- **Backups:** Ema backs itself up every day and keeps the last seven. Back up, download and restore under
+  **Settings → Backup & restore**. The backups are in `/data/backups`, next to the database, so keep a copy on another
+  device too: download one, or back up the whole `/data` folder with the container stopped.
+- **Moving to another machine:** install Ema there and pick **Restore a backup** on its first page.
+- **Upgrades:** pull the new pinned tag. An upgrade that changes the database makes a backup first, then keeps every
+  board and card. To go back to an older version afterwards, stop Ema and put that backup in place of `/data/ema.db` (delete
+  `ema.db-wal` and `ema.db-shm` if they're there). A database from before 0.14.0 has to be opened by 0.15.0 first. Ema
+  refuses a database from a newer version.
 - **Health:** `/health` returns `{"ok":true,"version":…}` and backs the image's healthcheck.
 
 ## Security
@@ -220,8 +223,9 @@ The login keeps people out of the web UI; it is not hard security.
 
 - **Plain HTTP:** anyone who can capture traffic on your network or VPN sees passwords and data. Run it on a trusted
   network, or behind an HTTPS reverse proxy if that matters.
-- **No encryption at rest:** whoever can read the database file or a backup sees every board. Passwords are stored as
-  scrypt hashes.
+- **No encryption at rest:** whoever can read the database file, a backup or a JSON export sees every board, locked ones
+  too. Passwords are stored as scrypt hashes, and aren't in the JSON export.
+- **A new Ema is open until it's set up:** whoever gets to it first can set the login or restore a backup.
 - **MCP tokens (if you make any) bypass the login and board passwords** (like an API key): a token for a locked
   board reads it. Scope each token to the boards it needs.
 - **One login for now**; more users and sharing come later.

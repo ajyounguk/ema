@@ -1,5 +1,5 @@
 // What the settings pages share: their building blocks (card, field, action), icons, saving, and reordering a list by dragging.
-import { esc, toast, fail } from '../util.js';
+import { esc, toast, fail, dialog } from '../util.js';
 import { PALETTE } from '../face.js';
 
 // ---------- building blocks ----------
@@ -23,6 +23,7 @@ export const icons = {
   user: svg('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.4 2.7-3.5 5-3.5s4.2 1.1 5 3.5"/>'),
   chat: svg('<path d="M2 3h12v8H7l-3 2.5V11H2zM5 6h6M5 8.3h4"/>'),
   key: svg('<circle cx="5.5" cy="10.5" r="3"/><path d="M7.7 8.3 13.5 2.5M11.5 4.5l1.5 1.5M10 6l1.2 1.2"/>'),
+  save: svg('<path d="M8 2.5v7M5 6.8l3 3 3-3M2.5 10.5v3h11v-3"/>'),
   help: svg('<circle cx="8" cy="8" r="6"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.6.3-.8.6-.8 1.2M8 11.4h.1"/>'),
 };
 
@@ -42,6 +43,17 @@ export const saver = (redraw) => async (fn, msg) => {
   try { await fn(); if (msg) toast(msg); } catch (e) { fail(e); }
   return redraw();
 };
+// Asks for the login password and runs `fn` with it. The server checks it; a wrong one asks again.
+export async function withPassword(ask, fn) {
+  for (;;) {
+    const v = await dialog({ ...ask, body: `${ask.body ?? ''}<label>Your login password<input class="input" type="password" name="password" required autocomplete="current-password"></label>` });
+    if (!v) return;
+    try { return await fn(v.password); } catch (e) {
+      fail(e);
+      if (e.status !== 403) return;
+    }
+  }
+}
 // A form with a Save button (marked data-save, so leaving with unsaved edits asks first). An error keeps what was typed.
 export function saveForm(form, save, then) {
   form.onsubmit = async (e) => {

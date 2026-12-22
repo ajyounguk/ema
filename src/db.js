@@ -15,13 +15,14 @@ export function loadMigrations(dir = MIGRATIONS_DIR) {
   });
 }
 
-export function openDb(file, { migrations = loadMigrations() } = {}) {
+// `beforeUpgrade(db)` runs before the migrations of a database that already has data; if it throws, nothing is changed.
+export function openDb(file, { migrations = loadMigrations(), beforeUpgrade } = {}) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new Database(file);
   try {
     db.pragma('journal_mode = WAL');
     db.pragma('foreign_keys = ON');
-    migrate(db, migrations, file);
+    migrate(db, migrations, file, beforeUpgrade);
   } catch (e) {
     db.close();
     throw e;
@@ -29,7 +30,7 @@ export function openDb(file, { migrations = loadMigrations() } = {}) {
   return db;
 }
 
-function migrate(db, migrations, file) {
+function migrate(db, migrations, file, beforeUpgrade) {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migration (
     id         INTEGER PRIMARY KEY,
     name       TEXT NOT NULL,
@@ -48,6 +49,7 @@ function migrate(db, migrations, file) {
   const record = db.prepare('INSERT INTO schema_migration (id, name, applied_at) VALUES (?, ?, ?)');
   const pending = migrations.filter((m) => m.id > newest);
   if (!pending.length) return;
+  if (newest) beforeUpgrade?.(db);
   // Foreign keys off while migrating, so a migration can rebuild a table (the SQLite way: create, copy, drop,
   // rename) without the drop cascading. The pragma can't change inside a transaction, hence out here; each migration
   // must still leave every reference intact, checked before it commits.

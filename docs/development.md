@@ -22,8 +22,10 @@ Spec: [design.md](design.md). Plan and open items: [backlog.md](backlog.md). Cha
 | Path | What |
 |---|---|
 | `src/core.js` | The core, where every rule lives. Puts together the parts in `src/core/`. Calls made for a client take the actor first |
-| `src/core/` | Shared: `rules.js` (errors, limits), `checks.js` (input checks), `secrets.js` (hashing), `context.js` (statements, transactions, history). Parts: `boards.js`, `stages-lanes.js`, `fields.js`, `cards.js`, `export.js`, `auth.js` (tokens, login, board passwords), `activity.js`. The parts never import each other |
+| `src/core/` | Shared: `rules.js` (errors, limits), `checks.js` (input checks), `secrets.js` (hashing), `context.js` (statements, transactions, history). Parts: `boards.js`, `stages-lanes.js`, `fields.js`, `cards.js`, `export.js`, `auth.js` (tokens, login, board passwords), `admin.js` (the admin check, what a restore needs), `history.js`. The parts never import each other |
 | `src/guard.js` | In-memory wrong-guess throttle and board unlocks (per login session) |
+| `src/ema.js` | A running Ema: the database, core and app together, the daily backup, and swapping in a restored database while the server keeps listening |
+| `src/backups.js` | The backup files: make, list, check, delete, take in an upload |
 | `src/db.js` | Opens the database and applies the migrations it doesn't have yet; refuses a database from a newer version, or from before 0.14.0 |
 | `src/app.js` | Express: `/health`, `/mcp`, the private `/api` (login, board locks), static files |
 | `src/mcp.js` | The MCP server: token check, board scope, tools per access level, names instead of internal ids |
@@ -47,8 +49,9 @@ Spec: [design.md](design.md). Plan and open items: [backlog.md](backlog.md). Cha
   describes, and ids are never reused.
 - **Users:** every board and token belongs to a user. There is one user, with the app login; more users and sharing
   (`board_member`) aren't built yet. A login session is stored as a hash of its cookie, never the cookie itself.
-- **Export** (Settings, or `export_board` over MCP) is the portable form: names instead of ids, its own
-  `formatVersion`, independent of this schema.
+- **Export** (every board from the settings, one with `export_board` over MCP) is the portable form: names instead of ids,
+  its own `formatVersion`, independent of this schema.
+- **A backup** is a copy of the database (`VACUUM INTO`), with a `backup_info` table saying when and by which version.
 
 <details>
 <summary>Entity diagram</summary>

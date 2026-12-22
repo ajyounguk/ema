@@ -42,7 +42,7 @@ These are reviewed over time; until then a feature that needs Ema to make a judg
 | Transport | Plain HTTP for now | HTTPS can come later from a reverse proxy without a rewrite |
 | Users | **App login** (one user, *arr-style; 20 Dec 2026, for an open-source release) plus an **optional password per board** | See Login and passwords. **Several users and sharing later** (see Users and sharing): the model is in place, with one default user for now |
 | Stack | Node + Express, SQLite (`better-sqlite3`), MCP TypeScript SDK (`@modelcontextprotocol/sdk`), plain HTML/JS/CSS frontend, no build step | JS throughout; small container, easy to hack on |
-| Data | One SQLite file in the `/data` volume; WAL checkpointed on stop | A stopped-container copy is consistent. Backups are the host's job (its container-data backup) |
+| Data | One SQLite file in the `/data` volume; WAL checkpointed on stop | A stopped-container copy is consistent. Ema also backs itself up (22 Dec 2026; see Backup and restore): people who host it can't be counted on to do it |
 | Schema | **Numbered migrations** from a **baseline**: `migrations/013-baseline.sql` is the whole schema as of 0.14.0 (squashed 22 Dec 2026); later changes are `014-…` and on, applied in order at start-up and recorded in the DB. A database newer than the code is refused; one older than 0.14.0 must be opened by 0.15.0 first | Real data from the baseline on: every later release keeps it, never edits a shipped migration, and upgrades in place |
 | Repo | Public GitHub repo, code only | See Public repo |
 | Image | GitHub Action builds to GHCR on a version tag | Repeatable, roll back by changing the tag |
@@ -114,7 +114,7 @@ flowchart LR
 - **No versions or rollback of a board's settings** (dropped 21 Dec 2026, for 0.12). Every edit used to save a snapshot to
   roll back to: far too fine-grained, and it couldn't bring back card values that a settings change had cleared. Undo is a
   backup's job: an MCP client saves an `export_board` before a change that loses data or a rework of the board, not
-  before every small edit (the server's instructions and the tools that lose data say so); a person downloads one. Settings changes are still logged with who made them (**Backup & history** in settings), with the old
+  before every small edit (the server's instructions and the tools that lose data say so); a person presses **Back up now**. Settings changes are still logged with who made them (**History** in settings), with the old
   text when the purpose or rules change. The `board_config` table stays, unused, so an upgrade deletes nothing.
 - Stages, lanes and fields can be named by id or by name in calls (names are case-insensitive), so MCP clients needn't
   look ids up first.
@@ -184,8 +184,9 @@ changed; automation fired (with its result). MCP clients ask "what changed since
 
 ## Export
 
-A board as one JSON document (19 Dec 2026): over MCP (`export_board`, read access) and as a download in board
-settings (with cards, or the settings only as a template).
+A board as one JSON document (19 Dec 2026): over MCP (`export_board`, read access; with cards, or the
+settings only as a template). In the UI there is one export, of everything, on the Backup & restore page (22 Dec 2026):
+`format: "ema-boards"` with a list of `boards`, each in the shape below. A download per board was for MCP clients' needs, not people's.
 
 - `format: "ema-board"`, `formatVersion` (the export's own, independent of the database schema; changes only when
   the export's shape does), `emaVersion`, `exportedAt`.
@@ -197,7 +198,23 @@ settings (with cards, or the settings only as a template).
   times, comments. A retired field that shares a live field's name is exported as `Name (retired)`.
 - Not in it: the history, card versions, tokens, the board password, image files (only their
   addresses).
-- **Import** comes later (backlog), designed against real exports: cards matched on the client's own id.
+- **No import** (22 Dec 2026): getting data back is a backup's job, and an MCP client can rebuild a board from its export with the
+  tools it has. Look again with several users, when restoring everything to fix one person's board costs the others.
+
+## Backup and restore
+
+Agreed 22 Dec 2026, like Radarr and Sonarr: the whole app in one file, for anyone who hosts Ema.
+
+- **A backup is a copy of the database**, in `backups/` in the data folder: daily (03:00 local, caught up if missed, the last 7 kept), before a
+  migration (no backup, no upgrade), before a restore, and on demand. No settings for the time or the number: simplest first.
+- **Restore swaps the database while Ema runs**, so it doesn't rely on the container restarting itself. The backup is checked, copied,
+  migrated and opened first, and the current state is backed up; if the swap still fails, that copy goes back in. Every session ends.
+- **The admin's job.** The first user is the admin (`user.admin`), checked in one place (`checkAdmin`). Download, restore and export
+  ask for the **login password**; board passwords don't apply, as the admin can do anything. The limit: someone who knows the
+  login password can read a locked board this way, until people have logins of their own.
+- **A new, empty Ema can be restored without a login**, like setting one up. Not once it has a board, even after a login reset.
+- An uploaded file is refused if it isn't an Ema database, is damaged, is from a newer version or from before 0.14.0, or has
+  triggers or views in it (Ema has none, and they would run by themselves).
 
 ## Login and passwords
 
@@ -238,6 +255,8 @@ The model is in place and the default user has a login (0.8); more users and sha
   within what the caller can see; the history's actor as user plus client (e.g. a user via the `films` token), with a
   migration giving the existing log to the default user.
 - Board passwords stay alongside logins: they lock a board inside a logged-in browser.
+- **Backups with several users:** the admin's only. A restore changes everyone's boards, brings back shares taken away and users
+  disabled since, and an admin can read everyone's boards in a backup: say so. To settle: an export of your own boards for each user.
 - **In place since 0.8:** the app login for the default user, sessions, and the user next to the
   client on every change (`user_id` on `history`, `comment`, `board_config`; the actor stays the client: `ui` or a
   token's name).
@@ -312,7 +331,7 @@ automations, M3) and `import_board` (backlog).
   opened by the cog. A list of pages on the left, one open at a time, each with its own address (`#/b/3/settings/fields`,
   `#/settings/tokens`). On a phone the list is a screen of its own. A board picker at the top of the list, so nobody has to go to a
   board to change its settings. Three groups, what people change most first: **Board settings** (name & appearance, stages, card
-  fields, lanes, archived cards, password, backup & history, archive or delete), **App settings** (account, archived boards) and
+  fields, lanes, archived cards, password, history, archive or delete), **App settings** (account, backup & restore, archived boards) and
   **AI access over MCP** (AI rules for this board, access tokens). Then **Help**: a link
   to the user guide on GitHub, at the tag of the version running. The version, marked alpha, is at the foot of the list.
 - **Settings only MCP clients use stay in the last group**, marked optional, so someone using Ema without one can ignore them: the

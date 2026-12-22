@@ -10,9 +10,10 @@ import { renderStages, renderLanes } from './stages-lanes.js';
 import { renderFields } from './fields.js';
 import { renderArchivedCards } from './archived-cards.js';
 import { renderPassword } from './password.js';
-import { renderBackup } from './backup.js';
+import { renderHistory } from './history.js';
 import { renderDelete } from './delete.js';
 import { renderAccount } from './account.js';
+import { renderBackups } from './backups.js';
 import { renderArchivedBoards } from './archived-boards.js';
 import { renderAiRules } from './ai-rules.js';
 import { renderTokens } from './tokens.js';
@@ -21,7 +22,7 @@ let running; // the version of Ema that's running, asked once
 const version = () => (running ??= fetch('health').then((r) => r.json()).then((h) => h.version).catch(() => { running = null; return ''; }));
 
 // In the order they're listed: what people change most comes first, and what only MCP clients need comes last.
-// `board: true` marks a page about one board, the one in the picker.
+// `board: true` marks a page about one board, the one in the picker; `admin: true` one only the admin gets.
 const GROUPS = [
   { title: 'Board settings', picker: true, pages: [
     { key: 'name', label: 'Name & appearance', icon: 'sliders', board: true, render: renderName },
@@ -30,11 +31,12 @@ const GROUPS = [
     { key: 'lanes', label: 'Lanes', icon: 'lanes', board: true, render: renderLanes },
     { key: 'archived', label: 'Archived cards', icon: 'box', board: true, render: renderArchivedCards },
     { key: 'password', label: 'Board password', icon: 'lock', board: true, render: renderPassword },
-    { key: 'backup', label: 'Backup & history', icon: 'clock', board: true, render: renderBackup },
+    { key: 'history', label: 'History', icon: 'clock', board: true, render: renderHistory },
     { key: 'delete', label: 'Archive or delete', icon: 'trash', board: true, render: renderDelete },
   ] },
   { title: 'App settings', pages: [
     { key: 'account', label: 'Your account', icon: 'user', render: renderAccount },
+    { key: 'backups', label: 'Backup & restore', icon: 'save', admin: true, render: renderBackups },
     { key: 'archived-boards', label: 'Archived boards', icon: 'box', render: renderArchivedBoards },
   ] },
   { title: 'AI access over MCP <small>optional</small>', pages: [
@@ -50,7 +52,8 @@ const PAGES = GROUPS.flatMap((g) => g.pages);
 // route = { board?, section? }. Without a section, a wide screen shows the first page and a phone shows the list. On an
 // app page the picker holds the last board on screen (`lastId`, from an earlier visit), else the first.
 export async function renderSettings(route, lastId) {
-  const page = PAGES.find((p) => p.key === route.section && !!p.board === !!route.board)
+  const allowed = (p) => !p.admin || state.auth.admin;
+  const page = PAGES.find((p) => p.key === route.section && !!p.board === !!route.board && allowed(p))
     ?? PAGES.find((p) => p.key === (route.board ? 'name' : 'account'));
   const listed = !route.section; // the list itself, on a phone
   const b = route.board ? await api('GET', `boards/${route.board}`) : null;
@@ -60,7 +63,7 @@ export async function renderSettings(route, lastId) {
 
   const link = (p) => `<a href="${settingsHash(p.board ? board.id : null, p.key)}" class="${p === page ? 'on' : ''}"${p === page && !listed ? ' aria-current="page"' : ''}>${icons[p.icon]}<span>${p.label}</span></a>`;
   const picker = () => `<label class="boardpicker">Board<select class="select" id="settings-board">${boards.map((x) => `<option value="${x.id}"${x.id === board.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`;
-  const groups = GROUPS.map((g) => ({ ...g, pages: g.pages.filter((p) => board || !p.board) })).filter((g) => g.pages.length);
+  const groups = GROUPS.map((g) => ({ ...g, pages: g.pages.filter((p) => (board || !p.board) && allowed(p)) })).filter((g) => g.pages.length);
   $('#app').innerHTML = `<div class="app">${topBar({ kind: 'insettings', title: `<h1>Settings</h1>${board ? `<a class="btn back" href="${boardHash(board.id)}">Back to board</a>` : ''}` })}
     <div class="settings${listed ? ' listed' : ''}">
       <nav class="snav" aria-label="Settings">${groups.map((g) => `<h2>${g.title}</h2>${g.picker ? picker() : ''}${g.pages.map(link).join('')}`).join('')}
