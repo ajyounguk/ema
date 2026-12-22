@@ -132,8 +132,7 @@ Open <http://localhost:3000> in your browser and log in with:
 - **Login name:** `demo`
 - **Password:** `password`
 
-There are five made-up boards to play with, including the trip above. One of them, **Presents**, is locked to show how
-board passwords work: it opens with `password` too.
+There are five made-up boards to play with, including the trip above.
 
 Move things around, change the settings, break something: it's only example data. Press Ctrl+C in the terminal to stop
 it.

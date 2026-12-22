@@ -72,3 +72,92 @@ test('dragging with the mouse: Esc gives up, and a drop between filtered cards k
   await page.mouse.up();
   await expect.poll(titles).toEqual([...before.slice(1, 5), before[0], ...before.slice(5)]);
 });
+
+test('a card opens to be read: formatted text, no empty fields, and ticks and moves save straight away', async ({ page, ema }) => {
+  await ema.open('Trip planning');
+  await card(page, 'Ride the old hill tram').click();
+  const panel = page.getByRole('complementary', { name: 'Card' });
+  await expect(panel.getByRole('heading', { name: 'Ride the old hill tram' })).toBeVisible();
+  await expect(panel.locator('.md b')).toHaveText('early');
+  await expect(panel.locator('.cpic')).toBeVisible();
+  await expect(panel).not.toContainText('tram.jpg');
+  await expect(panel.locator('.vals dt')).toHaveText(['Type', 'Cost', 'Paid', 'Suggested by']); // Date and the link are empty
+  await expect(panel.getByRole('button', { name: 'Save' })).toHaveCount(0);
+
+  await panel.getByPlaceholder('Add a comment').fill('Half a thought');
+  await panel.getByLabel('Paid').check();
+  await expect(card(page, 'Ride the old hill tram')).toContainText('✓ Paid');
+  await panel.getByLabel('Stage').selectOption('Planned');
+  await expect(cell(page, 1, 'City weekend').locator('.card .title')).toContainText(['Ride the old hill tram']);
+  await expect(panel.locator('.pill.stage > span')).toHaveText('Planned');
+  await expect(panel.getByPlaceholder('Add a comment')).toHaveValue('Half a thought');
+
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await card(page, 'Hire car for five days').click();
+  await panel.getByLabel('Phone mount').check();
+  await expect(card(page, 'Hire car for five days')).toContainText('1/3');
+  await expect(panel.getByLabel('Phone mount')).toBeChecked();
+});
+
+test('editing a card: nothing changes until Save, and Cancel or Esc goes back to the card', async ({ page, ema }) => {
+  await ema.open('Trip planning');
+  await card(page, 'Castle on the hill').click();
+  const panel = page.getByRole('complementary', { name: 'Card' });
+  const edit = panel.getByRole('button', { name: 'Edit' }), save = panel.getByRole('button', { name: 'Save' });
+
+  await edit.click();
+  await expect(save).toBeDisabled();
+  await panel.getByLabel('Title').fill('Another castle');
+  await panel.getByLabel('Stage').selectOption('Booked');
+  await panel.getByRole('button', { name: 'Cancel' }).click();
+  await expect(panel.getByRole('heading', { name: 'Castle on the hill' })).toBeVisible();
+  await expect(panel.locator('.pill.stage > span')).toHaveText('Ideas');
+
+  await edit.click();
+  await panel.getByLabel('Cost').fill('15');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click(); // keep editing
+  await expect(panel.getByLabel('Cost')).toHaveValue('15');
+
+  await panel.getByLabel('Title').fill('Castle at sunset');
+  await panel.getByLabel('Stage').selectOption('Planned');
+  await panel.getByLabel('Description').fill('Bring **water**.');
+  await save.click();
+  await expect(panel.getByRole('heading', { name: 'Castle at sunset' })).toBeVisible();
+  await expect(panel.locator('.md b')).toHaveText('water');
+  await expect(cell(page, 1, 'City weekend').locator('.card').filter({ hasText: 'Castle at sunset' })).toContainText('Cost 15');
+
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+});
+
+test('a card changed elsewhere: Save is refused, and Reload shows the new version', async ({ page, ema }) => {
+  await ema.open('Trip planning');
+  await card(page, 'Castle on the hill').click();
+  const panel = page.getByRole('complementary', { name: 'Card' });
+  await panel.getByRole('button', { name: 'Edit' }).click();
+  await panel.getByLabel('Title').fill('Mine');
+  await page.evaluate(async () => { // someone else gets there first
+    const id = location.hash.split('/').pop();
+    const { version } = await (await fetch(`api/cards/${id}`)).json();
+    await fetch(`api/cards/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Theirs', version }) });
+  });
+  await panel.getByRole('button', { name: 'Save' }).click();
+  await expect(panel.getByRole('alert')).toContainText('This card changed');
+  await expect(panel.getByLabel('Title')).toHaveValue('Mine');
+  await panel.getByRole('button', { name: 'Reload it' }).click();
+  await expect(panel.getByRole('heading', { name: 'Theirs' })).toBeVisible();
+});
+
+test('the MCP client’s id is shown under the history, not in the form, and survives an edit', async ({ page, ema }) => {
+  await ema.open('Issues: web app');
+  await card(page, 'Upgrade the database driver').click();
+  const panel = page.getByRole('complementary', { name: 'Card' });
+  await panel.getByRole('button', { name: 'Edit' }).click();
+  await expect(panel).not.toContainText('MCP client');
+  await panel.getByLabel('Title').fill('Upgrade the driver');
+  await panel.getByRole('button', { name: 'Save' }).click();
+  await panel.getByText('History and details').click();
+  await expect(panel.getByText('MCP client’s id for this card: WEB-210')).toBeVisible();
+});

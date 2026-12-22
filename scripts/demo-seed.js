@@ -1,7 +1,7 @@
 // Seeds a demo database with example boards and cards. Everything is made up: titles, places, issues, hosts and findings;
 // the pictures are public-domain photos in public/demo (see CREDITS.md there).
 // Skips a database that already has boards. Usage: node scripts/demo-seed.js <data dir>  (npm run demo does this)
-// Demo login: demo / password. The made-up "Presents" board is locked, with the same password.
+// Demo login: demo / password. No board has a password of its own.
 import path from 'node:path';
 import { openDb, closeDb } from '../src/db.js';
 import { createCore } from '../src/core.js';
@@ -180,15 +180,14 @@ finding('Looking at it', 'Recommendations', 'REC-LOG-RET', 'Keep logs for 30 day
 finding('Waiting', 'Recommendations', 'REC-NET-DNS', 'Point the guest network at the local DNS resolver', ['Network review', 'Network', '12-08', '12-08', 1]);
 finding("Won't fix", 'Recommendations', 'REC-NET-VLAN', 'Split smart-home devices onto their own network', ['Network review', 'Network', '11-01', '12-01', 3]);
 
-// ---------- Presents (a board with a password) ----------
+// ---------- Presents (a lane per person) ----------
 const gifts = core.createBoard(A, {
-  name: 'Presents', purpose: 'Gift ideas (made up), kept behind a board password.',
+  name: 'Presents', purpose: 'Gift ideas (made up), a lane for each person.',
   stages: ['Ideas', 'Bought', { name: 'Wrapped', done: true }], lanes: ['Sam', 'Alex'],
 });
 core.createCard(A, gifts.id, { title: 'Board game', lane: 'Sam' });
 core.createCard(A, gifts.id, { title: 'Bike lights', stage: 'Bought', lane: 'Alex' });
-core.setBoardPassword('ui', gifts.id, 'password');
 
 if (!core.loginState().setUp) core.setupLogin({ login: 'demo', password: 'password' });
-console.log(`demo-seed: 5 example boards with made-up cards created in ${dir}. Log in as demo / password; the locked board, Presents, has the same password.`);
+console.log(`demo-seed: 5 example boards with made-up cards created in ${dir}. Log in as demo / password.`);
 closeDb(db);

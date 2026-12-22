@@ -5,7 +5,7 @@ using it. To install it, see the [README](../README.md#install). Connecting an A
 [its own page](mcp.md).
 
 To follow along, run the demo (`npm run demo`). It seeds five made-up boards: Trip planning, Issues: web app, Tasks,
-Monitoring findings and Presents (a locked board). Log in as `demo` / `password`; the locked board's password is `password` too.
+Monitoring findings and Presents. Log in as `demo` / `password`.
 
 - [Stages and lanes](#stages-and-lanes)
 - [Boards](#boards)
@@ -53,24 +53,34 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
   press **Add card** (or Enter in the title). Cancel or Esc and nothing is made.
 - **Move a card** by dragging it to another stage or lane, or within a stage to reorder. On a phone, press and hold a
   card to pick it up (a quick swipe still scrolls), and hold it at the edge of the screen to bring in the next stage. Esc puts
-  a card back. Or open the card and use its stage and lane pickers.
+  a card back. Or open the card and pick another stage or lane under its title.
 - **Filter** (top right) narrows the cards on screen by text. A stage shows 25 cards at a time; **Show more** loads
   the next 25.
-- **Open a card** by clicking it: a panel slides in from the right.
+- **Open a card** by clicking it: a panel slides in from the right, with the card laid out to read.
+- **Edit a card** with the **Edit** button at the foot of that panel.
 
 ![The new-card panel on a tasks board: title, stage and the board's fields, with Add card and Cancel](screenshots/new-card.png)
 
-In the panel you can edit the title, stage and lane, every field, the description (Markdown) and the **external id**.
-The external id is an MCP client's own key for the card (an issue key, a finding id): an MCP client that sends the same key again
-updates this card instead of adding a duplicate. It's never shown on the card face (it's for MCP clients), but the filter matches it.
+![An open card for an issue: title, stage and lane, its fields, details and comments, with Edit and Archive at the foot](screenshots/card.png)
 
-![The card panel for an issue: stage picker, fields, details, comments, Save and Archive](screenshots/card.png)
+An open card shows what's filled in and leaves out empty fields. Without pressing Edit you can:
 
-- **Save.** Changes stay in the panel until you save; **Undo changes** puts them back.
-- **No silent overwrites.** If someone (or an MCP client) changed the card since you opened it, Save is refused with a
-  **Reload it** banner.
-- **Comments** post straight away and show who wrote them. The panel also lists the card's activity.
-- **Esc** closes the panel, asking first if you have unsaved changes.
+- pick another **stage** or **lane** under the title;
+- tick a **checkbox** or a **checklist** item;
+- add a **comment**, which shows who wrote it;
+- open **History and details** at the bottom: who changed what and when, and the MCP client's id for the card if it has one.
+
+These save straight away. **Esc** closes the card.
+
+**Edit** turns the card into a form with everything on it: title, stage and lane, every field and the description
+(Markdown). Nothing changes until you press **Save**; **Cancel** drops your edits and goes back to the card.
+Esc does too, asking first if you have unsaved changes.
+
+The **MCP client's id for this card** (`external_id` over MCP) is the client's own key, such as an issue key or a finding id. A client
+that sends the same key again updates this card instead of adding a duplicate. You can't edit it here, and it's never shown on the card face, but the filter matches it.
+
+**No silent overwrites.** If someone (or an MCP client) changed the card since you opened it, your change is refused with a
+**Reload it** banner.
 
 **Archive** hides a card from the board without deleting it. **Settings → Archived cards** lists archived cards (with
 a search) and restores them. It can also clear out a stage: archive every card in it that hasn't changed for N days. The
@@ -141,8 +151,8 @@ Fields are what a card holds besides its title and description.
 - In **Settings → Card fields** each field is one line: its chip colour, name, type and a summary. Click it to open its
   editor underneath, one field at a time. Retired fields are folded away at the bottom.
 - **Show on card** shows a field on the card face; **Required** means a new card can't be added without it.
-- **Images:** Ema stores only the address; your browser loads the picture from it. The card panel shows a preview.
-- **Checklists:** in the card panel, ticking an item saves straight away.
+- **Images:** Ema stores only the address; your browser loads the picture from it. An open card shows the picture.
+- **Checklists:** ticking an item on an open card saves straight away. Add, reword, reorder or remove items with Edit.
 - **Chip colours** (select and multi-select): grey, a colour per option, or every chip in the field's own colour,
   picked from the swatches. Colours make the fields easy to tell apart at a glance.
 - **Select options** are edited as a comma-separated list. If a change drops options that cards hold, Ema asks for

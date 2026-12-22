@@ -78,7 +78,7 @@ export function activityText(a, { withTitle = false } = {}) {
   const t = withTitle && d.title ? ` <b>${esc(d.title)}</b>` : '';
   switch (a.action) {
     case 'card.created': return `created${t} in <b>${place({ stage: d.stage, lane: d.lane })}</b>`;
-    case 'card.updated': return `changed${t} ${esc((d.changed || []).join(', '))}${d.by ? ' (re-sent by external id)' : ''}`;
+    case 'card.updated': return `changed${t} ${esc((d.changed || []).map((x) => (x === 'external id' ? 'the MCP client’s id' : x)).join(', '))}${d.by ? ' (sent again by its MCP client)' : ''}`;
     case 'card.moved': return `moved${t} <b>${place(d.from)} → ${place(d.to)}</b>`;
     case 'card.commented': return `commented${t ? ` on${t}` : ''}`;
     case 'card.archived': return `archived${t}${d.olderThanDays != null ? ` (older than ${d.olderThanDays} days)` : ''}`;

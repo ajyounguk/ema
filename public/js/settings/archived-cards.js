@@ -10,7 +10,7 @@ export async function renderArchivedCards(main, { b }) {
     return lane ? `${stage} · ${lane}` : stage;
   };
   main.innerHTML = `${panel('Archived cards', 'Cards taken off the board but kept, with their comments. Click one to read it, or restore it to where it was.', `
-      <label class="filter wide">${I.search}<input type="search" id="q" placeholder="Search title, description, external id" aria-label="Search archived cards"></label>
+      <label class="filter wide">${I.search}<input type="search" id="q" placeholder="Search title, description, id" aria-label="Search archived cards"></label>
       <ul class="items arch" id="list"></ul>
       <button class="cellbtn more" id="more" hidden>Show more</button>`)}
     ${panel('Archive old cards', 'Clear out a stage in one go. Matching cards move to the list above.', `<form class="addrow" id="tidy">

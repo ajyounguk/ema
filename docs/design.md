@@ -127,13 +127,13 @@ flowchart LR
 - **Long text on the card face** (20 Dec 2026): a paragraph under the chips, Markdown dropped, cut to 2 / 3 / 4 lines
   for small / medium / large cards, with the whole text on hover (e.g. a film's synopsis).
 - **Image** (19 Dec 2026, migration 005): a picture's web address (http/https), e.g. a film poster. On the card face
-  the first image field with a value is a portrait thumbnail (its size follows the board's card size); the card panel shows a preview.
+  the first image field with a value is a portrait thumbnail (its size follows the board's card size); an open card shows the whole picture.
   Ema stores the address only, never the file; the browser loads it directly, with no referrer. Getting the address
   (e.g. from a film database) is the MCP client's job.
 - **Checklist** (20 Dec 2026, migration 007): a list of items to tick, each with its text (up to 300 characters) and
   done or not; up to 100 items. Stored on the card as `[{text, done}]`; an MCP client may send a plain string for an item
-  not done. On the card face it shows done/total (e.g. ☑ 2/5). In the card panel ticking an item saves it straight
-  away; adding, editing, reordering and removing items are saved with the card. Over MCP the whole list is sent
+  not done. On the card face it shows done/total (e.g. ☑ 2/5). On an open card ticking an item saves it straight
+  away; adding, editing, reordering and removing items are done in the card's form. Over MCP the whole list is sent
   (ticking one = sending it back changed, with the card's version), so there are no per-item tools or ids.
 - **Chip colours** (20 Dec 2026; switch in migration 008, modes in 010): a select or multi-select field has a colour
   mode for its chips on the card face. **None** (grey, the default); **per option** (each option a palette colour by
@@ -159,12 +159,13 @@ flowchart LR
 - Title (always), description (Markdown), the board's fields.
 - Stage, lane, position in its cell (drag to reorder; new cards go to the top).
 - **External id** (optional, unique per board): an MCP client's own key, one it can work out again without storing a
-  mapping (an IMDb id, a finding id), so not a random GUID. Set by the MCP client; a card made in the UI has none unless
-  typed in. Creating a card with an external id that exists updates that card instead, so MCP clients can re-send without
+  mapping (an IMDb id, a finding id), so not a random GUID. Set by the MCP client; a card made in the UI has none,
+  and the UI only shows it (22 Dec 2026: changing one by hand could make the client's next re-send a duplicate); a client can add
+  one to a hand-made card with `update_card`. Creating a card with an external id that exists updates that card instead, so MCP clients can re-send without
   duplicates. **An archived card stays archived** when its id is re-sent (20 Dec 2026): it is updated, the reply says
   `archived: true`, and a given stage or lane is not applied; restoring it is the MCP client's call (a returning finding
   should come back, a film already put away shouldn't). Matching cards that have no external id (e.g. by title) is
-  the MCP client's job too. Never shown on the card face (since 0.9.3; it's for MCP clients), only in the card panel; the filter still matches it.
+  the MCP client's job too. Never shown on the card face (since 0.9.3; it's for MCP clients), only under an open card's history; the filter still matches it.
 - **Version**: goes up on every change. A change made from an older version is refused ("this card changed since you
   opened it, reload"), for the UI and MCP alike, so nobody overwrites anybody.
 - Comments, created / updated times, archived flag. Links and image addresses only, no attachments or uploads.
@@ -298,8 +299,10 @@ automations, M3) and `import_board` (backlog).
   as a new card (every field, required ones marked; made on Save, nothing on cancel); filter on the board.
 - Switching boards: the board title is a dropdown listing the boards (locked ones with a lock), plus New board and
   Archived boards. No board tabs or sidebar.
-- Card detail: a side panel with stage and lane pickers, fields, description, comments, activity (actor on each line)
-  and any pending instruction.
+- Card detail: a side panel. **A card opens to be read** (22 Dec 2026; picked from two mockups, over clicking any part to edit
+  it: an Edit button is more deliberate): picture, filled-in fields, formatted text, comments, any pending instruction, and
+  activity (actor on each line) folded away with the external id. Stage, lane, ticks and comments work there and save
+  straight away. **Edit** turns the card into a form where everything, stage and lane included, waits for Save.
 - **Settings** (22 Dec 2026; picked from three mockups: a plain list, over a sidebar that folds and expands, and tabs): one place for a board's and the app's,
   opened by the cog. A list of pages on the left, one open at a time, each with its own address (`#/b/3/settings/fields`,
   `#/settings/tokens`). On a phone the list is a screen of its own. A board picker at the top of the list, so nobody has to go to a

@@ -10,6 +10,7 @@ test('show more: loads the rest of a long stage, and keeps it when the board red
 
   await card(page, 'Upgrade the database driver').click(); // saving a card redraws the board under the panel
   const panel = page.getByRole('complementary', { name: 'Card' });
+  await panel.getByRole('button', { name: 'Edit' }).click();
   await panel.getByLabel('Title').fill('Upgrade the database driver again');
   await panel.getByRole('button', { name: 'Save' }).click();
   await expect(card(page, 'Upgrade the database driver again')).toBeVisible();
