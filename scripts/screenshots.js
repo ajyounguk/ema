@@ -15,9 +15,8 @@ const PORT = process.env.SHOTS_PORT || '3917';
 const BASE = `http://localhost:${PORT}`;
 const TRIPS = 'Trip planning', ISSUES = 'Issues: web app', TRAIN = 'Steam train over the viaduct';
 
-// Each picture: its height, and the steps that lead to it. All are in the dark theme and 1280 wide, unless it has its own
-// width and scale (1.5: sharper, for the README's opening picture). Those with `light` get a <name>-light.png as well: the
-// README shows the one that matches the reader's theme. Taken in this order, logged in after the first.
+// Each picture: its height, and the steps that lead to it. All are in the light theme and 1280 wide, unless it has its own
+// width and scale (1.5: sharper, for the README's opening picture). Taken in this order, logged in after the first.
 const SHOTS = {
   login: { height: 440, loggedOut: true, steps: () => wait('#auth') },
   board: { height: 760, steps: () => open(TRIPS, '', '.board .card') },
@@ -27,9 +26,9 @@ const SHOTS = {
     await wait('.drawer #dtitle');
     await run(`document.querySelector('#dtitle').value = 'Boat trip to see the seals'; document.activeElement.blur()`);
   } },
-  card: { width: 1440, height: 810, scale: 1.5, light: true, steps: () => openCard(TRIPS, TRAIN) },
+  card: { width: 1440, height: 810, scale: 1.5, steps: () => openCard(TRIPS, TRAIN) },
   issue: { height: 900, steps: () => openCard(ISSUES, 'Checkout fails') },
-  settings: { height: 760, light: true, steps: () => open(TRIPS, '/settings/stages', '[data-kind=stages]') },
+  settings: { height: 780, steps: () => open(TRIPS, '/settings/stages', '[data-kind=stages]') },
   fields: { height: 900, steps: async () => {
     await open(TRIPS, '/settings/fields', '[data-kind=fields] .frow');
     await run(`document.querySelector('[data-kind=fields] .frow').click()`);
@@ -107,7 +106,6 @@ async function openCard(board, title) {
   await run(`[...document.querySelectorAll('.card')].find((c) => c.querySelector('.title').textContent.startsWith(${JSON.stringify(title)})).click()`);
   await wait('.drawer .comments li');
 }
-const scheme = (value) => cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
 const viewport = ({ width = 1280, height, scale = 1 }) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
 
 // ---------- run ----------
@@ -140,7 +138,7 @@ try {
   };
 
   await cdp('Page.enable');
-  await scheme('dark');
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   await viewport({ height: 760 });
   await cdp('Page.navigate', { url: BASE });
   await wait('#auth');
@@ -153,18 +151,14 @@ try {
       loggedIn = true;
     }
     await viewport(shot);
-    for (const theme of shot.light ? ['dark', 'light'] : ['dark']) {
-      await scheme(theme);
-      await shot.steps();
-      // Pictures in view loaded, fonts ready, transitions over.
-      await until('pictures', () => run(`[...document.images].every((i) => i.complete || i.getBoundingClientRect().top > innerHeight)`));
-      await run('document.fonts.ready.then(() => true)');
-      await sleep(400);
-      const { data: png } = await cdp('Page.captureScreenshot', { format: 'png' });
-      const file = `${name}${theme === 'light' ? '-light' : ''}.png`;
-      fs.writeFileSync(path.join(OUT, file), Buffer.from(png, 'base64'));
-      console.log(`screenshots: ${file}`);
-    }
+    await shot.steps();
+    // Pictures in view loaded, fonts ready, transitions over.
+    await until('pictures', () => run(`[...document.images].every((i) => i.complete || i.getBoundingClientRect().top > innerHeight)`));
+    await run('document.fonts.ready.then(() => true)');
+    await sleep(400);
+    const { data: png } = await cdp('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(png, 'base64'));
+    console.log(`screenshots: ${name}.png`);
   }
 } catch (e) {
   console.error(`screenshots: ${e.message}`);

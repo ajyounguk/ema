@@ -5,8 +5,6 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
-- **A Help link in the app (22 Dec):** nothing in the app links to the [guide](guide.md). Consider one in the settings.
-
 - **From the data model review (19 Dec):**
   - `list_cards` can't filter by a field's value (e.g. a select or a date before X); clients page through all cards.
   - M3: automations point at stages; settle what removing a stage does to its automations.

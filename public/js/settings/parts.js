@@ -23,6 +23,7 @@ export const icons = {
   user: svg('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.4 2.7-3.5 5-3.5s4.2 1.1 5 3.5"/>'),
   chat: svg('<path d="M2 3h12v8H7l-3 2.5V11H2zM5 6h6M5 8.3h4"/>'),
   key: svg('<circle cx="5.5" cy="10.5" r="3"/><path d="M7.7 8.3 13.5 2.5M11.5 4.5l1.5 1.5M10 6l1.2 1.2"/>'),
+  help: svg('<circle cx="8" cy="8" r="6"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.6.3-.8.6-.8 1.2M8 11.4h.1"/>'),
 };
 
 // The colour swatches: grey (none), then the palette. `attrs(c)` are a swatch's data attributes, `on` the one picked.
