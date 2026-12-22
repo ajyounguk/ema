@@ -1,5 +1,6 @@
-// The frame round every page: the top bar (account, theme, settings cog), the board switcher and "New board".
-import { $, api, esc, I, logo, fail, dialog, store } from './util.js';
+// The frame round every page: the top bar (title, what the page adds to it, account, theme, settings cog), the board
+// switcher and "New board".
+import { $, api, esc, I, mark, fail, dialog, store } from './util.js';
 import { state } from './state.js';
 import { go, boardHash, settingsHash } from './nav.js';
 
@@ -7,19 +8,30 @@ const app = $('#app');
 // The theme: as picked in this browser, else the system setting.
 document.documentElement.dataset.theme = store.get('ema-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
-export function topBar() {
-  return `<header class="top">
-    <a class="brand" href="#/">${logo}<span class="stage"
-      title="Alpha: everything is subject to change, and upgrades won't be backwards compatible until the beta">alpha</span></a>
-    <a class="toplink" href="${settingsHash(null, 'account')}" title="Your account">${I.user}<span class="label">${esc(state.auth?.login ?? 'Account')}</span></a>
-    <button class="toplink" id="theme" title="Light / dark" aria-label="Light / dark">${I.moon}</button>
-    <a class="toplink" href="${settingsHash(state.route?.board)}" title="Settings" aria-label="Settings">${I.gear}</a>
+// One bar for everything. `title`: a heading or the board switcher; `note`: the quiet text beside it. `tools`: a page's own
+// controls, in the bar while there's room; on a narrow screen (style.css) they fold behind the sliders button, and the
+// account and theme links make way for them. `kind`: a class for a page that needs the room on a phone.
+export function topBar({ title = '', note = '', tools = '', kind = '' } = {}) {
+  return `<header class="top ${tools ? 'foldable' : ''} ${kind}">
+    <a class="brand" href="#/" title="Ema" aria-label="Ema">${mark}</a>
+    ${title}
+    <p class="note" title="${esc(note)}">${esc(note)}</p>
+    ${tools ? `<button class="toplink fold" aria-expanded="false" aria-controls="tools" title="Filter and view" aria-label="Filter and view">${I.sliders}</button>
+    <div class="tools" id="tools">${tools}
+      <div class="tool narrow" role="group" aria-label="Theme"><span>Theme:</span><span class="seg"><button data-theme-is="light">Light</button><button data-theme-is="dark">Dark</button></span></div>
+      ${note ? `<p class="narrow">${esc(note)}</p>` : ''}</div>` : ''}
+    <a class="toplink roomy" href="${settingsHash(null, 'account')}" title="Your account">${I.user}<span class="label">${esc(state.auth?.login ?? 'Account')}</span></a>
+    <button class="toplink roomy" id="theme" title="Light / dark" aria-label="Light / dark">${I.moon}</button>
+    <a class="toplink cog" href="${settingsHash(state.route?.board)}" title="Settings" aria-label="Settings">${I.gear}</a>
   </header>`;
 }
-// The page frame for unlocking a board: top bar, the board switcher, and an empty main area returned to the caller.
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.querySelectorAll('[data-theme-is]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeIs === t)));
+}
+// The page frame for unlocking a board: the top bar with the board switcher, and an empty main area returned to the caller.
 export function shell(title) {
-  app.innerHTML = `<div class="app">${topBar()}
-    <div class="bhead"><div class="btitle">${switcher(null, title)}</div></div>
+  app.innerHTML = `<div class="app">${topBar({ title: switcher(null, title) })}
     <main class="main"></main></div>`;
   wireFrame();
   return $('.main');
@@ -27,17 +39,16 @@ export function shell(title) {
 export function switcher(activeId, label) {
   const items = state.boards.map((b) => `<li><a href="${boardHash(b.id)}" class="${b.id === activeId ? 'active' : ''}">
     <span>${esc(b.name)}</span><span class="n">${b.locked ? `<span title="Has a password${b.unlocked ? '; unlocked here' : ''}">${I.lock}</span>` : ''}${b.cards ?? ''}</span></a></li>`).join('');
-  return `<div class="bswitch"><h1><button class="bsbtn" aria-haspopup="true" aria-expanded="false" title="Switch board">${esc(label)}${I.caret}</button></h1>
+  return `<div class="bswitch"><h1><button class="bsbtn" aria-haspopup="true" aria-expanded="false" title="Switch board"><span>${esc(label)}</span>${I.caret}</button></h1>
     <ul class="menu" hidden>${items || '<li><span class="dim small" style="padding:7px 10px;display:block">No boards yet</span></li>'}
       <li class="sep"><button data-act="new-board">${I.plus}<span>New board</span></button></li>
       <li><a href="${settingsHash(null, 'archived-boards')}">${I.box}<span>Archived boards</span></a></li></ul></div>`;
 }
 export function wireFrame() {
-  $('#theme').onclick = () => {
-    const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = t;
-    store.set('ema-theme', t);
-  };
+  const pick = (t) => { setTheme(t); store.set('ema-theme', t); };
+  setTheme(document.documentElement.dataset.theme);
+  $('#theme').onclick = () => pick(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  document.querySelectorAll('[data-theme-is]').forEach((b) => { b.onclick = () => pick(b.dataset.themeIs); });
   const btn = $('.bsbtn');
   const menu = $('.bswitch .menu');
   if (btn) {
@@ -49,7 +60,7 @@ export function wireFrame() {
   }
 }
 export function renderEmpty() {
-  app.innerHTML = `<div class="app">${topBar()}<div></div><main class="main"><div class="empty-state">
+  app.innerHTML = `<div class="app">${topBar()}<main class="main"><div class="empty-state">
     <h2>No boards yet</h2><p>A board holds one kind of ticket: places for a trip, bugs to fix, jobs around the house.</p>
     <button class="btn primary" id="first">${I.plus} New board</button></div></main></div>`;
   wireFrame();

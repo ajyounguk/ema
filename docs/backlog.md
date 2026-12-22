@@ -5,9 +5,6 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
-- **Next (UI, 22 Dec): a shorter header on a phone.** Title, purpose, lane, view and filter take a quarter of the screen: fold
-  the last three behind one button.
-
 - **README: small sketches that show the ideas (22 Dec).** "Make it yours" explains board, stage, lane, field and card in
   words only. Add a simple sketch or two (small pictures, not screenshots) that show what each one looks like: a board
   with its stages as columns, a lane as a band across them, and a card with its fields pointed out. Then go through the

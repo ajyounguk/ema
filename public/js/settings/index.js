@@ -17,6 +17,9 @@ import { renderArchivedBoards } from './archived-boards.js';
 import { renderAiRules } from './ai-rules.js';
 import { renderTokens } from './tokens.js';
 
+let running; // the version of Ema that's running, asked once
+const version = () => (running ??= fetch('health').then((r) => r.json()).then((h) => h.version).catch(() => { running = null; return ''; }));
+
 // In the order they're listed: what people change most comes first, and what only MCP clients need comes last.
 // `board: true` marks a page about one board, the one in the picker.
 const GROUPS = [
@@ -55,14 +58,14 @@ export async function renderSettings(route, lastId) {
   const link = (p) => `<a href="${settingsHash(p.board ? board.id : null, p.key)}" class="${p === page ? 'on' : ''}"${p === page && !listed ? ' aria-current="page"' : ''}>${icons[p.icon]}<span>${p.label}</span></a>`;
   const picker = () => `<label class="boardpicker">Board<select class="select" id="settings-board">${boards.map((x) => `<option value="${x.id}"${x.id === board.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`;
   const groups = GROUPS.map((g) => ({ ...g, pages: g.pages.filter((p) => board || !p.board) })).filter((g) => g.pages.length);
-  $('#app').innerHTML = `<div class="app">${topBar()}
-    <div class="bhead"><div class="btitle"><h1>Settings</h1></div>
-      ${board ? `<div class="bactions"><a class="btn" href="${boardHash(board.id)}">Back to board</a></div>` : ''}</div>
+  $('#app').innerHTML = `<div class="app">${topBar({ kind: 'insettings', title: `<h1>Settings</h1>${board ? `<a class="btn back" href="${boardHash(board.id)}">Back to board</a>` : ''}` })}
     <div class="settings${listed ? ' listed' : ''}">
-      <nav class="snav" aria-label="Settings">${groups.map((g) => `<h2>${g.title}</h2>${g.picker ? picker() : ''}${g.pages.map(link).join('')}`).join('')}</nav>
+      <nav class="snav" aria-label="Settings">${groups.map((g) => `<h2>${g.title}</h2>${g.picker ? picker() : ''}${g.pages.map(link).join('')}`).join('')}
+        <p class="ver">Ema <span id="version"></span> <span class="alpha" title="Alpha: everything is subject to change, and upgrades won't be backwards compatible until the beta">alpha</span></p></nav>
       <main class="main"><a class="allsettings" href="${settingsHash(route.board)}">‹ All settings</a><div class="page"></div></main>
     </div></div>`;
   wireFrame();
+  version().then((v) => { const el = $('#version'); if (el) el.textContent = v; });
   const pick = $('#settings-board');
   if (pick) {
     pick.onchange = () => {

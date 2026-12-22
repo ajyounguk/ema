@@ -38,14 +38,17 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
   plus **New board** and **Archived boards**.
 - **New board** asks for a name, a one-line purpose, and the stages and lanes (none gives one lane, Main), one per line. A last stage
   called Done is ticked as a finished stage. Fields and the rest come later, in Settings.
-- A board's **purpose** shows under its title (two lines at most; hover for the rest). The **AI rules**
+- A board's **purpose** shows beside its title, as much as fits (hover for the rest). The **AI rules**
   are for MCP clients, not people, so they live in Settings rather than on the board.
-- **View controls** (board header), per board and only for you:
+- **View controls** (in the bar at the top), per board and only for you. On a phone or in a narrow window they're behind
+  the **sliders button**, along with light / dark and the purpose:
   - The **Lane** filter (on a board with two or more lanes) shows **All** lanes or just one; **[** and **]** step through them. It lasts until you leave the tab.
   - **View: Cards | List** (or **L**): List shows one line per card, the title and the first field on the face; Cards
     shows them at the board's card size (Settings). Remembered in this browser.
-- **Top bar:** your login name opens **Your account** (log out, change your password); the moon switches between **light and dark** (remembered per browser); the **cog** opens the
-  [settings](#settings).
+- **When a lane or text filter is hiding cards**, it's lit up in the bar. On a phone the sliders button gets a dot, and a line under the
+  bar says what you're seeing: tap it there to show everything again.
+- **The rest of the bar:** your login name opens **Your account** (log out, change your password); the moon switches between **light and dark** (remembered per browser); the **cog** opens the
+  [settings](#settings). On a phone, your account is in the settings.
 
 ## Cards
 
@@ -54,7 +57,7 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
 - **Move a card** by dragging it to another stage or lane, or within a stage to reorder. On a phone, press and hold a
   card to pick it up (a quick swipe still scrolls), and hold it at the edge of the screen to bring in the next stage. Esc puts
   a card back. Or open the card and pick another stage or lane under its title.
-- **Filter** (top right) narrows the cards on screen by text. A stage shows 25 cards at a time; **Show more** loads
+- **Filter** (in the top bar) narrows the cards on screen by text. A stage shows 25 cards at a time; **Show more** loads
   the next 25.
 - **Open a card** by clicking it: a panel slides in from the right, with the card laid out to read.
 - **Edit a card** with the **Edit** button at the foot of that panel.

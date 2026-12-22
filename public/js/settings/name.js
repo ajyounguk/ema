@@ -7,7 +7,7 @@ const SIZES = [['small', 'Small: compact, with a small picture beside the title'
 export function renderName(main, { b, reload }) {
   main.innerHTML = panel('Name &amp; appearance', 'What this board is called, and how big its cards are.', `<form class="form" id="board-form" data-save>
     ${field('Name', `<input class="input" name="name" value="${esc(b.name)}" maxlength="80" required>`)}
-    ${field('Purpose <span class="help">(optional)</span>', `<input class="input" name="purpose" value="${esc(b.purpose)}" maxlength="500">`, 'One or two lines on what the board is for. Shown under the board’s title.')}
+    ${field('Purpose <span class="help">(optional)</span>', `<input class="input" name="purpose" value="${esc(b.purpose)}" maxlength="500">`, 'One or two lines on what the board is for. Shown beside the board’s title.')}
     ${field('Card size', `<select class="select" name="cardSize">${SIZES.map(([v, t]) => `<option value="${v}"${b.cardSize === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`, 'You can still switch to the one-line List view on the board itself.')}
     <div class="actions"><button class="btn primary">Save</button></div></form>`);
   const form = $('form', main);
