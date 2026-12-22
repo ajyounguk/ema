@@ -171,7 +171,7 @@ Images are built by GitHub Actions on each version tag and published to GitHub C
 ideally with its digest; there is no `latest` tag.
 
 ```sh
-docker run -d --name ema -p 3000:3000 -v ema-data:/data ghcr.io/ajyounguk/ema:0.14.0
+docker run -d --name ema -p 3000:3000 -v ema-data:/data ghcr.io/ajyounguk/ema:0.15.0
 ```
 
 Or with Compose:
@@ -179,7 +179,7 @@ Or with Compose:
 ```yaml
 services:
   ema:
-    image: ghcr.io/ajyounguk/ema:0.14.0
+    image: ghcr.io/ajyounguk/ema:0.15.0
     ports:
       - "3000:3000"
     volumes:
