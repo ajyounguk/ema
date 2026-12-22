@@ -246,7 +246,8 @@ Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](d
 
 | Path | What |
 |---|---|
-| `src/core.js` | Every rule: validation, activity logging, tokens, login and board passwords. Takes the actor first on every call |
+| `src/core.js` | The core, where every rule lives. Puts together the parts in `src/core/`. Calls made for a client take the actor first |
+| `src/core/` | Shared: `rules.js` (errors, limits), `checks.js` (input checks), `secrets.js` (hashing), `context.js` (statements, transactions, activity log). Parts: `boards.js`, `stages-lanes.js`, `fields.js`, `cards.js`, `export.js`, `auth.js` (tokens, login, board passwords), `activity.js`. The parts never import each other |
 | `src/guard.js` | In-memory wrong-guess throttle and board unlocks (per login session) |
 | `src/db.js` | Opens the database and applies the migrations in order from the baseline; refuses a database from a newer version, or from before 0.8.0 |
 | `src/app.js` | Express: `/health`, `/mcp`, the private `/api` (login, board locks), static files |
