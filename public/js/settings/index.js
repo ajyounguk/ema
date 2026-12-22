@@ -1,7 +1,7 @@
 // The settings: the list of pages on the left (on a phone, a screen of its own), and the one that's open. Each page is a
 // module of its own in this folder: `render(main, ctx)`, where ctx = { b, redraw, reload } (b: the board, on a board's page).
 import { $, api, esc, fail, confirmDialog } from '../util.js';
-import { state } from '../state.js';
+import { state, visit } from '../state.js';
 import { go, boardHash, settingsHash } from '../nav.js';
 import { topBar, wireFrame } from '../frame.js';
 import { icons, clickDone, edited } from './parts.js';
@@ -56,7 +56,9 @@ export async function renderSettings(route, lastId) {
   const page = PAGES.find((p) => p.key === route.section && !!p.board === !!route.board && allowed(p))
     ?? PAGES.find((p) => p.key === (route.board ? 'name' : 'account'));
   const listed = !route.section; // the list itself, on a phone
+  const still = visit();
   const b = route.board ? await api('GET', `boards/${route.board}`) : null;
+  if (!still()) return;
   if (b) state.lastBoard = b.id;
   const board = b ?? state.boards.find((x) => x.id === (state.lastBoard ?? lastId)) ?? state.boards[0];
   const boards = !board || state.boards.some((x) => x.id === board.id) ? state.boards : [board, ...state.boards]; // an archived one, by its address

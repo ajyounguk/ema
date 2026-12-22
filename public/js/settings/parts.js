@@ -1,5 +1,5 @@
 // What the settings pages share: their building blocks (card, field, action), icons, saving, and reordering a list by dragging.
-import { esc, toast, fail, dialog } from '../util.js';
+import { esc, toast, fail, dialog, pointerDown } from '../util.js';
 import { PALETTE } from '../face.js';
 
 // ---------- building blocks ----------
@@ -34,9 +34,7 @@ export const swatch = ({ label, on, attrs, kind = '', colour }) => `<button type
 // ---------- saving ----------
 // Leaving an edited box by clicking something else saves it, and the save redraws the page. Wait for the click to
 // finish first, or the redraw takes away the button being clicked.
-let pointerDown = false;
-for (const [type, down] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) addEventListener(type, () => { pointerDown = down; }, true);
-export const clickDone = async () => { while (pointerDown) await new Promise((r) => { setTimeout(r, 20); }); await new Promise((r) => { setTimeout(r); }); };
+export const clickDone = async () => { while (pointerDown()) await new Promise((r) => { setTimeout(r, 20); }); await new Promise((r) => { setTimeout(r); }); };
 
 // Runs a change that saves at once, then redraws the page; after an error too, to put the old value back on screen.
 export const saver = (redraw) => async (fn, msg) => {

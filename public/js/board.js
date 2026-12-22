@@ -1,25 +1,51 @@
-// The board view: stages, lanes and cards, the filters, "show more" and the view choices. A card's look: face.js.
-import { $, api, esc, I, toast, fail, store } from './util.js';
+// The board view: stages, lanes and cards, live updates, the filters, "show more" and the view choices. A card's look: face.js.
+import { $, api, esc, I, toast, fail, store, pointerDown } from './util.js';
 import { state } from './state.js';
 import { go } from './nav.js';
 import { topBar, switcher, wireFrame } from './frame.js';
 import { colour, stripeFor, cardHtml } from './face.js';
 import { wireDrag } from './drag.js';
-import { newCard } from './card.js';
+import { newCard, refreshCard, editingCard } from './card.js';
+import { listen } from './live.js';
 
 const app = $('#app');
 
-export async function loadBoard(id = state.route.board) {
-  state.view = await api('GET', `boards/${id}/view`);
-  for (const [key, cards] of Object.entries(state.extra)) { // keep "show more" pages that were open
-    const cell = state.view.cells.find((c) => cellKey(c.stageId, c.laneId) === key);
-    if (cell) cell.cards.push(...cards.filter((x) => !cell.cards.some((y) => y.id === x.id)));
-  }
+let loads = 0;
+// `live`: the page is keeping itself up to date, nobody asked.
+export async function loadBoard(id = state.route.board, { live = false } = {}) {
+  const mine = ++loads;
+  const shown = Object.entries(state.extra).map(([key, n]) => `${key}:${n}`).join(); // keep "show more" as it was
+  const view = await api('GET', `boards/${id}/view?shown=${shown}${live ? '&live=1' : ''}`);
+  if (mine !== loads || state.route.page !== 'board' || state.route.board !== id) return; // a newer load, or another page, has taken over
+  state.view = view;
   renderBoard();
+  listen(id, heard);
 }
 const cellKey = (stage, lane) => `${stage}:${lane ?? ''}`;
 // A card changed in its panel (card.js): redraw the board behind it.
 addEventListener('ema:card-changed', () => { loadBoard().catch(() => {}); });
+
+// ---------- live updates ----------
+const SETTLE_MS = 150; // changes often come in bursts, and one made here reloads the board by itself
+let latest = null; // the board's revision, as last heard; 0 or null: the server won't say, and loading the board shows why
+let due = null;
+function heard(rev) {
+  latest = rev;
+  due ??= setTimeout(catchUp, SETTLE_MS);
+}
+async function catchUp() {
+  due = null;
+  const id = state.view?.board.id;
+  if (!id || id !== state.route.board || state.view.rev === latest) return;
+  if (pointerDown()) return heard(latest); // a card being dragged, or a click under way: when it's done
+  try {
+    await loadBoard(id, { live: true });
+    await refreshCard();
+  } catch (e) {
+    // The board is gone, or locked again: show that, unless it would throw away a card being edited.
+    if ((e.status === 404 || e.status === 423) && !editingCard()) go(location.hash);
+  }
+}
 
 function renderBoard() {
   const { board, cells } = state.view;
@@ -29,16 +55,15 @@ function renderBoard() {
   // Every board has a lane; with only one, no lane header is shown and the board looks like a plain kanban.
   const single = board.lanes.length < 2;
   const lanes = board.lanes;
-  const shown = board.lanes.some((l) => l.id === state.lane[board.id]) ? state.lane[board.id] : null; // lane filter, this tab only
+  const only = board.lanes.some((l) => l.id === state.lane[board.id]) ? state.lane[board.id] : null; // lane filter, this tab only
   const byKey = new Map(cells.map((c) => [cellKey(c.stageId, c.laneId), c]));
-  const list = store.get(`ema-list-${board.id}`) === '1';
   const stageTotal = (stageId) => cells.filter((c) => c.stageId === stageId).reduce((n, c) => n + c.total, 0);
   const head = (stage, laneId, n) => `<div class="colhead${stage.finished ? ' finished' : ''}${stage.colour ? ' tinted' : ''}"${stage.colour ? ` style="--stage:var(--c${stage.colour})"` : ''}><span class="cname" title="${esc(stage.name)}">${esc(stage.name)}</span><span class="n">${n}</span>
     <button class="iconbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="top" title="Add a card to ${esc(stage.name)}" aria-label="Add a card to ${esc(stage.name)}">${I.plus}</button></div>`;
 
   const lanesHtml = lanes.map((lane, li) => {
     const laneId = lane.id;
-    if (shown && laneId !== shown) return '';
+    if (only && laneId !== only) return '';
     const cellsHtml = stages.map((stage) => {
       const cell = byKey.get(cellKey(stage.id, laneId)) ?? { cards: [], total: 0 };
       const left = cell.total - cell.cards.length;
@@ -57,35 +82,66 @@ function renderBoard() {
       <div class="cells">${cellsHtml}</div></section>`;
   }).join('');
 
-  // Redrawing the board that's already on screen (a card moved, saved or closed) keeps its scroll position.
-  const was = $('.board')?.dataset.id === String(board.id) ? $('.main') : null;
-  const scroll = { top: was?.scrollTop ?? 0, left: was?.scrollLeft ?? 0 };
   const tools = `
-        ${board.lanes.length > 1 ? `<label class="tool lanepick" title="Show one lane or all ( [ and ] )"><span>Lane:</span><select class="lanejump"><option value="">All</option>${board.lanes.map((l) => `<option value="${l.id}"${l.id === shown ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>` : ''}
-        <div class="tool viewpick" role="group" aria-label="View" title="Cards, or one line per card (L), in this browser"><span>View:</span><span class="seg"><button data-view="cards" aria-pressed="${!list}">Cards</button><button data-view="list" aria-pressed="${list}">List</button></span></div>
-        <label class="tool filter"><span class="narrow">Filter:</span>${I.search}<input type="search" placeholder="Filter" aria-label="Filter cards" value="${esc(state.filter)}"></label>
+        ${board.lanes.length > 1 ? `<label class="tool lanepick" title="Show one lane or all ( [ and ] )"><span>Lane:</span><select class="lanejump"><option value="">All</option>${board.lanes.map((l) => `<option value="${l.id}"${l.id === only ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>` : ''}
+        <div class="tool viewpick" role="group" aria-label="View" title="Cards, or one line per card (L), in this browser"><span>View:</span><span class="seg"><button data-view="cards" aria-pressed="false">Cards</button><button data-view="list" aria-pressed="false">List</button></span></div>
+        <label class="tool filter"><span class="narrow">Filter:</span>${I.search}<input type="search" placeholder="Filter" aria-label="Filter cards"></label>
         ${board.locked ? `<button class="btn" id="lock" title="Lock this board in this browser now">${I.lock} Lock</button>` : ''}`;
-  app.innerHTML = `<div class="app">${topBar({ title: switcher(board.id, board.name), note: board.purpose, tools })}
-    <main class="main"><div class="board size-${board.cardSize}${list ? ' list' : ''}${single ? '' : ' has-lanes'}" data-id="${board.id}" style="--ncols:${stages.length}">
+  const top = topBar({ title: switcher(board.id, board.name), note: board.purpose, tools });
+  const html = `<div class="board size-${board.cardSize}${single ? '' : ' has-lanes'}" data-id="${board.id}" style="--ncols:${stages.length}">
       ${single ? `<div class="colheads">${stages.map((c) => head(c, lanes[0].id, stageTotal(c.id))).join('')}</div>` : ''}
       ${lanesHtml}
-    </div></main></div>`;
+    </div>`;
+
+  const old = $('.board');
+  if (old?.dataset.id !== String(board.id)) draw(top, html);
+  else { // it's on screen already: keep the scroll position, and as much of the page as hasn't changed
+    if (top === drawn.top && html === drawn.html) return;
+    const { scrollTop, scrollLeft } = $('.main');
+    if (top === drawn.top) swapBoard(old, html); else draw(top, html);
+    $('.main').scrollTo({ top: scrollTop, left: scrollLeft });
+  }
+  drawn = { top, html };
+}
+let drawn = {}; // the last board drawn, as HTML
+function draw(top, html) {
+  app.innerHTML = `<div class="app">${top}<main class="main">${html}</main></div>`;
   wireFrame();
-  wireBoard(); // applies the text filter first, so the height is right
-  $('.main').scrollTo(scroll);
+  wireTop();
+  wireBoard();
+}
+// The board without its top bar, so a filter being typed or an open menu there is left alone. Cards that haven't changed
+// stay the same elements (their pictures don't flicker), and the focus stays on the card or button that had it.
+function swapBoard(old, html) {
+  const at = old.contains(document.activeElement) ? document.activeElement : null;
+  const focused = !at ? null : at.dataset.id ? `.card[data-id="${at.dataset.id}"]`
+    : `.${at.classList.contains('more') ? 'more' : 'qadd'}[data-stage="${at.dataset.stage}"][data-lane="${at.dataset.lane}"]`;
+  const cards = new Map([...old.querySelectorAll('.card')].map((c) => [c.dataset.id, c]));
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  const fresh = t.content.firstElementChild;
+  for (const c of fresh.querySelectorAll('.card')) {
+    const same = cards.get(c.dataset.id);
+    if (!same) continue;
+    same.hidden = false; // the filter is applied again below
+    if (same.isEqualNode(c)) c.replaceWith(same);
+  }
+  old.replaceWith(fresh);
+  wireBoard();
+  if (focused) $(focused, fresh)?.focus({ preventScroll: true });
 }
 
-function wireBoard() {
-  const board = $('.board');
+function applyFilter() {
+  const q = state.filter.toLowerCase();
+  document.querySelectorAll('.board .card').forEach((el) => { el.hidden = !!q && !el.textContent.toLowerCase().includes(q); });
+  showHiding();
+}
+
+function wireTop() {
   const filter = $('.filter input');
-  const applyFilter = () => {
-    const q = state.filter.toLowerCase();
-    board.querySelectorAll('.card').forEach((el) => { el.hidden = !!q && !el.textContent.toLowerCase().includes(q); });
-    showHiding();
-  };
-  wireFold(() => { state.filter = ''; filter.value = ''; applyFilter(); });
+  filter.value = state.filter;
   filter.oninput = () => { state.filter = filter.value; applyFilter(); };
-  applyFilter();
+  wireFold(() => { state.filter = ''; filter.value = ''; applyFilter(); });
   const jump = $('.lanejump');
   if (jump) jump.onchange = () => setLane(jump.value ? Number(jump.value) : null);
   document.querySelectorAll('.viewpick button').forEach((b) => { b.onclick = () => setList(b.dataset.view === 'list'); });
@@ -95,8 +151,14 @@ function wireBoard() {
       try { await api('POST', `boards/${state.view.board.id}/lock`); toast('Locked in this browser'); go(location.hash); } catch (e) { fail(e); }
     };
   }
+}
 
-  board.addEventListener('click', async (e) => {
+function wireBoard() {
+  const board = $('.board');
+  showList(store.get(`ema-list-${state.view.board.id}`) === '1');
+  applyFilter(); // before the scroll position is put back, so the height is right
+
+  board.addEventListener('click', (e) => {
     const t = e.target.closest('button, .card');
     if (!t) return;
     if (t.classList.contains('card')) return go(`#/b/${state.view.board.id}/card/${t.dataset.id}`);
@@ -107,14 +169,8 @@ function wireBoard() {
       return newCard(state.view.board, { stage, lane, index: t.dataset.at === 'end' ? (cell?.total ?? 0) : 0 });
     }
     if (t.classList.contains('more')) {
-      try {
-        const page = await api('GET', `boards/${state.view.board.id}/cards?stage=${stage}&lane=${lane}&offset=${t.dataset.offset}&limit=25`);
-        const key = cellKey(stage, lane);
-        const cell = state.view.cells.find((c) => cellKey(c.stageId, c.laneId) === key);
-        cell.cards.push(...page.cards);
-        (state.extra[key] ??= []).push(...page.cards);
-        renderBoard();
-      } catch (err) { fail(err); }
+      state.extra[cellKey(stage, lane)] = Number(t.dataset.offset) + 25;
+      loadBoard().catch(fail);
     }
   });
   board.addEventListener('keydown', (e) => {
@@ -157,9 +213,12 @@ function showHiding() {
 }
 
 // ---------- view choices kept in this browser: list (one line per card) or the board's card size; the lane filter (this tab) ----------
-function setList(on) {
+function showList(on) {
   $('.board').classList.toggle('list', on);
   document.querySelectorAll('.viewpick button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.view === 'list') === on)));
+}
+function setList(on) {
+  showList(on);
   store.set(`ema-list-${state.view.board.id}`, on ? '1' : '');
 }
 const toggleList = () => setList(!$('.board').classList.contains('list'));

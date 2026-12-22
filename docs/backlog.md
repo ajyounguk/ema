@@ -5,14 +5,11 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
-- **From the data model review (19 Dec):**
-  - `list_cards` can't filter by a field's value (e.g. a select or a date before X); clients page through all cards.
-  - M3: automations point at stages; settle what removing a stage does to its automations.
+- **From the data model review (19 Dec):** M3: automations point at stages; settle what removing a stage does to its automations.
 
-- **Then M3:** automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP),
-  live updates (board passwords shipped early, in 0.8.0). Look at splitting `src/mcp.js` if it adds many tools.
-- **Small (22 Dec):** two quick changes of address can leave the older page on screen: whichever finishes drawing last wins (`route()` in
-  `public/js/app.js`).
+- **Then M3:** automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP).
+  Live updates are built (22 Dec), and board passwords shipped early, in 0.8.0. Look at splitting `src/mcp.js` if it adds many tools.
+- **Small, over MCP (22 Dec):** no search across boards; no sort order; one card per call. Add one when an MCP client needs it.
 - **Small, from M1 (18 Dec):** no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
 
 - **Later (19 Dec): users and sharing** ([design.md](design.md) → Users and sharing): logins, each user owns

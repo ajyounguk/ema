@@ -88,6 +88,7 @@ test('mcp: a write token works its boards by name, signs its changes, and cannot
   assert.equal(got.commentList[0].actor, 'ci-agent');
   assert.ok(got.version > moved.version - 1);
   assert.equal((await call(client, 'list_cards', { board: 'Issues', stage: 'Backlog' })).total, 1);
+  assert.match((await call(client, 'list_cards', { board: 'Issues', fields: { Nope: 1 } })).error, /field Nope is not on this board/);
   assert.match((await call(client, 'delete_card', { card: card.id, confirm: false })).error ?? '', /confirm|Invalid|literal|expected/i);
 
   const other = core.createCard('ui', secret.id, { title: 'hidden' });
@@ -188,5 +189,30 @@ test('mcp: every board has a lane; a new board gets Main, a card always names it
   await call(client, 'add_lane', { board: 'One band', name: 'Later' });
   assert.equal((await call(client, 'get_card', { card: c.id })).lane, 'Main', 'a new lane starts empty');
   assert.match((await call(client, 'list_cards', { board: 'One band', lane: 'none' })).error, /lane/i);
+  await client.close();
+});
+
+test('mcp: a card can be named by the client\'s own id, within the boards the token sees', async () => {
+  const [one, two, hidden] = ['Own ids 1', 'Own ids 2', 'Own ids 3'].map((name) => core.createBoard('ui', { name, stages: ['New', 'Closed'] }));
+  const client = await connect(core.createToken('ui', { name: 'own-ids', access: 'write', boards: [one.id, two.id] }).secret);
+  const a = await call(client, 'create_card', { board: one.name, title: 'Disk', client_card_id: 'disk-1' });
+  core.createCard('ui', hidden.id, { title: 'Not theirs', clientCardId: 'disk-1' });
+  core.createCard('ui', hidden.id, { title: 'Not theirs', clientCardId: 'secret-1' });
+
+  assert.equal((await call(client, 'get_card', { card: 'disk-1' })).id, a.id, 'the hidden board does not make it ambiguous');
+  assert.equal((await call(client, 'update_card', { card: 'disk-1', version: 1, title: 'Disk 1' })).title, 'Disk 1');
+  assert.equal((await call(client, 'comment_card', { card: 'disk-1', body: 'Seen again' })).id, a.id);
+  assert.equal((await call(client, 'move_card', { card: 'disk-1', stage: 'Closed' })).stage, 'Closed');
+  assert.equal((await call(client, 'archive_card', { card: 'disk-1' })).archived, true);
+  assert.equal((await call(client, 'restore_card', { card: 'disk-1' })).id, a.id);
+  assert.match((await call(client, 'get_card', { card: 'secret-1' })).error, /not_found/);
+  assert.match((await call(client, 'get_card', { card: String(a.id) })).error, /not_found/, 'text is never Ema\'s id');
+
+  const b = await call(client, 'create_card', { board: two.name, title: 'Disk', client_card_id: 'disk-1' });
+  assert.match((await call(client, 'archive_card', { card: 'disk-1' })).error, /more than one board/);
+  assert.equal((await call(client, 'get_card', { card: 'disk-1', board: two.name })).id, b.id);
+  assert.match((await call(client, 'get_card', { card: a.id, board: two.name })).error, /not_found/);
+  assert.deepEqual(await call(client, 'delete_card', { card: 'disk-1', board: two.name, confirm: true }), { deleted: true });
+  assert.equal((await call(client, 'get_card', { card: 'disk-1' })).id, a.id);
   await client.close();
 });

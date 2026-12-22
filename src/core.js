@@ -12,6 +12,7 @@ import { exportApi } from './core/export.js';
 import { authApi } from './core/auth.js';
 import { adminApi } from './core/admin.js';
 import { historyApi } from './core/history.js';
+import { liveApi } from './core/live.js';
 
 export {
   CoreError, DEFAULT_USER, FIELD_TYPES, CARD_SIZES, CHECKLIST_MAX, EXPORT_FORMAT, EXPORT_ALL_FORMAT, EXPORT_VERSION, COLOUR_MODES,
@@ -31,5 +32,6 @@ export function createCore({ db, now = () => new Date() }) {
     ...authApi(ctx),
     ...adminApi(ctx),
     ...historyApi(ctx),
+    ...liveApi(ctx),
   };
 }

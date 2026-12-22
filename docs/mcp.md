@@ -79,8 +79,20 @@ The server's instructions tell the MCP client this too.
   written by name, e.g. `{"Priority": "P1", "Estimate": 3}`.
 - **Your own ids stop duplicates.** Give each card one (`client_card_id`), one you can work out again, such as
   an issue key or a finding id, rather than a random one. Creating a card with an id that's already on the board updates
-  that card instead, so a job can re-send what it found. An archived card stays archived when its id is re-sent (the
+  that card instead, so a job can re-send what it found. The other card tools take it too, in place of Ema's own id, so closing a
+  finding is one call: `move_card` with `{"card": "WEB-231", "stage": "Done"}` (add `board` if the same id is on more than one). An archived card stays archived when its id is re-sent (the
   reply says so); call `restore_card` to bring it back. Cards made by hand have none: matching those (say, by title)
   is the MCP client's job.
+- **Ask only for the cards you need.** `list_cards` filters by stage, lane, text, last change and field values, and a card has to
+  match all of them. For example, P1 and P2 issues due by the end of the year:
+  `{"board": "Issues: web app", "fields": {"Priority": ["P1", "P2"], "Due": {"to": "2026-12-31"}}}`.
+
+  | Field type | Filter by |
+  |---|---|
+  | select, multiselect | an option, or a list of options (any of them) |
+  | number, date | a value, or a range: `{"from": …, "to": …}`, either end alone will do, both included |
+  | text, longtext, link, image | part of the text, in any case |
+  | checkbox | `true`, or `false` (not ticked) |
+  | any | `null`: the field is empty |
 - **Versions stop overwrites.** `update_card` needs the card's version as last read. If someone changed it since, the
   call is refused and the MCP client reads it again.

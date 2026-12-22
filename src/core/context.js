@@ -2,9 +2,11 @@
 // and reading a board and its stages, lanes and fields.
 import { invalid, notFound } from './rules.js';
 import { who } from './checks.js';
+import { createLive } from './live.js';
 
 export function createContext({ db, now }) {
   const ts = () => now().toISOString();
+  const live = createLive({ now });
 
   // ---------- statements ----------
   const q = {
@@ -22,9 +24,11 @@ export function createContext({ db, now }) {
     commentCount: db.prepare('SELECT COUNT(*) AS n FROM comment WHERE card_id = ?'),
   };
 
+  // Notes a change in the history, and tells whoever has the board open.
   function log(actor, action, { boardId = null, cardId = null, detail = null } = {}) {
     const { client, userId } = who(actor);
     q.history.run({ at: ts(), actor: client, userId, boardId, cardId, action, detail: detail && JSON.stringify(detail) });
+    if (boardId != null) live.changed(boardId);
   }
 
   // ---------- boards and their settings ----------
@@ -86,5 +90,5 @@ export function createContext({ db, now }) {
     list.forEach((x, n) => set.run(n + 1, x.id));
   }
 
-  return { db, now, ts, q, tx, log, boardRow, boardOut, settingsChanged, item, reorder, renumber };
+  return { db, now, ts, live, q, tx, log, boardRow, boardOut, settingsChanged, item, reorder, renumber };
 }

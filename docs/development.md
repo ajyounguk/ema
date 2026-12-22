@@ -22,7 +22,7 @@ Spec: [design.md](design.md). Plan and open items: [backlog.md](backlog.md). Cha
 | Path | What |
 |---|---|
 | `src/core.js` | The core, where every rule lives. Puts together the parts in `src/core/`. Calls made for a client take the actor first |
-| `src/core/` | Shared: `rules.js` (errors, limits), `checks.js` (input checks), `secrets.js` (hashing), `context.js` (statements, transactions, history). Parts: `boards.js`, `stages-lanes.js`, `fields.js`, `cards.js`, `export.js`, `auth.js` (tokens, login, board passwords), `admin.js` (the admin check, what a restore needs), `history.js`. The parts never import each other |
+| `src/core/` | Shared: `rules.js` (errors, limits), `checks.js` (input checks), `secrets.js` (hashing), `context.js` (statements, transactions, history). Parts: `boards.js`, `stages-lanes.js`, `fields.js`, `cards.js`, `export.js`, `auth.js` (tokens, login, board passwords), `admin.js` (the admin check, what a restore needs), `history.js`, `live.js` (board revisions, and who is watching). `filter.js` finds cards by a field's value. The parts never import each other |
 | `src/guard.js` | In-memory wrong-guess throttle and board unlocks (per login session) |
 | `src/ema.js` | A running Ema: the database, core and app together, the daily backup, and swapping in a restored database while the server keeps listening |
 | `src/backups.js` | The backup files: make, list, check, delete, take in an upload |
@@ -30,7 +30,7 @@ Spec: [design.md](design.md). Plan and open items: [backlog.md](backlog.md). Cha
 | `src/app.js` | Express: `/health`, `/mcp`, the private `/api` (login, board locks), static files |
 | `src/mcp.js` | The MCP server: token check, board scope, tools per access level, names instead of internal ids |
 | `public/` | The web UI: plain HTML/JS/CSS, ES modules, no build step |
-| `public/js/` | `app.js` (entry point: which page to show), `board.js` (board view), `drag.js` (drag and drop), `face.js` (a card's look, colours), `card.js` (card panel), `auth.js` (login, unlock), `settings/` (`index.js`: the list of pages and the one that's open; a module per page; `parts.js`: what they share), `frame.js` (top bar, board switcher). Shared: `nav.js` (addresses), `state.js`, `util.js`. Imports go one way: a module never imports one that uses it |
+| `public/js/` | `app.js` (entry point: which page to show), `board.js` (board view), `live.js` (listens for changes to the board on screen), `drag.js` (drag and drop), `face.js` (a card's look, colours), `card.js` (card panel), `auth.js` (login, unlock), `settings/` (`index.js`: the list of pages and the one that's open; a module per page; `parts.js`: what they share), `frame.js` (top bar, board switcher). Shared: `nav.js` (addresses), `state.js`, `util.js`. Imports go one way: a module never imports one that uses it |
 | `bin/` | Admin scripts run on the server: `reset-login.js`, `clear-board-password.js` |
 | `scripts/` | `demo-seed.js`: made-up example boards for `npm run demo`; `screenshots.js`: retakes the docs' screenshots, in the light theme; `sketches.js`: draws the README's sketches |
 | `test/` | Tests of the core, the REST API, MCP and the demo seed (`npm test`) |

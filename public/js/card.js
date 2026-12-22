@@ -1,24 +1,32 @@
 // The card panel. A card opens to be read; stage, lane, ticks and comments work from there and save straight away. Edit
 // turns it into a form, where nothing changes until Save. A new card is that form, and is only made when it's saved.
 // Every save sends the card's version; if someone else changed the card since it was opened, the save is refused and
-// the panel offers a reload.
+// the panel offers a reload. A card being read follows changes made elsewhere by itself (refreshCard, called by board.js).
 import { $, api, esc, I, md, when, day, actorHtml, historyText, toast, fail, confirmDialog } from './util.js';
-import { state } from './state.js';
+import { state, visit } from './state.js';
 import { go, boardHash, settingsHash } from './nav.js';
 import { imgHtml, chip, stripeFor, stripeOf } from './face.js';
 
 let card = null; // the card as last loaded or saved
 let board = null;
 let editing = false; // the form is open (always, for a new card)
+let home = '#/'; // where closing the card goes: the board, or the archive
+export const editingCard = () => !!card && editing;
 const changed = () => dispatchEvent(new Event('ema:card-changed')); // board.js redraws the board
 
 export async function openCard(id) {
+  const still = visit();
   try {
-    card = await api('GET', `cards/${id}`);
-    board = state.view?.board?.id === card.boardId ? state.view.board : await api('GET', `boards/${card.boardId}`);
+    const c = await api('GET', `cards/${id}`);
+    const b = state.view?.board?.id === c.boardId ? state.view.board : await api('GET', `boards/${c.boardId}`);
+    if (!still()) return; // gone to another page meanwhile
+    card = c;
+    board = b;
+    home = c.archived ? settingsHash(b.id, 'archived') : boardHash(b.id);
     editing = false;
     render();
   } catch (e) {
+    if (!still()) return;
     fail(e);
     go(boardHash(state.route.board));
   }
@@ -26,6 +34,7 @@ export async function openCard(id) {
 // A new card: the panel opens empty in the stage and lane it was added from; Save makes it.
 export function newCard(b, { stage, lane, index }) {
   board = b;
+  home = boardHash(b.id);
   card = { isNew: true, id: null, boardId: b.id, title: '', description: '', clientCardId: null, fields: {}, stageId: stage,
     laneId: lane ?? b.lanes[0].id, index, archived: false, version: 0, commentList: [], history: [] };
   editing = true;
@@ -43,9 +52,39 @@ export function closeCard() {
 const discard = async () => !dirty() || confirmDialog('Discard changes?', 'Your edits to this card haven’t been saved.', 'Discard');
 async function close() {
   if (!(await discard())) return;
-  const back = card?.archived ? settingsHash(card.boardId, 'archived') : boardHash(card?.boardId ?? state.route.board);
   closeCard();
-  go(back);
+  go(home);
+}
+
+// ---------- live updates ----------
+// A save is on its way (and loads the card again itself): a refresh has to wait, or it would put the old card back.
+let saving = 0;
+let missed = false;
+async function hold(fn) {
+  saving++;
+  try { return await fn(); } finally { if (!--saving && missed) { missed = false; refreshCard(); } }
+}
+// Something on the board changed: brings the card up to date if it was this one. A form is left as it is, but says so.
+export async function refreshCard() {
+  if (!card || card.isNew) return;
+  const { id } = card;
+  let c = null;
+  if (!saving) {
+    try { c = await api('GET', `cards/${id}?live=1`); } catch (e) {
+      if (e.status !== 404 || card?.id !== id || editing || saving) return;
+      toast('This card has been deleted');
+      closeCard();
+      return go(home);
+    }
+  }
+  if (saving) { missed = true; return; }
+  if (card?.id !== id || c.version < card.version) return;
+  if (editing) { if (c.version !== card.version) conflict(); return; }
+  const b = state.view?.board.id === c.boardId ? state.view.board : board;
+  if (JSON.stringify([c, b]) === JSON.stringify([card, board])) return;
+  card = c;
+  board = b;
+  render();
 }
 
 addEventListener('keydown', (e) => {
@@ -63,7 +102,8 @@ function read() { // back from the form to the card
   render();
   $('.drawer [data-act=edit]').focus();
 }
-async function leaveForm() { if (await discard()) read(); }
+function cancel() { read(); refreshCard(); } // it may have changed while the form was open
+async function leaveForm() { if (await discard()) cancel(); }
 
 // ---------- field inputs ----------
 function input(f, v) {
@@ -268,11 +308,15 @@ function wireRead(d) {
 // A change made while reading saves straight away; one that's refused is put back as it was.
 async function now(call) {
   try {
-    await call();
-    card = await api('GET', `cards/${card.id}`);
+    await hold(async () => { await call(); card = await api('GET', `cards/${card.id}`); });
     render();
     if (!card.archived) changed();
-  } catch (err) { render(); handle(err); }
+  } catch (err) {
+    render();
+    if (err.status !== 409) return fail(err);
+    toast('This card had just changed, so that wasn’t saved. Here it is now.', { error: true });
+    refreshCard();
+  }
 }
 const saveField = (id, value) => now(() => api('PATCH', `cards/${card.id}`, { fields: { [id]: value }, version: card.version }));
 
@@ -322,16 +366,15 @@ async function onAction(e) {
   if (!act) return;
   if (act === 'close') return close();
   if (act === 'edit') return edit();
-  if (act === 'cancel') return read();
+  if (act === 'cancel') return cancel();
   if (act === 'save') return save();
   if (act === 'comment') return comment();
   try {
     if (act === 'archive') {
       await api('POST', `cards/${card.id}/archive`, { version: card.version });
       toast('Card archived');
-      const back = boardHash(card.boardId);
       closeCard();
-      go(back);
+      go(home);
       return changed();
     }
     if (act === 'restore') {
@@ -343,9 +386,8 @@ async function onAction(e) {
       if (!(await confirmDialog('Delete this card?', `<b>${esc(card.title)}</b> and its comments go for good. Archive it instead to keep it.`))) return;
       await api('DELETE', `cards/${card.id}?confirm=1`);
       toast('Card deleted');
-      const back = card.archived ? settingsHash(card.boardId, 'archived') : boardHash(card.boardId);
       closeCard();
-      go(back);
+      go(home);
     }
   } catch (err) { handle(err); }
 }
@@ -356,10 +398,12 @@ async function save() {
   const to = placed();
   if (!dirty()) return;
   try {
-    let { version } = card;
-    if (Object.keys(body).length) ({ version } = await api('PATCH', `cards/${card.id}`, { ...body, version }));
-    if (Object.keys(to).length) await api('POST', `cards/${card.id}/move`, { ...to, version });
-    card = await api('GET', `cards/${card.id}`);
+    await hold(async () => {
+      let { version } = card;
+      if (Object.keys(body).length) ({ version } = await api('PATCH', `cards/${card.id}`, { ...body, version }));
+      if (Object.keys(to).length) await api('POST', `cards/${card.id}/move`, { ...to, version });
+      card = await api('GET', `cards/${card.id}`);
+    });
     read();
     toast('Saved');
     if (!card.archived) changed();
@@ -384,9 +428,8 @@ async function create(body) {
       fields, index: card.index,
     });
     toast('Card added');
-    const back = boardHash(card.boardId);
     closeCard();
-    go(back);
+    go(home);
     changed();
   } catch (err) { fail(err); }
 }
@@ -396,7 +439,7 @@ async function comment() {
   const text = el.value.trim();
   if (!text) return el.focus();
   try {
-    card = await api('POST', `cards/${card.id}/comments`, { body: text });
+    await hold(async () => { card = await api('POST', `cards/${card.id}/comments`, { body: text }); });
     el.value = '';
     render();
     if (!card.archived) changed();
@@ -404,7 +447,9 @@ async function comment() {
 }
 
 function handle(err) {
-  if (err.status !== 409) return fail(err);
+  if (err.status === 409) conflict(); else fail(err);
+}
+function conflict() {
   $('.drawer .conflict').innerHTML = `<div class="banner" role="alert">This card changed since you opened it.
     <button class="btn small" data-act="reload">Reload it</button></div>`;
   $('.drawer [data-act=reload]').onclick = () => openCard(card.id);

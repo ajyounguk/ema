@@ -14,7 +14,8 @@ least one lane; a board with one ("Main" unless renamed) is a plain kanban, and 
 Each board has its own fields. Before adding or changing cards on a board, call get_board and follow its purpose and rules: they say how the
 board is meant to be used. Stages, lanes and fields can be given by name or id; card fields are read and written by
 name. To avoid duplicates, give cards an client_card_id (your own key, one you can work out again, e.g. an issue key):
-create_card with an client_card_id that is already on the board updates that card instead. If that card is archived it
+create_card with an client_card_id that is already on the board updates that card instead, and every tool that takes a
+card takes that id too. If that card is archived it
 stays archived (the reply says archived: true): call restore_card if it should come back. update_card needs the card's
 version as you last read it; if someone changed it since, the call is refused: read the card again and retry. Stages
 marked finished are where work ends. Archive rather than delete. There is
@@ -26,7 +27,8 @@ something, whether a card should come back) is yours.`;
 
 const ref = z.union([z.number().int().positive(), z.string().min(1)]);
 const boardArg = ref.describe('Board id or name');
-const cardArg = z.number().int().positive().describe('Card id');
+const cardArg = z.union([z.number().int().positive(), z.string().min(1)]).describe("The card: Ema's id (a number), or your own client_card_id (text)");
+const cardOn = { card: cardArg, board: boardArg.optional().describe('Only needed if the same client_card_id is on more than one board') };
 const fieldsArg = z.record(z.string(), z.any()).describe('Field values by field name, e.g. {"Priority": "High"}; null clears one. A checklist is the whole list, e.g. {"Steps": [{"text": "Buy hinges", "done": true}, "Hang door"]} (a plain string is an item not done): to tick one, send the list back with it changed');
 
 export function createMcpHandler({ core, version }) {
@@ -73,11 +75,13 @@ export function buildServer({ core, token, version }) {
     if (!id || !sees(id)) throw new CoreError('not_found', `no board ${key}`);
     return id;
   }
-  function cardBoard(cardId) {
-    let b;
-    try { b = core.boardOfCard(cardId); } catch { b = null; }
-    if (!b || !sees(b)) throw new CoreError('not_found', `no card ${cardId}`);
-    return b;
+  // Ema's id of the card meant: a number is that id, text is a client's own id. Only among the boards this token sees.
+  function cardId({ card, board }) {
+    const on = board == null ? null : boardId(board);
+    const hits = core.findCard(card).filter((c) => sees(c.boardId) && (on == null || c.boardId === on));
+    if (!hits.length) throw new CoreError('not_found', `no card ${card}`);
+    if (hits.length > 1) throw new CoreError('invalid', `client_card_id ${card} is on more than one board: say which with board`);
+    return hits[0].id;
   }
 
   // ---------- output: names instead of internal ids ----------
@@ -150,18 +154,19 @@ export function buildServer({ core, token, version }) {
   tool('get_board', 'read', "A board's purpose and rules (read and follow them before adding or changing cards), its stages (finished ones are where work ends), lanes, fields and card counts.",
     { board: boardArg },
     ({ board }) => boardView(core.getBoard(actor, boardId(board)), { counts: true }));
-  tool('list_cards', 'read', "Cards on a board, in board order, filtered by stage, lane, text (title, description, client card id) or last change; paged.",
+  tool('list_cards', 'read', "Cards on a board, in board order, filtered by stage, lane, field values, text (title, description, client card id) or last change; paged.",
     {
       board: boardArg, stage: ref.optional(), lane: ref.optional().describe('Lane name or id'),
+      fields: z.record(z.string(), z.any()).optional().describe('Only cards whose fields match, all of them, by field name. select or multiselect: an option or a list (any of them), e.g. {"Priority": ["P1", "P2"]}. number or date: a value or a range, ends included, e.g. {"Due": {"to": "2026-12-31"}}. text, longtext, link, image: part of the text. checkbox: true or false. null: the field is empty, any type'),
       text: z.string().optional(), updated_since: z.string().optional().describe('ISO time; only cards changed after it'),
       archived: z.boolean().optional().describe('Archived cards instead'), limit: z.number().int().min(1).max(200).optional(), offset: z.number().int().min(0).optional(),
     },
-    ({ board, stage, lane, text, updated_since, archived, limit, offset }) => {
-      const r = core.listCards(actor, boardId(board), { stage, lane, text, updatedSince: updated_since, archived: !!archived, limit, offset });
+    ({ board, stage, lane, fields, text, updated_since, archived, limit, offset }) => {
+      const r = core.listCards(actor, boardId(board), { stage, lane, fields, text, updatedSince: updated_since, archived: !!archived, limit, offset });
       return { total: r.total, cards: r.cards.map(cardView) };
     });
-  tool('get_card', 'read', 'One card with its comments and recent history.', { card: cardArg },
-    ({ card }) => { cardBoard(card); return cardView(core.getCard(actor, card)); });
+  tool('get_card', 'read', 'One card with its comments and recent history.', cardOn,
+    (args) => cardView(core.getCard(actor, cardId(args))));
   tool('export_board', 'read', "A board as one JSON document: its settings (purpose, rules, stages, lanes, fields) and, unless cards is false, every card (archived ones flagged) with its comments, in board order. Names, not ids; formatVersion is the export's own version. It is also the backup to save before a change that loses data or a rework of the board.",
     { board: boardArg, cards: z.boolean().optional().describe('Include the cards (default true); false gives the settings only, as a template') },
     ({ board, cards }) => withVersion(core.exportBoard(actor, boardId(board), { cards: cards !== false }), version));
@@ -184,21 +189,21 @@ export function buildServer({ core, token, version }) {
     ({ board, client_card_id, ...input }) => cardView(core.createCard(actor, boardId(board), { ...input, clientCardId: client_card_id })),
     { idempotentHint: false });
   tool('update_card', 'write', "Change a card's title, description, fields or client_card_id. Needs the version you last read.",
-    { card: cardArg, version: z.number().int().positive(), title: z.string().min(1).optional(), description: z.string().optional(), fields: fieldsArg.optional(), client_card_id: z.string().nullable().optional() },
-    ({ card, client_card_id, ...input }) => { cardBoard(card); return cardView(core.updateCard(actor, card, { ...input, clientCardId: client_card_id })); });
+    { ...cardOn, version: z.number().int().positive(), title: z.string().min(1).optional(), description: z.string().optional(), fields: fieldsArg.optional(), client_card_id: z.string().nullable().optional().describe('A new client_card_id for the card; null takes it off') },
+    ({ card, board, client_card_id, ...input }) => cardView(core.updateCard(actor, cardId({ card, board }), { ...input, clientCardId: client_card_id })));
   tool('move_card', 'write', 'Move a card to another stage and/or lane, or to another slot in its cell. Version optional.',
-    { card: cardArg, stage: ref.optional(), lane: ref.optional(), index: z.number().int().min(0).optional(), version: z.number().int().positive().optional() },
-    ({ card, ...input }) => { cardBoard(card); return cardView(core.moveCard(actor, card, input)); });
-  tool('comment_card', 'write', 'Add a comment to a card (signed with this token\'s name).', { card: cardArg, body: z.string().min(1) },
-    ({ card, body }) => { cardBoard(card); return cardView(core.commentCard(actor, card, body)); });
+    { ...cardOn, stage: ref.optional(), lane: ref.optional(), index: z.number().int().min(0).optional(), version: z.number().int().positive().optional() },
+    ({ card, board, ...input }) => cardView(core.moveCard(actor, cardId({ card, board }), input)));
+  tool('comment_card', 'write', 'Add a comment to a card (signed with this token\'s name).', { ...cardOn, body: z.string().min(1) },
+    ({ body, ...args }) => cardView(core.commentCard(actor, cardId(args), body)));
   tool('archive_card', 'write', 'Put a card away: it leaves the board and stays in the archive (restore_card brings it back).',
-    { card: cardArg, version: z.number().int().positive().optional() },
-    ({ card, version: v }) => { cardBoard(card); return cardView(core.archiveCard(actor, card, { version: v })); });
-  tool('restore_card', 'write', 'Bring an archived card back, to the top of the cell it was in.', { card: cardArg },
-    ({ card }) => { cardBoard(card); return cardView(core.restoreCard(actor, card)); });
+    { ...cardOn, version: z.number().int().positive().optional() },
+    ({ version: v, ...args }) => cardView(core.archiveCard(actor, cardId(args), { version: v })));
+  tool('restore_card', 'write', 'Bring an archived card back, to the top of the cell it was in.', cardOn,
+    (args) => cardView(core.restoreCard(actor, cardId(args))));
   tool('delete_card', 'write', 'Delete a card for good. Prefer archive_card. Needs confirm: true.',
-    { card: cardArg, confirm: z.literal(true) },
-    ({ card, confirm }) => { cardBoard(card); return core.deleteCard(actor, card, { confirm }); },
+    { ...cardOn, confirm: z.literal(true) },
+    ({ confirm, ...args }) => core.deleteCard(actor, cardId(args), { confirm }),
     { destructiveHint: true });
 
   // settings
