@@ -33,14 +33,16 @@ export const I = {
   down: svg(`<path d="M4 6l4 4 4-4" ${st}/>`),
   trash: svg(`<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" ${st}/>`),
   gear: svg(`<path d="M14.83 6.47L14.83 9.53L12.96 9.87L12.10 11.36L12.74 13.15L10.09 14.68L8.86 13.23L7.14 13.23L5.91 14.68L3.26 13.15L3.90 11.36L3.04 9.87L1.17 9.53L1.17 6.47L3.04 6.13L3.90 4.64L3.26 2.85L5.91 1.32L7.14 2.77L8.86 2.77L10.09 1.32L12.74 2.85L12.10 4.64L12.96 6.13Z" ${st}/><circle cx="8" cy="8" r="2.1" ${st}/>`, 16),
+  sliders: svg(`<path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7" ${st}/><circle cx="10.5" cy="4.5" r="1.5" ${st}/><circle cx="5.5" cy="11.5" r="1.5" ${st}/>`, 18),
   key: svg(`<circle cx="5.5" cy="10.5" r="3" ${st}/><path d="M7.7 8.3 13.5 2.5M11.5 4.5l1.5 1.5M10 6l1.2 1.2" ${st}/>`),
   box: svg(`<path d="M2.5 5.5h11v8h-11zM1.5 2.5h13v3h-13zM6.5 8h3" ${st}/>`),
   lock: svg(`<rect x="3.5" y="7" width="9" height="6.5" rx="1" ${st}/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" ${st}/>`, 13),
   user: svg(`<circle cx="8" cy="5.5" r="2.5" ${st}/><path d="M3 13.5c.8-2.4 2.7-3.5 5-3.5s4.2 1.1 5 3.5" ${st}/>`),
 };
 
-// The logo: the plaque, then the name in its own lettering (drawn, so it needs no font), in the text's colour.
-export const logo = `<span class="mark" aria-hidden="true"></span><svg class="wordmark" viewBox="-4 -6 414 122" role="img" aria-label="Ema" fill="none" stroke="currentColor" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"><path d="M12 55H100A45 45 0 1 0 84 90M138 10V100M138 47A32 36 0 0 1 202 47V100M202 47A32 36 0 0 1 266 47V100M393 10V100M393 55A45 45 0 1 1 303 55A45 45 0 1 1 393 55"/></svg>`;
+// The logo: the plaque (alone in the top bar), then the name in its own lettering (drawn, so it needs no font), in the text's colour.
+export const mark = '<span class="mark" aria-hidden="true"></span>';
+export const logo = `${mark}<svg class="wordmark" viewBox="-4 -6 414 122" role="img" aria-label="Ema" fill="none" stroke="currentColor" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"><path d="M12 55H100A45 45 0 1 0 84 90M138 10V100M138 47A32 36 0 0 1 202 47V100M202 47A32 36 0 0 1 266 47V100M393 10V100M393 55A45 45 0 1 1 303 55A45 45 0 1 1 393 55"/></svg>`;
 
 // ---------- dates (shown dd/mm, local time) ----------
 const pad = (n) => String(n).padStart(2, '0');

@@ -298,6 +298,9 @@ automations, M3) and `import_board` (backlog).
 - Board view with stages as columns across and lanes as bands down (one lane = one band, no lane header); cards show the title and the
   fields marked for the card face; drag and drop between cells, with a mouse or (press and hold) a finger; adding a card per stage opens the card panel
   as a new card (every field, required ones marked; made on Save, nothing on cancel); filter on the board.
+- **One bar at the top** (22 Dec 2026; picked from mockups, over two rows): the plaque, the board title, its purpose, the lane, view and text
+  filters, then account, light/dark and the cog. Under 960px wide the controls fold behind a sliders button, with light/dark and the purpose,
+  and a line says what a filter is showing, so cards don't seem to be missing. The settings have the same bar.
 - Switching boards: the board title is a dropdown listing the boards (locked ones with a lock), plus New board and
   Archived boards. No board tabs or sidebar.
 - Card detail: a side panel, with a thin line in the card's stripe colour down its left; in the dark theme it's a shade
@@ -310,15 +313,14 @@ automations, M3) and `import_board` (backlog).
   `#/settings/tokens`). On a phone the list is a screen of its own. A board picker at the top of the list, so nobody has to go to a
   board to change its settings. Three groups, what people change most first: **Board settings** (name & appearance, stages, card
   fields, lanes, archived cards, password, backup & history, archive or delete), **App settings** (account, archived boards) and
-  **AI access over MCP** (AI rules for this board, access tokens).
+  **AI access over MCP** (AI rules for this board, access tokens). The version, marked alpha, is at the foot of the list.
 - **Settings only MCP clients use stay in the last group**, marked optional, so someone using Ema without one can ignore them: the
   rules, and the finished flag on stages (`done` over MCP), which doesn't change how the board looks. Each page says what it is for in a line or two.
 - Login page (first visit: set up the login), unlock page for a board with a password, a Lock button on an unlocked one.
 - Archive view per board. Works on a phone (one stage per screen, swipe between them), light and dark.
 - **Logo** (22 Dec 2026): a smiling plaque hung on its cord (`public/icons/`), beside the name in its own round lower-case lettering, in
-  the text's colour (`logo` in `util.js`; `docs/logo*.svg` for the README).
-- **Look: compact** (picked from three mockups, 18 Dec 2026). A thin top bar (name, login name for your account, light/dark, the settings cog), then the board
-  header (title dropdown, purpose, filter, Archive, Settings). Stage titles bold and in sentence case with a count;
+  the text's colour; the top bar has the plaque alone (`logo` and `mark` in `util.js`; `docs/logo*.svg` for the README).
+- **Look: compact** (picked from three mockups, 18 Dec 2026). One thin bar, then the board. Stage titles bold and in sentence case with a count;
   **each stage is a panel** (20 Dec 2026, after Jira's board): its title row and its cards share one tint, rounded
   top and bottom, with a faint outline round it, a line under the title where the cards start, and a gap between
   stages, so it's plain which cards are in which stage; a panel runs to the foot of the board even when empty (an empty

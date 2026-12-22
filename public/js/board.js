@@ -60,16 +60,12 @@ function renderBoard() {
   // Redrawing the board that's already on screen (a card moved, saved or closed) keeps its scroll position.
   const was = $('.board')?.dataset.id === String(board.id) ? $('.main') : null;
   const scroll = { top: was?.scrollTop ?? 0, left: was?.scrollLeft ?? 0 };
-  app.innerHTML = `<div class="app">${topBar()}
-    <div class="bhead">
-      <div class="btitle">${switcher(board.id, board.name)}${board.purpose ? `<p class="purpose" title="${esc(board.purpose)}">${esc(board.purpose)}</p>` : ''}</div>
-      <div class="bactions">
-        ${board.lanes.length > 1 ? `<label class="lanepick" title="Show one lane or all ( [ and ] )">Lane:<select class="lanejump"><option value="">All</option>${board.lanes.map((l) => `<option value="${l.id}"${l.id === shown ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>` : ''}
-        <div class="viewpick" role="group" aria-label="View" title="Cards, or one line per card (L), in this browser">View:<button data-view="cards" aria-pressed="${!list}">Cards</button><button data-view="list" aria-pressed="${list}">List</button></div>
-        <label class="filter">${I.search}<input type="search" placeholder="Filter" aria-label="Filter cards" value="${esc(state.filter)}"></label>
-        ${board.locked ? `<button class="btn" id="lock" title="Lock this board in this browser now">${I.lock} Lock</button>` : ''}
-      </div>
-    </div>
+  const tools = `
+        ${board.lanes.length > 1 ? `<label class="tool lanepick" title="Show one lane or all ( [ and ] )"><span>Lane:</span><select class="lanejump"><option value="">All</option>${board.lanes.map((l) => `<option value="${l.id}"${l.id === shown ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>` : ''}
+        <div class="tool viewpick" role="group" aria-label="View" title="Cards, or one line per card (L), in this browser"><span>View:</span><span class="seg"><button data-view="cards" aria-pressed="${!list}">Cards</button><button data-view="list" aria-pressed="${list}">List</button></span></div>
+        <label class="tool filter"><span class="narrow">Filter:</span>${I.search}<input type="search" placeholder="Filter" aria-label="Filter cards" value="${esc(state.filter)}"></label>
+        ${board.locked ? `<button class="btn" id="lock" title="Lock this board in this browser now">${I.lock} Lock</button>` : ''}`;
+  app.innerHTML = `<div class="app">${topBar({ title: switcher(board.id, board.name), note: board.purpose, tools })}
     <main class="main"><div class="board size-${board.cardSize}${list ? ' list' : ''}${single ? '' : ' has-lanes'}" data-id="${board.id}" style="--ncols:${stages.length}">
       ${single ? `<div class="colheads">${stages.map((c) => head(c, lanes[0].id, stageTotal(c.id))).join('')}</div>` : ''}
       ${lanesHtml}
@@ -85,7 +81,9 @@ function wireBoard() {
   const applyFilter = () => {
     const q = state.filter.toLowerCase();
     board.querySelectorAll('.card').forEach((el) => { el.hidden = !!q && !el.textContent.toLowerCase().includes(q); });
+    showHiding();
   };
+  wireFold(() => { state.filter = ''; filter.value = ''; applyFilter(); });
   filter.oninput = () => { state.filter = filter.value; applyFilter(); };
   applyFilter();
   const jump = $('.lanejump');
@@ -125,6 +123,37 @@ function wireBoard() {
   });
 
   wireDrag(board, () => loadBoard().catch(fail));
+}
+
+// ---------- the controls on a narrow screen: folded behind the sliders button (style.css) ----------
+let unfolded = null; // the board whose controls are open; they stay open while it's redrawn
+function wireFold(clearText) {
+  const { id } = state.view.board;
+  $('.top .fold').onclick = () => { unfolded = unfolded === id ? null : id; showHiding(); };
+  $('.top .tools').insertAdjacentHTML('afterend', '<div class="hiding" hidden></div>');
+  $('.top .hiding').onclick = (e) => {
+    const what = e.target.closest('button')?.dataset.clear;
+    if (what === 'lane') setLane(null);
+    if (what === 'text') clearText();
+  };
+}
+// What the lane and text filters hide has to be plain: the controls light up in the bar, and while they're folded away
+// the button gets a dot and a line says what's showing, with a way to clear it.
+function showHiding() {
+  const { board } = state.view;
+  const lane = board.lanes.find((l) => l.id === state.lane[board.id]);
+  const text = state.filter.trim();
+  const open = unfolded === board.id;
+  const fold = $('.top .fold');
+  fold.setAttribute('aria-expanded', String(open));
+  fold.classList.toggle('on', !!(lane || text));
+  $('.top .tools').classList.toggle('open', open);
+  $('.top .lanepick')?.classList.toggle('on', !!lane);
+  $('.top .filter').classList.toggle('on', !!text);
+  const clear = (what, label) => `<button data-clear="${what}" title="Show all cards again"><span>${esc(label)}</span>${I.close}</button>`;
+  const line = $('.top .hiding');
+  line.hidden = open || !(lane || text);
+  line.innerHTML = `Only showing${lane ? clear('lane', lane.name) : ''}${text ? clear('text', `“${text}”`) : ''}`;
 }
 
 // ---------- view choices kept in this browser: list (one line per card) or the board's card size; the lane filter (this tab) ----------
