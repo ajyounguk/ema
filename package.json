@@ -1,6 +1,6 @@
 {
   "name": "ema",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "A self-hosted kanban board for any kind of ticket, with a built-in MCP server.",
   "private": true,
   "type": "module",
