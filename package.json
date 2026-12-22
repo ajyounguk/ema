@@ -11,6 +11,7 @@
     "test": "node --test",
     "demo": "node scripts/demo-seed.js demo-data && node src/server.js demo-data",
     "screenshots": "node scripts/screenshots.js",
+    "sketches": "node scripts/sketches.js",
     "test:e2e": "playwright test"
   },
   "engines": {
