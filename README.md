@@ -11,6 +11,11 @@ Think of sticky notes on a wall. Each note is something to do, decide or remembe
 "Doing" to "Done" as it progresses. Ema is that wall in your browser. The notes are **cards**, the wall is a **board**,
 and one look tells you where everything stands. You may know the idea as a kanban board.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/sketches/wall-light.svg">
+  <img src="docs/sketches/wall-dark.svg" alt="Sticky notes on a wall under To do, Doing and Done. An arrow shows Paint the shed moving from Doing to Done">
+</picture>
+
 The best part is how far you can shape it. A holiday isn't a bug list, and neither is the pile of jobs
 waiting around the house, so each gets a board that suits it. You choose the columns, how cards are grouped, what each
 card holds and which details show on the front. It's all done in the browser, with no code or config files, and you
@@ -54,6 +59,11 @@ Or a reading list, job applications, a house move, a garden through the year. If
 
 Start with a name and a few columns, and add the rest when you need it.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/sketches/board-light.svg">
+  <img src="docs/sketches/board-dark.svg" alt="A trip planning board with its parts named: the board is the whole wall, a lane is a group of cards, a stage is a step on the way, and a card is one thing to track">
+</picture>
+
 - **Stages** are the columns a card moves through. Name them, colour them and drag them into order.
 - **Lanes** group cards into bands across the board: one per trip, per person or per priority. Don't need them? Stick
   with one and you have a plain kanban board.
@@ -61,6 +71,15 @@ Start with a name and a few columns, and add the rest when you need it.
   checklists. You decide which ones show on the front of the card.
 - **The look** is yours too: coloured labels, small, medium or large cards, a compact list view, and light and dark
   themes.
+
+A card holds whatever fields you give it:
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/sketches/card-light.svg">
+  <img src="docs/sketches/card-dark.svg" alt="A card for a boat trip with its fields named: a picture, a title, a pick list, a date, a number and a checklist">
+</picture>
+
+You set all of it up in the settings:
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/settings-light.png">
@@ -111,7 +130,20 @@ Ema is a small web app that you host yourself, so there's no Ema account to sign
 on one computer, and use it from the web browser on that computer or on any other device on your network, phones
 included. Everything you put in it is kept in a single file on the computer that runs it.
 
-That computer can be the one you're using now, if you only want your boards while it's on. To have them always there,
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/sketches/runs-light.svg">
+  <img src="docs/sketches/runs-dark.svg" alt="One computer runs Ema and keeps your boards in one file. A laptop, a tablet and a phone on the same network open it in a web browser">
+</picture>
+
+If you connect an AI assistant, it works on the same boards. Ask it for ideas, say, and they turn up as cards for you to
+look through. This part is [optional](#bring-your-ai-assistant-if-you-like).
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/sketches/ai-light.svg">
+  <img src="docs/sketches/ai-dark.svg" alt="You ask an AI assistant for rainy day ideas. It adds a Museum card to the board in Ema over MCP, and you see it in your web browser and decide what happens next">
+</picture>
+
+The computer that runs Ema can be the one you're using now, if you only want your boards while it's on. To have them always there,
 put Ema on something that stays on, such as a home server, a NAS that runs Docker or a small cloud machine (read
 [Security](#security) first for that one).
 
