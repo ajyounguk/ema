@@ -320,7 +320,8 @@ automations, M3) and `import_board` (backlog).
 - Login page (first visit: set up the login), unlock page for a board with a password, a Lock button on an unlocked one.
 - Archive view per board. Works on a phone (one stage per screen, swipe between them), light and dark.
 - **Logo** (22 Dec 2026): a smiling plaque hung on its cord (`public/icons/`), beside the name in its own round lower-case lettering, in
-  the text's colour; the top bar has the plaque alone (`logo` and `mark` in `util.js`; `docs/logo*.svg` for the README).
+  the text's colour; the top bar has the plaque alone (`logo` and `mark` in `util.js`). The README's copy (`docs/logo.svg`) has orange
+  lettering, which reads on a light and a dark page, so it needs only one file.
 - **Look: compact** (picked from three mockups, 18 Dec 2026). One thin bar, then the board. Stage titles bold and in sentence case with a count;
   **each stage is a panel** (20 Dec 2026, after Jira's board): its title row and its cards share one tint, rounded
   top and bottom, with a faint outline round it, a line under the title where the cards start, and a gap between
