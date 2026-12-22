@@ -3,6 +3,9 @@ data
 demo-data
 exports
 test
+e2e
+test-results
+playwright.config.js
 scripts
 docs
 .git

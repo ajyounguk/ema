@@ -14,3 +14,6 @@ Thumbs.db
 docs/local/
 CLAUDE.md
 .mcp.json
+
+# browser test leftovers (traces of failed tests)
+test-results/
