@@ -236,6 +236,8 @@ npm install
 npm run demo     # seeds demo-data/ and serves it
 npm run dev      # restarts on changes (serves ./data)
 npm test
+npx playwright install chromium   # once: the browser for the browser tests
+npm run test:e2e      # browser tests (add -- --headed to watch, -- -g lane for some of them)
 npm run screenshots   # retakes docs/screenshots/ from the demo data (needs Edge, Chrome or Chromium)
 ```
 
@@ -256,6 +258,8 @@ Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](d
 | `public/js/` | `app.js` (routes, board view, drag and drop), `card.js` (card panel), `pages.js` (settings, archive), `auth.js` (login, unlock, app settings), `tokens.js` (MCP tokens) |
 | `bin/` | Admin scripts run on the server: `reset-login.js`, `clear-board-password.js` |
 | `scripts/` | `demo-seed.js`: made-up example boards for `npm run demo`; `screenshots.js`: retakes the docs' screenshots |
+| `test/` | Tests of the core, the REST API and MCP (`npm test`) |
+| `e2e/` | Browser tests (Playwright, `npm run test:e2e`): a few journeys through the UI, each on its own server with a fresh copy of the demo boards |
 | `migrations/` | `009-baseline.sql` (the whole schema as of 0.8.0; earlier migrations are in the git history up to v0.8.0), then numbered changes. Never edit one that has shipped; add the next number |
 | `docs/` | The user guide, spec, backlog and changelogs; `screenshots/` (made-up demo data) |
 
