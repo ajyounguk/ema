@@ -1,8 +1,8 @@
--- 012-baseline: the whole schema as of Ema 0.13.0, in one file (22 Dec 2026). Migrations 009–012 were squashed into it;
--- they are in the git history up to v0.13.0. A new database starts with this file. A database that came up through the
--- old migrations is already at 012 and has the same schema. One from before 0.13.0 must be opened by 0.13.0 first.
--- Ids are never reused (AUTOINCREMENT) where something outside the row can point at them: the activity log and old setup
--- snapshots keep ids after a delete.
+-- 013-baseline: the whole schema as of Ema 0.14.0, in one file (22 Dec 2026). The migrations before it are in the git
+-- history up to v0.15.0. A new database starts with this file; one that 0.14.0 or 0.15.0 has opened is already at 013
+-- with the same schema, so it doesn't run. The next schema change is 014-some-name.sql.
+-- Ids are never reused (AUTOINCREMENT) where something outside the row can point at them: the history and old setup
+-- versions keep ids after a delete.
 
 CREATE TABLE user (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -36,7 +36,7 @@ CREATE TABLE stage (
   board_id INTEGER NOT NULL REFERENCES board(id) ON DELETE CASCADE,
   name     TEXT NOT NULL,
   position INTEGER NOT NULL,
-  done     INTEGER NOT NULL DEFAULT 0, -- finishes a card (Done, Watched, Won't fix)
+  finished INTEGER NOT NULL DEFAULT 0, -- where work ends (Done, Watched, Won't fix)
   colour   INTEGER                     -- 1-6 from the palette, or NULL for none (checked by the core)
 );
 CREATE INDEX stage_board ON stage(board_id, position);
@@ -54,10 +54,10 @@ CREATE TABLE field (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   board_id   INTEGER NOT NULL REFERENCES board(id) ON DELETE CASCADE,
   name       TEXT NOT NULL,
-  type       TEXT NOT NULL,              -- text, longtext, number, date, select, multiselect, url, image, checkbox, checklist (checked by the core)
+  type       TEXT NOT NULL,              -- text, longtext, number, date, select, multiselect, link, image, checkbox, checklist (checked by the core)
   required   INTEGER NOT NULL DEFAULT 0,
   options    TEXT,                       -- JSON array, select and multiselect only
-  on_face    INTEGER NOT NULL DEFAULT 0, -- shown on the card face
+  on_card    INTEGER NOT NULL DEFAULT 0, -- shown on the card on the board
   position   INTEGER NOT NULL,
   retired_at TEXT,                       -- retired: hidden, values kept, can be brought back
   colour_mode  TEXT NOT NULL DEFAULT 'none', -- select and multiselect chips: none, option, field (checked by the core)
@@ -74,13 +74,13 @@ CREATE TABLE card (
   title       TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   fields      TEXT NOT NULL DEFAULT '{}', -- JSON object keyed by field id
-  external_id TEXT,                       -- the client's own key, unique per board
+  client_card_id TEXT,                    -- the MCP client's id for this card, unique per board
   version     INTEGER NOT NULL DEFAULT 1, -- up on every change; a write from an older version is refused
   archived_at TEXT,
   created_at  TEXT NOT NULL,
   updated_at  TEXT NOT NULL
 );
-CREATE UNIQUE INDEX card_external_id ON card(board_id, external_id) WHERE external_id IS NOT NULL;
+CREATE UNIQUE INDEX card_client_card_id ON card(board_id, client_card_id) WHERE client_card_id IS NOT NULL;
 CREATE INDEX card_cell ON card(board_id, stage_id, lane_id, position);
 
 CREATE TABLE comment (
@@ -104,8 +104,8 @@ CREATE TABLE board_config (
   PRIMARY KEY (board_id, version)
 );
 
--- No foreign keys: the log outlives what it describes.
-CREATE TABLE activity (
+-- No foreign keys: the history outlives what it describes.
+CREATE TABLE history (
   id       INTEGER PRIMARY KEY,
   at       TEXT NOT NULL,
   actor    TEXT NOT NULL, -- the client: ui or a token's name
@@ -115,16 +115,16 @@ CREATE TABLE activity (
   detail   TEXT,          -- JSON
   user_id  INTEGER
 );
-CREATE INDEX activity_board_at ON activity(board_id, at);
-CREATE INDEX activity_at ON activity(at);
-CREATE INDEX activity_card ON activity(card_id, id);
+CREATE INDEX history_board_at ON history(board_id, at);
+CREATE INDEX history_at ON history(at);
+CREATE INDEX history_card ON history(card_id, id);
 
 CREATE TABLE token (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  name         TEXT NOT NULL,          -- the actor in the activity log, e.g. films
+  name         TEXT NOT NULL,          -- the actor in the history, e.g. films
   hash         TEXT NOT NULL UNIQUE,   -- hex SHA-256 of the secret
   hint         TEXT NOT NULL,          -- the secret's last 4 characters, to tell tokens apart
-  access       TEXT NOT NULL CHECK (access IN ('read', 'write', 'config')), -- each level includes the ones before
+  access       TEXT NOT NULL CHECK (access IN ('read', 'write', 'settings')), -- each level includes the ones before
   boards       TEXT,                   -- JSON array of board ids; NULL = every board
   created_at   TEXT NOT NULL,
   last_used_at TEXT,

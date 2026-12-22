@@ -24,7 +24,7 @@ Spec: [design.md](design.md). Plan and open items: [backlog.md](backlog.md). Cha
 | `src/core.js` | The core, where every rule lives. Puts together the parts in `src/core/`. Calls made for a client take the actor first |
 | `src/core/` | Shared: `rules.js` (errors, limits), `checks.js` (input checks), `secrets.js` (hashing), `context.js` (statements, transactions, history). Parts: `boards.js`, `stages-lanes.js`, `fields.js`, `cards.js`, `export.js`, `auth.js` (tokens, login, board passwords), `activity.js`. The parts never import each other |
 | `src/guard.js` | In-memory wrong-guess throttle and board unlocks (per login session) |
-| `src/db.js` | Opens the database and applies the migrations in order from the baseline; refuses a database from a newer version, or from before 0.13.0 |
+| `src/db.js` | Opens the database and applies the migrations it doesn't have yet; refuses a database from a newer version, or from before 0.14.0 |
 | `src/app.js` | Express: `/health`, `/mcp`, the private `/api` (login, board locks), static files |
 | `src/mcp.js` | The MCP server: token check, board scope, tools per access level, names instead of internal ids |
 | `public/` | The web UI: plain HTML/JS/CSS, ES modules, no build step |
@@ -33,7 +33,7 @@ Spec: [design.md](design.md). Plan and open items: [backlog.md](backlog.md). Cha
 | `scripts/` | `demo-seed.js`: made-up example boards for `npm run demo`; `screenshots.js`: retakes the docs' screenshots, in the light theme; `sketches.js`: draws the README's sketches |
 | `test/` | Tests of the core, the REST API, MCP and the demo seed (`npm test`) |
 | `e2e/` | Browser tests (Playwright, `npm run test:e2e`): journeys through the UI, each on its own server with a fresh copy of the test boards (`boards.js`, picked for variety and separate from the demo) |
-| `migrations/` | `012-baseline.sql` (the whole schema as of 0.13.0; earlier migrations are in the git history up to v0.13.0), then numbered changes. Never edit one that has shipped; add the next number |
+| `migrations/` | `013-baseline.sql` (the whole schema as of 0.14.0; earlier migrations are in the git history up to v0.15.0), then numbered changes from `014-`. Never edit one that has shipped; add the next number |
 | `docs/` | The user guide, MCP guide, this page, spec, backlog and changelogs; `screenshots/` (made-up demo data) |
 
 ## Data model

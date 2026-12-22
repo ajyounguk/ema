@@ -19,7 +19,7 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 
 - **Later (19 Dec): users and sharing** ([design.md](design.md) → Users and sharing): logins, each user owns
   boards, the owner shares and takes back, a receiver works the cards but can't change the board's settings or share it
-  on, and can leave it. The model is in place (migration 004) and the one user has a login (0.8.0); still to build:
+  on, and can leave it. The model is in place and the one user has a login (0.8.0); still to build:
   more users, the sharing UI and the per-user checks in the core.
 
 - **Later (18 Dec): email action.** A third automation next to webhook and instruction (card enters a stage → fixed

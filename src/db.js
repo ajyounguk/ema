@@ -5,22 +5,13 @@ import { fileURLToPath } from 'node:url';
 
 export const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations/', import.meta.url));
 
-// Numbered migrations: migrations/012-baseline.sql, 013-name.sql, … applied in order at start-up, each in its own
-// transaction, and recorded in schema_migration. The first file is the baseline: the whole schema at the time older
-// migrations were squashed into it (012, Ema 0.13.0). A new database runs everything from the baseline on; one that came
-// up through the squashed migrations is at the baseline already. A database from before the baseline, or with a
-// migration this code doesn't know, is refused.
+// Numbered migrations: 013-baseline.sql (the whole schema), then 014-some-name.sql and on. The ones a database doesn't
+// have yet are applied in order at start-up, each in its own transaction, and recorded in schema_migration.
 export function loadMigrations(dir = MIGRATIONS_DIR) {
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
-  if (!files.length) throw new Error(`no migrations in ${dir}`);
-  let first;
-  return files.map((name, i) => {
-    const m = /^(\d{3})-[a-z0-9-]+\.sql$/.exec(name);
-    if (!m) throw new Error(`migration file name "${name}" should look like 013-some-name.sql`);
-    const id = Number(m[1]);
-    first ??= id;
-    if (id !== first + i) throw new Error(`migrations must be numbered on from ${String(first).padStart(3, '0')} without gaps (found ${name})`);
-    return { id, name, sql: fs.readFileSync(path.join(dir, name), 'utf8') };
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().map((name) => {
+    const m = /^(\d{3})-/.exec(name);
+    if (!m) throw new Error(`migration file name "${name}" should look like 014-some-name.sql`);
+    return { id: Number(m[1]), name, sql: fs.readFileSync(path.join(dir, name), 'utf8') };
   });
 }
 
@@ -44,24 +35,15 @@ function migrate(db, migrations, file) {
     name       TEXT NOT NULL,
     applied_at TEXT NOT NULL
   )`);
-  const applied = db.prepare('SELECT id, name FROM schema_migration ORDER BY id').all();
+  const newest = db.prepare('SELECT max(id) FROM schema_migration').pluck().get() ?? 0;
   const baseline = migrations[0].id;
   const known = migrations.at(-1).id;
-  const newest = applied.at(-1)?.id ?? 0;
   if (newest > known) {
     throw new Error(`${file} was written by a newer version of Ema (migration ${newest}; this version knows ${known}). `
       + 'Run the newer version, or restore a backup from before the upgrade.');
   }
   if (newest && newest < baseline) {
-    throw new Error(`${file} is from an Ema older than 0.13.0 (migration ${newest}). Open it with Ema 0.13.0 first, which `
-      + `brings it to migration ${baseline}; this version starts there.`);
-  }
-  // Names are checked after the baseline only: a database that came up through the squashed migrations recorded
-  // their names, up to and including the baseline's number.
-  for (const a of applied) {
-    if (a.id <= baseline) continue;
-    const m = migrations.find((x) => x.id === a.id);
-    if (m.name !== a.name) throw new Error(`${file}: migration ${a.id} was applied as ${a.name} but this version has ${m.name}`);
+    throw new Error(`${file} is from an Ema older than 0.14.0 (migration ${newest}). Open it with Ema 0.15.0 first.`);
   }
   const record = db.prepare('INSERT INTO schema_migration (id, name, applied_at) VALUES (?, ?, ?)');
   const pending = migrations.filter((m) => m.id > newest);
