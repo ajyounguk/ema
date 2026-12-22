@@ -1,4 +1,4 @@
-// What every part of the core shares: the database and clock, the common statements, transactions, the activity log,
+// What every part of the core shares: the database and clock, the common statements, transactions, the history,
 // and reading a board and its stages, lanes and fields.
 import { invalid, notFound } from './rules.js';
 import { who } from './checks.js';
@@ -8,14 +8,14 @@ export function createContext({ db, now }) {
 
   // ---------- statements ----------
   const q = {
-    activity: db.prepare(`INSERT INTO activity (at, actor, user_id, board_id, card_id, action, detail)
+    history: db.prepare(`INSERT INTO history (at, actor, user_id, board_id, card_id, action, detail)
       VALUES (@at, @actor, @userId, @boardId, @cardId, @action, @detail)`),
     board: db.prepare('SELECT * FROM board WHERE id = ?'),
-    stages: db.prepare('SELECT id, name, position, done, colour FROM stage WHERE board_id = ? ORDER BY position, id'),
+    stages: db.prepare('SELECT id, name, position, finished, colour FROM stage WHERE board_id = ? ORDER BY position, id'),
     lanes: db.prepare('SELECT id, name, position FROM lane WHERE board_id = ? ORDER BY position, id'),
     fields: db.prepare('SELECT * FROM field WHERE board_id = ? ORDER BY position, id'),
     card: db.prepare('SELECT * FROM card WHERE id = ?'),
-    cardByExt: db.prepare('SELECT * FROM card WHERE board_id = ? AND external_id = ?'),
+    cardByClientId: db.prepare('SELECT * FROM card WHERE board_id = ? AND client_card_id = ?'),
     cell: db.prepare(`SELECT id, position FROM card WHERE board_id = @board AND stage_id = @stage AND lane_id = @lane
       AND archived_at IS NULL AND id != @except ORDER BY position, id`),
     touchBoard: db.prepare('UPDATE board SET updated_at = ? WHERE id = ?'),
@@ -24,14 +24,14 @@ export function createContext({ db, now }) {
 
   function log(actor, action, { boardId = null, cardId = null, detail = null } = {}) {
     const { client, userId } = who(actor);
-    q.activity.run({ at: ts(), actor: client, userId, boardId, cardId, action, detail: detail && JSON.stringify(detail) });
+    q.history.run({ at: ts(), actor: client, userId, boardId, cardId, action, detail: detail && JSON.stringify(detail) });
   }
 
-  // ---------- boards and their setup ----------
+  // ---------- boards and their settings ----------
   function fieldOut(f) {
     return {
       id: f.id, name: f.name, type: f.type, required: !!f.required, options: f.options ? JSON.parse(f.options) : null,
-      onFace: !!f.on_face, colourMode: f.colour_mode, fieldColour: f.field_colour ?? null, position: f.position, retired: !!f.retired_at,
+      onCard: !!f.on_card, colourMode: f.colour_mode, fieldColour: f.field_colour ?? null, position: f.position, retired: !!f.retired_at,
     };
   }
 
@@ -46,13 +46,13 @@ export function createContext({ db, now }) {
       id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.card_size,
       locked: b.password_hash != null, archived: !!b.archived_at,
       createdAt: b.created_at, updatedAt: b.updated_at,
-      stages: q.stages.all(b.id).map((x) => ({ ...x, done: !!x.done, colour: x.colour ?? null })), lanes: q.lanes.all(b.id), fields: q.fields.all(b.id).map(fieldOut),
+      stages: q.stages.all(b.id).map((x) => ({ ...x, finished: !!x.finished, colour: x.colour ?? null })), lanes: q.lanes.all(b.id), fields: q.fields.all(b.id).map(fieldOut),
     };
   }
-  // Every change to a board's setup goes in the activity log.
-  function configChanged(actor, boardId, change) {
+  // Every change to a board's settings goes in the history.
+  function settingsChanged(actor, boardId, change) {
     q.touchBoard.run(ts(), boardId);
-    log(actor, 'board.config', { boardId, detail: change });
+    log(actor, 'board.settings', { boardId, detail: change });
   }
   const tx = (fn) => db.transaction(fn);
 
@@ -86,5 +86,5 @@ export function createContext({ db, now }) {
     list.forEach((x, n) => set.run(n + 1, x.id));
   }
 
-  return { db, now, ts, q, tx, log, boardRow, boardOut, configChanged, item, reorder, renumber };
+  return { db, now, ts, q, tx, log, boardRow, boardOut, settingsChanged, item, reorder, renumber };
 }

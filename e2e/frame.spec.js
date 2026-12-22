@@ -14,7 +14,7 @@ test('switching boards from the menu, and the last one opens next time', async (
   await expect(card(page, 'UPS battery self-test failed')).toBeVisible();
 });
 
-test('a new board opens with its stages, the last one done', async ({ page, ema }) => {
+test('a new board opens with its stages, the last one finished', async ({ page, ema }) => {
   await ema.open('Tasks');
   await switchBoard(page);
   await page.getByRole('button', { name: 'New board' }).click();
@@ -22,7 +22,7 @@ test('a new board opens with its stages, the last one done', async ({ page, ema 
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTitle('Switch board')).toHaveText('Allotment');
   await expect(page.locator('.colhead .cname')).toHaveText(['To do', 'Doing', 'Done']);
-  await expect(page.locator('.colhead').last()).toHaveClass(/\bdone\b/);
+  await expect(page.locator('.colhead').last()).toHaveClass(/\bfinished\b/);
 });
 
 test('light / dark is remembered', async ({ page, ema }) => {

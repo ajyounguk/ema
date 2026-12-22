@@ -132,8 +132,7 @@ Open <http://localhost:3000> in your browser and log in with:
 - **Login name:** `demo`
 - **Password:** `password`
 
-There are five made-up boards to play with, including the trip above. One of them, **Presents**, is locked to show how
-board passwords work: it opens with `password` too.
+There are five made-up boards to play with, including the trip above.
 
 Move things around, change the settings, break something: it's only example data. Press Ctrl+C in the terminal to stop
 it.
@@ -155,7 +154,7 @@ Images are built by GitHub Actions on each version tag and published to GitHub C
 ideally with its digest; there is no `latest` tag.
 
 ```sh
-docker run -d --name ema -p 3000:3000 -v ema-data:/data ghcr.io/ajyounguk/ema:0.13.0
+docker run -d --name ema -p 3000:3000 -v ema-data:/data ghcr.io/ajyounguk/ema:0.14.0
 ```
 
 Or with Compose:
@@ -163,7 +162,7 @@ Or with Compose:
 ```yaml
 services:
   ema:
-    image: ghcr.io/ajyounguk/ema:0.13.0
+    image: ghcr.io/ajyounguk/ema:0.14.0
     ports:
       - "3000:3000"
     volumes:
@@ -197,7 +196,7 @@ Settings (environment): `PORT` (default 3000), `DATA_DIR` (default `./data`; `/d
 - **Backups:** the database is one SQLite file in `/data`. The WAL is folded back into it when the container stops, so
   a copy of a stopped container's `/data` is complete.
 - **Upgrades:** back up `/data`, then pull the new pinned tag. Migrations run on start, and an upgrade keeps every
-  board and card. A database from before 0.8.0 has to be opened by 0.8.0 first. Ema refuses a database from a newer
+  board and card. A database from before 0.13.0 has to be opened by 0.13.0 first. Ema refuses a database from a newer
   version.
 - **Health:** `/health` returns `{"ok":true,"version":…}` and backs the image's healthcheck.
 
@@ -221,14 +220,14 @@ flowchart LR
   browser[Browser UI] -->|REST /api, private, login| core
   clients[MCP clients: AI assistants and scripts] -->|MCP /mcp, token| core
   core[Core: rules, validation, actor on every call] --> db[(SQLite)]
-  core --> log[Activity log]
+  core --> log[History]
   core --> auto[Automations: webhook, instruction, planned]
   core --> sse[Live updates, planned] --> browser
 ```
 
 One container serves the web UI, the REST API (private to the UI) and the MCP server. Both front doors are thin
 adapters over one core. Every core call names its actor (the client, `ui` or an MCP token's name, and the user), and
-that ends up in the activity log. The REST API checks the login session and board unlocks; MCP checks the token.
+that ends up in the history. The REST API checks the login session and board unlocks; MCP checks the token.
 
 ## More
 

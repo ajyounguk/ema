@@ -2,7 +2,7 @@
 import { invalid, DEFAULT_STAGES, DEFAULT_LANE } from './rules.js';
 import { who, checkActor, text, cardSize, names, stageColour, checkFieldDef, isSelect, nextColour } from './checks.js';
 
-export function boardsApi({ db, ts, tx, log, boardRow, boardOut, configChanged }) {
+export function boardsApi({ db, ts, tx, log, boardRow, boardOut, settingsChanged }) {
   return {
     listBoards(actor, { archived = false } = {}) {
       checkActor(actor);
@@ -26,7 +26,7 @@ export function boardsApi({ db, ts, tx, log, boardRow, boardOut, configChanged }
       const stageInput = input.stages ?? DEFAULT_STAGES;
       if (!Array.isArray(stageInput)) throw invalid('Stages must be a list of names');
       const stages = names(stageInput.map((x) => (x && typeof x === 'object' ? x.name : x)), 'Stages', { min: 1 });
-      const doneStages = stageInput.map((x) => (x && typeof x === 'object' && x.done ? 1 : 0));
+      const finishedStages = stageInput.map((x) => (x && typeof x === 'object' && x.finished ? 1 : 0));
       const stageColours = stageInput.map((x) => (x && typeof x === 'object' ? stageColour(x.colour) : null));
       const given = names(input.lanes ?? [], 'Lanes');
       const lanes = given.length ? given : [DEFAULT_LANE]; // every board has a lane
@@ -37,20 +37,20 @@ export function boardsApi({ db, ts, tx, log, boardRow, boardOut, configChanged }
         const position = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM board').get().p;
         const boardId = Number(db.prepare(`INSERT INTO board (name, purpose, rules, card_size, owner_id, position, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(name, purpose, rules, size, who(actor).userId, position, at, at).lastInsertRowid);
-        const st = db.prepare('INSERT INTO stage (board_id, name, position, done, colour) VALUES (?, ?, ?, ?, ?)');
-        stages.forEach((n, i) => st.run(boardId, n, i + 1, doneStages[i], stageColours[i]));
+        const st = db.prepare('INSERT INTO stage (board_id, name, position, finished, colour) VALUES (?, ?, ?, ?, ?)');
+        stages.forEach((n, i) => st.run(boardId, n, i + 1, finishedStages[i], stageColours[i]));
         const ln = db.prepare('INSERT INTO lane (board_id, name, position) VALUES (?, ?, ?)');
         lanes.forEach((n, i) => ln.run(boardId, n, i + 1));
-        const fld = db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_face, colour_mode, field_colour, position)
-          VALUES (@board, @name, @type, @required, @options, @on_face, @colour_mode, @field_colour, @position)`);
+        const fld = db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_card, colour_mode, field_colour, position)
+          VALUES (@board, @name, @type, @required, @options, @on_card, @colour_mode, @field_colour, @position)`);
         const used = fields.filter((f) => f.field_colour != null).map((f) => f.field_colour);
         fields.forEach((f, i) => {
           const fc = f.field_colour ?? (isSelect(f) ? nextColour(used) : null);
           if (f.field_colour == null && fc != null) used.push(fc);
-          fld.run({ board: boardId, required: 0, options: null, on_face: 0, colour_mode: 'none', ...f, field_colour: fc, position: i + 1 });
+          fld.run({ board: boardId, required: 0, options: null, on_card: 0, colour_mode: 'none', ...f, field_colour: fc, position: i + 1 });
         });
         log(actor, 'board.created', { boardId, detail: { name, stages, lanes } });
-        configChanged(actor, boardId, { change: 'created' });
+        settingsChanged(actor, boardId, { change: 'created' });
         return boardId;
       })();
       return boardOut(newId);
@@ -70,7 +70,7 @@ export function boardsApi({ db, ts, tx, log, boardRow, boardOut, configChanged }
         for (const k of changed) db.prepare(`UPDATE board SET ${k} = ? WHERE id = ?`).run(set[k], b.id);
         // The old purpose and rules are kept in the log: long text that's hard to write again.
         const was = Object.fromEntries(changed.filter((k) => ['purpose', 'rules'].includes(k) && b[k]).map((k) => [k, b[k]]));
-        configChanged(actor, b.id, { change: 'board.updated', changed: changed.map((k) => k.replace('_', ' ')), ...(Object.keys(was).length ? { was } : {}) });
+        settingsChanged(actor, b.id, { change: 'board.updated', changed: changed.map((k) => k.replace('_', ' ')), ...(Object.keys(was).length ? { was } : {}) });
       })();
       return boardOut(b.id);
     },

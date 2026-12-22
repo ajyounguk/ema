@@ -1,7 +1,7 @@
--- 009-baseline: the whole schema as of Ema 0.8.0, in one file (20 Dec 2026). Migrations 001–009 were squashed into it;
--- they are in the git history up to v0.8.0. A new database runs this file only. A database that came up through the
--- old migrations is already at 009 and has the same schema. One from before 0.8.0 must be opened by 0.8.0 first.
--- Ids are never reused (AUTOINCREMENT) where something outside the row can point at them: the activity log and setup
+-- 012-baseline: the whole schema as of Ema 0.13.0, in one file (22 Dec 2026). Migrations 009–012 were squashed into it;
+-- they are in the git history up to v0.13.0. A new database starts with this file. A database that came up through the
+-- old migrations is already at 012 and has the same schema. One from before 0.13.0 must be opened by 0.13.0 first.
+-- Ids are never reused (AUTOINCREMENT) where something outside the row can point at them: the activity log and old setup
 -- snapshots keep ids after a delete.
 
 CREATE TABLE user (
@@ -26,8 +26,6 @@ CREATE TABLE board (
   updated_at    TEXT NOT NULL,
   owner_id      INTEGER NOT NULL DEFAULT 1 REFERENCES user(id),
   card_size     TEXT NOT NULL DEFAULT 'small' CHECK (card_size IN ('small', 'medium', 'large')),
-  stage_label   TEXT NOT NULL DEFAULT '', -- the board's own word for its stages, e.g. Watch status
-  lane_label    TEXT NOT NULL DEFAULT '', -- and for its lanes, e.g. Who for
   password_hash TEXT                      -- optional board password (scrypt); not part of the setup
 );
 CREATE INDEX board_owner ON board(owner_id, position);
@@ -38,11 +36,12 @@ CREATE TABLE stage (
   board_id INTEGER NOT NULL REFERENCES board(id) ON DELETE CASCADE,
   name     TEXT NOT NULL,
   position INTEGER NOT NULL,
-  done     INTEGER NOT NULL DEFAULT 0 -- finishes a card (Done, Watched, Won't fix)
+  done     INTEGER NOT NULL DEFAULT 0, -- finishes a card (Done, Watched, Won't fix)
+  colour   INTEGER                     -- 1-6 from the palette, or NULL for none (checked by the core)
 );
 CREATE INDEX stage_board ON stage(board_id, position);
 
--- A lane is a group or kind of card; shown as bands across. None on a plain board.
+-- A lane is a group or kind of card; shown as bands across. At least one per board.
 CREATE TABLE lane (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
   board_id INTEGER NOT NULL REFERENCES board(id) ON DELETE CASCADE,
@@ -59,9 +58,10 @@ CREATE TABLE field (
   required   INTEGER NOT NULL DEFAULT 0,
   options    TEXT,                       -- JSON array, select and multiselect only
   on_face    INTEGER NOT NULL DEFAULT 0, -- shown on the card face
-  colour     INTEGER NOT NULL DEFAULT 0, -- select and multiselect: each option a colour on the card face
   position   INTEGER NOT NULL,
-  retired_at TEXT                        -- retired: hidden, values kept, can be brought back
+  retired_at TEXT,                       -- retired: hidden, values kept, can be brought back
+  colour_mode  TEXT NOT NULL DEFAULT 'none', -- select and multiselect chips: none, option, field (checked by the core)
+  field_colour INTEGER                   -- 1-6, select and multiselect only: the chips' colour in mode field
 );
 CREATE INDEX field_board ON field(board_id, position);
 
@@ -69,7 +69,7 @@ CREATE TABLE card (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   board_id    INTEGER NOT NULL REFERENCES board(id) ON DELETE CASCADE,
   stage_id    INTEGER NOT NULL REFERENCES stage(id),
-  lane_id     INTEGER REFERENCES lane(id), -- NULL on a board without lanes
+  lane_id     INTEGER NOT NULL REFERENCES lane(id),
   position    REAL NOT NULL,
   title       TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
@@ -93,7 +93,7 @@ CREATE TABLE comment (
 );
 CREATE INDEX comment_card ON comment(card_id, created_at);
 
--- Every setup change is a version, for history and rollback.
+-- Old setup versions, from when a setup could be rolled back. Not written since 0.12.
 CREATE TABLE board_config (
   board_id INTEGER NOT NULL REFERENCES board(id) ON DELETE CASCADE,
   version  INTEGER NOT NULL,

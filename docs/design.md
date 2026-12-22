@@ -19,17 +19,17 @@ MCP client, or fire instructions for one, and none is designed around MCP as the
 ## Principles
 
 **The boards are dumb.** Ema stores and shows; it doesn't think. Boards, stages, lanes, cards, fields, comments, an
-activity log, and each board's purpose and rules as plain text. The only things it *does* are mechanical: fire a
+history, and each board's purpose and rules as plain text. The only things it *does* are mechanical: fire a
 webhook when a card enters a stage, and hand stored instructions to whoever asks.
 
 **The intelligence lives outside**, in the MCP clients that call Ema over MCP: assistant sessions, scheduled agents,
 monitoring jobs. Deciding what to recommend, de-duplicating findings, closing a finding when it clears, reminding
 about due dates, asking for a rating after a film is watched: all MCP client work. Ema gives them what they need: the
-board's rules, an external id per card, create-or-update by that id, and an activity log to see what changed.
+board's rules, a client's own id per card, create-or-update by that id, and a history to see what changed.
 
 **Ema doesn't care who calls or when.** Interactive or scheduled is the calling project's concern. A card moved by
 dragging it, by an assistant, by a scheduled job or by a script is treated the same: the same automations fire and the
-activity log names the actor.
+history names the actor.
 
 These are reviewed over time; until then a feature that needs Ema to make a judgement belongs outside it.
 
@@ -43,7 +43,7 @@ These are reviewed over time; until then a feature that needs Ema to make a judg
 | Users | **App login** (one user, *arr-style; 20 Dec 2026, for an open-source release) plus an **optional password per board** | See Login and passwords. **Several users and sharing later** (see Users and sharing): the model is in place, with one default user for now |
 | Stack | Node + Express, SQLite (`better-sqlite3`), MCP TypeScript SDK (`@modelcontextprotocol/sdk`), plain HTML/JS/CSS frontend, no build step | JS throughout; small container, easy to hack on |
 | Data | One SQLite file in the `/data` volume; WAL checkpointed on stop | A stopped-container copy is consistent. Backups are the host's job (its container-data backup) |
-| Schema | **Numbered migrations** from a **baseline**: `migrations/009-baseline.sql` is the whole schema as of 0.8.0 (migrations 001–009 squashed into it on 20 Dec 2026, when the data model was baselined); later changes are `010-…` and on, applied in order at start-up and recorded in the DB. A database newer than the code is refused; one older than 0.8.0 must be opened by 0.8.0 first | Real data from the baseline on: every later release keeps it, never edits a shipped migration, and upgrades in place |
+| Schema | **Numbered migrations** from a **baseline**: `migrations/012-baseline.sql` is the whole schema as of 0.13.0 (baselined 20 Dec 2026, squashed again up to 012 on 22 Dec); later changes are `013-…` and on, applied in order at start-up and recorded in the DB. A database newer than the code is refused; one older than 0.13.0 must be opened by 0.13.0 first | Real data from the baseline on: every later release keeps it, never edits a shipped migration, and upgrades in place |
 | Repo | Public GitHub repo, code only | See Public repo |
 | Image | GitHub Action builds to GHCR on a version tag | Repeatable, roll back by changing the tag |
 | Deploy | Pinned tag + digest, bumped by hand. Never `:latest` | Updates are deliberate |
@@ -58,13 +58,13 @@ flowchart LR
   browser[Browser UI] -->|REST /api, private to the UI| core
   clients[MCP clients] -->|MCP /mcp, token| core
   core[Core] --> db[(SQLite)]
-  core --> log[Activity log]
+  core --> log[History]
   core --> auto[Automations: webhook, instruction]
   core --> live[Live events, SSE] --> boards[Open boards]
 ```
 
 - **One core, two thin front doors.** Every rule lives in the core: validation, version checks, field retire/delete,
-  activity logging, firing automations, live events. The REST API (for the UI) and the MCP server are adapters over it
+  the history, firing automations, live events. The REST API (for the UI) and the MCP server are adapters over it
   with no logic of their own.
 - **Every core call carries an actor**: the client (`ui`, or the name of the MCP token) and the user (the logged-in
   user, or the token's user). From the first milestone, before MCP exists, so nothing changes shape when it arrives.
@@ -84,13 +84,13 @@ flowchart LR
     Suggested → Watched). Shown as columns, left to right;
   - a **lane** is a **group or kind** of card that it mostly keeps (Film / TV, Warnings / Info). Shown as bands across.
   
-  The test for a board's setup: if a card changes it often, it's a stage; if rarely, a lane; if it's only a label to
+  The test for a board's settings: if a card changes it often, it's a stage; if rarely, a lane; if it's only a label to
   read or filter on, a select field.
 - **Stages**: add, rename, reorder, remove. At least one. Removing a stage that still has cards asks where they go. A
-  stage can be marked **done** (Done, Watched, Won't fix): shown like any other stage, and it tells MCP clients which stages finish a card.
+  stage can be marked **finished** (Done, Watched, Won't fix; called `done` before 0.14): shown like any other stage, and it tells MCP clients where work ends.
   A stage can have a **colour** (0.10.0, migration 011): none (the default) or one of the six palette colours, shown as
   its title in that colour, a bar of it across the top, a faint wash behind its heading and a fainter one behind its
-  cards, in every lane (uncoloured stages get a grey bar). Part of the setup, in `get_board` and exports (`colour`, left out when none) and set with `add_/update_stage` (`colour`
+  cards, in every lane (uncoloured stages get a grey bar). Part of the settings, in `get_board` and exports (`colour`, left out when none) and set with `add_/update_stage` (`colour`
   1-6 or `"none"`).
 - **Lanes**: one or several (0.11.0, migration 012: every board has at least one; until then a board could have
   none, which turned out confusing: adding the first lane pulled every card into it). A new board gets one called
@@ -102,38 +102,38 @@ flowchart LR
   could rename them ("Status", "Kind"), which put a second word for the same thing on screen; the stage and lane names
   already say what they are, and the purpose and rules say the rest.
 - **Fields**: the board's ticket type. One kind of ticket per board; a field list per board rather than shared ticket
-  types (a board can be exported as a template to reuse its setup).
+  types (a board can be exported as a template to reuse its settings).
 - **Card size** (19 Dec 2026, migration 006): small, medium or large, for everyone who opens the board
   (since 0.9.2 a viewer can switch **View: Cards | List**, List being one line per card, in the board header: per board, in that browser). Small is the
   compact look (a 40px thumbnail beside the title); medium has a 72px thumbnail and wider stages (at least 280px);
-  large puts the image across the top of the card (a poster wall) with stages of at least 320px. Part of the setup,
+  large puts the image across the top of the card (a poster wall) with stages of at least 320px. Part of the settings,
   and exported with it.
 - **Automations**, **password**: see below (Login and passwords).
 - Archive a board (hidden, kept) or delete it (UI only; asks for the user's login password,
   checked on the server, wrong guesses slowed).
-- **No versions or rollback of a board's setup** (dropped 21 Dec 2026, for 0.12). Every edit used to save a snapshot to
-  roll back to: far too fine-grained, and it couldn't bring back card values that a setup change had cleared. Undo is a
+- **No versions or rollback of a board's settings** (dropped 21 Dec 2026, for 0.12). Every edit used to save a snapshot to
+  roll back to: far too fine-grained, and it couldn't bring back card values that a settings change had cleared. Undo is a
   backup's job: an MCP client saves an `export_board` before a change that loses data or a rework of the board, not
-  before every small edit (the server's instructions and the tools that lose data say so); a person downloads one. Setup changes are still logged with who made them (**Backup & history** in settings), with the old
+  before every small edit (the server's instructions and the tools that lose data say so); a person downloads one. Settings changes are still logged with who made them (**Backup & history** in settings), with the old
   text when the purpose or rules change. The `board_config` table stays, unused, so an upgrade deletes nothing.
 - Stages, lanes and fields can be named by id or by name in calls (names are case-insensitive), so MCP clients needn't
   look ids up first.
 
 ### Fields
 
-- Types: text, long text (Markdown), number, date, select (fixed options), multi-select / tags, URL, image, checkbox,
+- Types: text, long text (Markdown), number, date, select (fixed options), multi-select / tags, link, image, checkbox,
   checklist.
   Each field: name, type, required or not, options (selects), shown on the card face or only in the card detail.
 - **Long text on the card face** (20 Dec 2026): a paragraph under the chips, Markdown dropped, cut to 2 / 3 / 4 lines
   for small / medium / large cards, with the whole text on hover (e.g. a film's synopsis).
 - **Image** (19 Dec 2026, migration 005): a picture's web address (http/https), e.g. a film poster. On the card face
-  the first image field with a value is a portrait thumbnail (its size follows the board's card size); the card panel shows a preview.
+  the first image field with a value is a portrait thumbnail (its size follows the board's card size); an open card shows the whole picture.
   Ema stores the address only, never the file; the browser loads it directly, with no referrer. Getting the address
   (e.g. from a film database) is the MCP client's job.
 - **Checklist** (20 Dec 2026, migration 007): a list of items to tick, each with its text (up to 300 characters) and
   done or not; up to 100 items. Stored on the card as `[{text, done}]`; an MCP client may send a plain string for an item
-  not done. On the card face it shows done/total (e.g. ☑ 2/5). In the card panel ticking an item saves it straight
-  away; adding, editing, reordering and removing items are saved with the card. Over MCP the whole list is sent
+  not done. On the card face it shows done/total (e.g. ☑ 2/5). On an open card ticking an item saves it straight
+  away; adding, editing, reordering and removing items are done in the card's form. Over MCP the whole list is sent
   (ticking one = sending it back changed, with the card's version), so there are no per-item tools or ids.
 - **Chip colours** (20 Dec 2026; switch in migration 008, modes in 010): a select or multi-select field has a colour
   mode for its chips on the card face. **None** (grey, the default); **per option** (each option a palette colour by
@@ -144,8 +144,7 @@ flowchart LR
   field on the board has, round again past 6. Other field types have no colour: they show their name on the face.
   The lead select (stripe, see Web UI) follows its mode too: the field's colour, a colour per option, or none (a
   plain stripe and label). Before 0.9 it was always per option, so migration 010 sets today's lead selects to per
-  option. Part of the setup. The `colour` true/false of 0.7-0.8 is
-  still accepted (true = per option).
+  option. Part of the settings.
 - **Changing fields on a board with cards** (same rules as the targets in Tickweek): rename freely (fields have a stable
   internal id); delete = **retire** first (hidden, values kept, can be brought back), then delete a retired field
   (asks; values gone); a field's **type is fixed once created** (retire it and add a new one). Over MCP, deleting a
@@ -158,13 +157,14 @@ flowchart LR
 
 - Title (always), description (Markdown), the board's fields.
 - Stage, lane, position in its cell (drag to reorder; new cards go to the top).
-- **External id** (optional, unique per board): an MCP client's own key, one it can work out again without storing a
-  mapping (an IMDb id, a finding id), so not a random GUID. Set by the MCP client; a card made in the UI has none unless
-  typed in. Creating a card with an external id that exists updates that card instead, so MCP clients can re-send without
+- **MCP client's id for a card** (`client_card_id`, called external id before 0.14; optional, unique per board): an MCP client's own key, one it can work out again without storing a
+  mapping (an IMDb id, a finding id), so not a random GUID. Set by the MCP client; a card made in the UI has none,
+  and the UI only shows it (22 Dec 2026: changing one by hand could make the client's next re-send a duplicate); a client can add
+  one to a hand-made card with `update_card`. Creating a card with one that exists updates that card instead, so MCP clients can re-send without
   duplicates. **An archived card stays archived** when its id is re-sent (20 Dec 2026): it is updated, the reply says
   `archived: true`, and a given stage or lane is not applied; restoring it is the MCP client's call (a returning finding
-  should come back, a film already put away shouldn't). Matching cards that have no external id (e.g. by title) is
-  the MCP client's job too. Never shown on the card face (since 0.9.3; it's for MCP clients), only in the card panel; the filter still matches it.
+  should come back, a film already put away shouldn't). Matching cards that have none (e.g. by title) is
+  the MCP client's job too. Never shown on the card face (since 0.9.3; it's for MCP clients), only under an open card's history; the filter still matches it.
 - **Version**: goes up on every change. A change made from an older version is refused ("this card changed since you
   opened it, reload"), for the UI and MCP alike, so nobody overwrites anybody.
 - Comments, created / updated times, archived flag. Links and image addresses only, no attachments or uploads.
@@ -177,27 +177,27 @@ flowchart LR
   Archiving is done by hand (a card, or "archive cards in this stage older than N days" as a button) or by an MCP client
   over MCP. Ema never archives by itself.
 
-### Activity log
+### History
 
-Every change is logged with its actor: card created, edited, moved (from → to), commented, archived; board config
+Every change is logged with its actor: card created, edited, moved (from → to), commented, archived; board settings
 changed; automation fired (with its result). MCP clients ask "what changed since X".
 
 ## Export
 
 A board as one JSON document (19 Dec 2026): over MCP (`export_board`, read access) and as a download in board
-settings (with cards, or the setup only as a template).
+settings (with cards, or the settings only as a template).
 
 - `format: "ema-board"`, `formatVersion` (the export's own, independent of the database schema; changes only when
   the export's shape does), `emaVersion`, `exportedAt`.
-- `board`: name, purpose, rules, card size, stages (with done), lanes, fields
-  (type, options, required, onFace, colourMode, fieldColour, retired). `formatVersion` 3 since 0.9 (colour modes; 2,
+- `board`: name, purpose, rules, card size, stages (with finished), lanes, fields
+  (type, options, required, onCard, colourMode, fieldColour, retired). `formatVersion` 4 since 0.14 (one name for each idea: `clientCardId`, `finished`, `onCard`, type `link`; 3, 0.9: colour modes; 2,
   since 0.8, had stages and lanes and a `colour` switch; 1 had columns and rows).
-- `cards` (unless the setup only): every card, archived ones flagged, in board order (stage, lane, position;
-  archived last): id, title, stage, lane, description, fields **by name**, external id, created / updated / archived
+- `cards` (unless the settings only): every card, archived ones flagged, in board order (stage, lane, position;
+  archived last): id, title, stage, lane, description, fields **by name**, the client's own id, created / updated / archived
   times, comments. A retired field that shares a live field's name is exported as `Name (retired)`.
-- Not in it: the activity log, card versions, tokens, the board password, image files (only their
+- Not in it: the history, card versions, tokens, the board password, image files (only their
   addresses).
-- **Import** comes later (backlog), designed against real exports: cards matched on external id.
+- **Import** comes later (backlog), designed against real exports: cards matched on the client's own id.
 
 ## Login and passwords
 
@@ -210,7 +210,7 @@ with its limits stated in the README.
   use; logout in the header. Every REST route except login and `/health` needs a session.
 - **Board passwords**, inside the login: any board can have one, set and cleared in the UI only (never over MCP).
   Entering it unlocks that board for the session (idle timeout); a locked board shows only its name, with a lock, in
-  the board list, and every REST route touching it (cards, settings, export, activity) is refused until unlocked.
+  the board list, and every REST route touching it (cards, settings, export, history) is refused until unlocked.
   Changing the password ends its unlocks.
 - Passwords are stored as salted `scrypt` hashes (`node:crypto`). Wrong guesses are slowed (a delay each, a pause
   after 5). Unlocks live in memory: a restart locks the boards again.
@@ -235,11 +235,11 @@ The model is in place and the default user has a login (0.8); more users and sha
 - **Still to build:** more users (adding them, each with a login); a sharing UI; the core taking the calling user and checking it (a member
   gets the card tools only; a token never sees more than its user's boards, owned or shared, within its own scope);
   board lists per user (the owner's order is `board.position`, a member's is in `board_member`); board names resolved
-  within what the caller can see; the activity actor as user plus client (e.g. a user via the `films` token), with a
+  within what the caller can see; the history's actor as user plus client (e.g. a user via the `films` token), with a
   migration giving the existing log to the default user.
 - Board passwords stay alongside logins: they lock a board inside a logged-in browser.
 - **In place since 0.8 (migration 009):** the app login for the default user, sessions, and the user next to the
-  client on every change (`user_id` on `activity`, `comment`, `board_config`; the actor stays the client: `ui` or a
+  client on every change (`user_id` on `history`, `comment`, `board_config`; the actor stays the client: `ui` or a
   token's name).
 
 ## MCP tokens
@@ -249,10 +249,10 @@ The model is in place and the default user has a login (0.8); more users and sha
   ready `.mcp.json` snippet; Ema stores its SHA-256 and the last 4 characters as a hint. One live token per name; a
   revoked name can be reused (same MCP client, new secret).
 - Each token is **scoped**: which boards (every board, or a list) and an access level: **read** (boards, cards,
-  activity), **write** (also cards: add, edit, move, comment, archive, delete) or **config** (also boards: create,
+  history), **write** (also cards: add, edit, move, comment, archive, delete) or **settings** (also boards: create,
   change, archive, stages, lanes, fields). A token only gets the tools its level allows, and
-  boards outside its list answer "not found". A board created by a list-scoped config token joins its list.
-- The activity log names the token, so it shows which MCP client did what. "Last used" is noted at most once a minute.
+  boards outside its list answer "not found". A board created by a list-scoped settings token joins its list.
+- The history names the token, so it shows which MCP client did what. "Last used" is noted at most once a minute.
 - Ids are never reused (`AUTOINCREMENT`, migration 002), so a deleted board's id can't pass its history, or a token's
   scope, to a new board.
 
@@ -263,7 +263,7 @@ entering it. Whoever moved the card, the same automations fire.
 
 | Action | What happens |
 |---|---|
-| **Webhook** | `POST` the event as JSON (`event`, board, card with its fields, `from`, `to`, actor, time) to a URL from the board config, e.g. a home-automation webhook that notifies a phone. One attempt, 5 s timeout, result in the activity log. No retries, no templating |
+| **Webhook** | `POST` the event as JSON (`event`, board, card with its fields, `from`, `to`, actor, time) to a URL from the board's settings, e.g. a home-automation webhook that notifies a phone. One attempt, 5 s timeout, result in the activity log. No retries, no templating |
 | **Instruction** | Stored text for the MCP clients, e.g. "moved to Watched: ask for a rating and a one-line verdict". Ema records a pending instruction against the card; MCP lists pending instructions (also with `get_board` / `list_cards`) until an MCP client acknowledges one with a note. An MCP client acknowledges only what it actually did; which MCP client can do what is up to the MCP clients |
 
 Later (backlog): email as a third action; card housekeeping (completed dates, recurring tasks, moves); no date
@@ -277,16 +277,18 @@ within a second. Together with card versions, nothing is silently overwritten.
 ## MCP server (`/mcp`, Streamable HTTP, token in `Authorization: Bearer …`)
 
 Stateless (a fresh server per request, JSON responses, POST only), so nothing to resume or expire. The server's
-instructions tell the MCP client to read `get_board` (purpose and rules) before writing, to use external ids, and to send
-card versions, explain stages (states) and lanes (groups), and say an archived card stays archived when its external
-id is re-sent; they end with the token's own name, access and boards. Boards are named by id or name; stages, lanes
+instructions tell the MCP client to read `get_board` (purpose and rules) before writing, to give cards their own ids, and to send
+card versions, explain stages (states) and lanes (groups), and say an archived card stays archived when its
+`client_card_id` is re-sent; they end with the token's own name, access and boards. Boards are named by id or name; stages, lanes
 and fields too; card fields are read and written **by name** (Ema stores them by field id).
 
 | Access | Tools |
 |---|---|
-| read | `list_boards` (purpose, counts), `get_board` (purpose, rules, stages with done flags and counts, lanes, fields), `list_cards` (stage, lane, text, updated since, archived; paged), `get_card` (with comments and recent activity), `get_activity` (per board or across its boards, since a time), `export_board` (above) |
-| write | `create_card` (with an external id already on the board: updates, and moves if a stage or lane is given, unless archived), `update_card` (needs the version), `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (needs `confirm: true`) |
-| config | `create_board`, `update_board` (name, purpose, rules, card size), `archive_board`, `restore_board`, `add_/update_/remove_stage`, `add_/update_/remove_lane`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`) |
+| read | `list_boards` (purpose, counts), `get_board` (purpose, rules, stages with finished flags and counts, lanes, fields), `list_cards` (stage, lane, text, updated since, archived; paged), `get_card` (with comments and recent history), `get_history` (per board or across its boards, since a time), `export_board` (above) |
+| write | `create_card` (with a `client_card_id` already on the board: updates, and moves if a stage or lane is given, unless archived), `update_card` (needs the version), `move_card`, `comment_card`, `archive_card`, `restore_card`, `delete_card` (needs `confirm: true`) |
+| settings | `create_board`, `update_board` (name, purpose, rules, card size), `archive_board`, `restore_board`, `add_/update_/remove_stage`, `add_/update_/remove_lane`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`) |
+
+A parameter a tool doesn't have is refused, not ignored (0.14), so a client still using an old name finds out at once.
 
 Not over MCP: tokens, the login, board passwords, deleting a board. Tokens bypass the login and board passwords. Still to come: `list_instructions` / `ack_instruction` (with
 automations, M3) and `import_board` (backlog).
@@ -298,8 +300,10 @@ automations, M3) and `import_board` (backlog).
   as a new card (every field, required ones marked; made on Save, nothing on cancel); filter on the board.
 - Switching boards: the board title is a dropdown listing the boards (locked ones with a lock), plus New board and
   Archived boards. No board tabs or sidebar.
-- Card detail: a side panel with stage and lane pickers, fields, description, comments, activity (actor on each line)
-  and any pending instruction.
+- Card detail: a side panel. **A card opens to be read** (22 Dec 2026; picked from two mockups, over clicking any part to edit
+  it: an Edit button is more deliberate): picture, filled-in fields, formatted text, comments, any pending instruction, and
+  history (actor on each line) folded away with the client's id. Stage, lane, ticks and comments work there and save
+  straight away. **Edit** turns the card into a form where everything, stage and lane included, waits for Save.
 - **Settings** (22 Dec 2026; picked from three mockups: a plain list, over a sidebar that folds and expands, and tabs): one place for a board's and the app's,
   opened by the cog. A list of pages on the left, one open at a time, each with its own address (`#/b/3/settings/fields`,
   `#/settings/tokens`). On a phone the list is a screen of its own. A board picker at the top of the list, so nobody has to go to a
@@ -317,7 +321,7 @@ automations, M3) and `import_board` (backlog).
   **each stage is a panel** (20 Dec 2026, after Jira's board): its title row and its cards share one tint, rounded
   top and bottom, with a faint outline round it, a line under the title where the cards start, and a gap between
   stages, so it's plain which cards are in which stage; a panel runs to the foot of the board even when empty (an empty
-  done stage, or an empty stage in a lane without the add button, says "No cards"); done stages have a quieter tint;
+  finished stage, or an empty stage in a lane without the add button, says "No cards"); finished stages have a quieter tint;
   the panel lights up as a drop target while dragging. Alternating shades per stage were tried on the demo and dropped
   (20 Dec): with the outlines they added nothing. Every count (stage and lane) is the same grey pill. Cards with a 1px border,
   square-ish corners and a 3px colour stripe on the left (the card's lane on a board with two lanes or more, otherwise a select
@@ -339,7 +343,7 @@ Shapes only. The real boards are set up after the first deploy, in the UI or ove
 |---|---|---|---|---|
 | Films & TV to watch | Suggested → Want to watch → Watching → Watched · Not for us | none | kind (Film / TV), year, where to watch, recommended by, why, rating, verdict | Watched → instruction: ask for a rating and a verdict |
 | Tasks | To do → This week → Doing → Done | none | area, due, effort (S / M / L), notes | none |
-| Monitoring findings | New → Looking at it → Waiting → Resolved · Won't fix | Warnings · Info · Recommendations | source, area, finding id (= external id), report link, first seen, last seen, times seen | none |
+| Monitoring findings | New → Looking at it → Waiting → Resolved · Won't fix | Warnings · Info · Recommendations | source, area, finding id (= the client's own id), report link, first seen, last seen, times seen | none |
 
 ## Build plan
 

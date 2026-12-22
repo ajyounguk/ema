@@ -12,10 +12,10 @@ function setup() {
     stages: ['New', 'Looking', 'Done'],
     lanes: ['Warnings', 'Info'],
     fields: [
-      { name: 'Area', type: 'select', options: ['Storage', 'Network'], onFace: true, required: true },
+      { name: 'Area', type: 'select', options: ['Storage', 'Network'], onCard: true, required: true },
       { name: 'Times seen', type: 'number' },
       { name: 'First seen', type: 'date' },
-      { name: 'Report', type: 'url' },
+      { name: 'Report', type: 'link' },
       { name: 'Tags', type: 'multiselect', options: ['a', 'b'] },
       { name: 'Checked', type: 'checkbox' },
     ],
@@ -64,20 +64,20 @@ test('updates need the current version; a stale one is a conflict', () => {
   assert.equal(v2.version, 2);
   assert.throws(() => core.updateCard('ci-agent', c.id, { version: 1, title: 'C' }), (e) => e.code === 'conflict' && e.current === 2);
   assert.throws(() => core.updateCard('ui', c.id, { version: 2, fields: { Area: null } }), /Area is required/);
-  const log = core.getCard('ui', c.id).activity;
+  const log = core.getCard('ui', c.id).history;
   assert.deepEqual(log[0].detail.changed, ['title', 'Times seen']);
 });
 
-test('an existing external id updates that card instead of adding one', () => {
+test('an existing client card id updates that card instead of adding one', () => {
   const { core, board, col } = setup();
-  const first = core.createCard('monitoring', board.id, { title: 'Disk 4 sectors', externalId: 'STO-1', fields: { Area: 'Storage', 'Times seen': 1 } });
-  const again = core.createCard('monitoring', board.id, { title: 'Disk 4 sectors', externalId: 'STO-1', fields: { 'Times seen': 2 }, stage: 'Looking' });
+  const first = core.createCard('monitoring', board.id, { title: 'Disk 4 sectors', clientCardId: 'STO-1', fields: { Area: 'Storage', 'Times seen': 1 } });
+  const again = core.createCard('monitoring', board.id, { title: 'Disk 4 sectors', clientCardId: 'STO-1', fields: { 'Times seen': 2 }, stage: 'Looking' });
   assert.equal(again.id, first.id);
   assert.equal(again.upserted, true);
   assert.equal(again.stageId, col.Looking);
   assert.equal(core.listCards('ui', board.id).total, 1);
   const other = core.createCard('ui', board.id, { title: 'Other', fields: { Area: 'Storage' } });
-  assert.throws(() => core.updateCard('ui', other.id, { version: 1, externalId: 'STO-1' }), (e) => e.code === 'conflict');
+  assert.throws(() => core.updateCard('ui', other.id, { version: 1, clientCardId: 'STO-1' }), (e) => e.code === 'conflict');
 });
 
 test('moving places the card at a slot and logs from → to', () => {
@@ -91,7 +91,7 @@ test('moving places the card at a slot and logs from → to', () => {
   assert.deepEqual(titles(core, board.id, col.Looking, row.Info), ['X', 'A', 'B', 'C']);
   core.moveCard('ui', x.id, { index: 99 });
   assert.deepEqual(titles(core, board.id, col.Looking, row.Info), ['A', 'B', 'C', 'X']);
-  const moved = core.getCard('ui', x.id).activity.find((a) => a.action === 'card.moved');
+  const moved = core.getCard('ui', x.id).history.find((a) => a.action === 'card.moved');
   assert.deepEqual(moved.detail.from, { stage: 'New', lane: 'Warnings' });
   assert.deepEqual(moved.detail.to, { stage: 'Looking', lane: 'Info' });
   assert.throws(() => core.moveCard('ui', x.id, { version: 1, index: 0 }), (e) => e.code === 'conflict');
@@ -137,7 +137,7 @@ test('comments are kept with their actor; delete needs confirm', () => {
   assert.throws(() => core.deleteCard('ui', c.id), /confirm/);
   core.deleteCard('ui', c.id, { confirm: true });
   assert.throws(() => core.getCard('ui', c.id), (e) => e.code === 'not_found');
-  assert.equal(core.getActivity('ui', { boardId: board.id })[0].action, 'card.deleted');
+  assert.equal(core.getHistory('ui', { boardId: board.id })[0].action, 'card.deleted');
 });
 
 test('the board view gives each cell its first cards and its total', () => {

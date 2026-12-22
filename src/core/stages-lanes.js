@@ -2,17 +2,17 @@
 import { CoreError, invalid } from './rules.js';
 import { checkActor, text, stageColour } from './checks.js';
 
-export function stagesLanesApi({ db, q, tx, boardRow, boardOut, configChanged, item, reorder, renumber }) {
+export function stagesLanesApi({ db, q, tx, boardRow, boardOut, settingsChanged, item, reorder, renumber }) {
   // Per kind (also its table's name): `rows` lists a board's, `columns` are its own columns for a new one, `edits` its
   // own changes as [column, value, what the log says], and `only` says why a board's last one can't go.
   const KINDS = {
-    // The states a card moves through, left to right. At least one per board; "done" ones finish a card.
+    // The states a card moves through, left to right. At least one per board; "finished" ones are where work ends.
     stage: {
       rows: q.stages,
-      columns: ({ done, colour }) => ({ done: done ? 1 : 0, colour: stageColour(colour) }),
-      edits(stage, { done, colour }) {
+      columns: ({ finished, colour }) => ({ finished: finished ? 1 : 0, colour: stageColour(colour) }),
+      edits(stage, { finished, colour }) {
         const out = [];
-        if (done !== undefined && (done ? 1 : 0) !== stage.done) out.push(['done', done ? 1 : 0, done ? 'marked done' : 'not done']);
+        if (finished !== undefined && (finished ? 1 : 0) !== stage.finished) out.push(['finished', finished ? 1 : 0, finished ? 'marked finished' : 'not finished']);
         if (colour !== undefined) {
           const c = stageColour(colour);
           if (c !== (stage.colour ?? null)) out.push(['colour', c, c ? `colour ${c}` : 'no colour']);
@@ -48,7 +48,7 @@ export function stagesLanesApi({ db, q, tx, boardRow, boardOut, configChanged, i
       const cols = Object.keys(row);
       const newId = Number(db.prepare(`INSERT INTO ${kind} (${cols.join(', ')}) VALUES (${cols.map((c) => `@${c}`).join(', ')})`).run(row).lastInsertRowid);
       reorder(kind, b.id, newId, input.position ?? KINDS[kind].rows.all(b.id).length);
-      configChanged(actor, b.id, { change: `${kind}.added`, name });
+      settingsChanged(actor, b.id, { change: `${kind}.added`, name });
     })();
     return boardOut(b.id);
   }
@@ -67,7 +67,7 @@ export function stagesLanesApi({ db, q, tx, boardRow, boardOut, configChanged, i
       }
       if (input.position !== undefined) { reorder(kind, b.id, it.id, input.position); what.push('moved'); }
       for (const [col, value, label] of KINDS[kind].edits(it, input)) { set(col, value); what.push(label); }
-      if (what.length) configChanged(actor, b.id, { change: `${kind}.updated`, name: it.name, what });
+      if (what.length) settingsChanged(actor, b.id, { change: `${kind}.updated`, name: it.name, what });
     })();
     return boardOut(b.id);
   }
@@ -89,7 +89,7 @@ export function stagesLanesApi({ db, q, tx, boardRow, boardOut, configChanged, i
       if (target) db.prepare(`UPDATE card SET ${kind}_id = ? WHERE ${kind}_id = ?`).run(target.id, it.id);
       db.prepare(`DELETE FROM ${kind} WHERE id = ?`).run(it.id);
       renumber(kind, b.id);
-      configChanged(actor, b.id, { change: `${kind}.removed`, name: it.name, cards, movedTo: target?.name ?? null });
+      settingsChanged(actor, b.id, { change: `${kind}.removed`, name: it.name, cards, movedTo: target?.name ?? null });
     })();
     return boardOut(b.id);
   }

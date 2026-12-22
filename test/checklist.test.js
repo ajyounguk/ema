@@ -5,7 +5,7 @@ import { createCore } from '../src/core.js';
 
 function setup() {
   const core = createCore({ db: openDb(':memory:') });
-  const b = core.createBoard('ui', { name: 'Tasks', fields: [{ name: 'Steps', type: 'checklist', onFace: true }] });
+  const b = core.createBoard('ui', { name: 'Tasks', fields: [{ name: 'Steps', type: 'checklist', onCard: true }] });
   return { core, b, steps: b.fields[0].id };
 }
 
@@ -38,6 +38,6 @@ test('checklist values are in the export by field name', () => {
   const { core, b } = setup();
   core.createCard('ui', b.id, { title: 'Paint the shed', fields: { Steps: ['First coat'] } });
   const out = core.exportBoard('ui', b.id);
-  assert.deepEqual(out.board.fields[0], { name: 'Steps', type: 'checklist', onFace: true });
+  assert.deepEqual(out.board.fields[0], { name: 'Steps', type: 'checklist', onCard: true });
   assert.deepEqual(out.cards[0].fields, { Steps: [{ text: 'First coat', done: false }] });
 });

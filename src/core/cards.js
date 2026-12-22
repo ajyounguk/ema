@@ -29,7 +29,7 @@ export function cardsApi({ db, now, ts, q, tx, log, boardRow, boardOut, item }) 
   function cardOut(c, extra = {}) {
     return {
       id: c.id, boardId: c.board_id, stageId: c.stage_id, laneId: c.lane_id, position: c.position,
-      title: c.title, description: c.description, fields: JSON.parse(c.fields), externalId: c.external_id,
+      title: c.title, description: c.description, fields: JSON.parse(c.fields), clientCardId: c.client_card_id,
       version: c.version, archived: !!c.archived_at, createdAt: c.created_at, updatedAt: c.updated_at,
       comments: c.n_comments ?? q.commentCount.get(c.id).n, ...extra,
     };
@@ -111,7 +111,7 @@ export function cardsApi({ db, now, ts, q, tx, log, boardRow, boardOut, item }) 
       const p = { board: b.id };
       if (stage != null) { where.push('stage_id = @stage'); p.stage = item('stage', b.id, stage).id; }
       if (lane != null) { where.push('lane_id = @lane'); p.lane = item('lane', b.id, lane).id; }
-      if (search) { where.push("(title LIKE @s ESCAPE '\\' OR description LIKE @s ESCAPE '\\' OR external_id LIKE @s ESCAPE '\\')"); p.s = `%${String(search).replace(/[\\%_]/g, '\\$&')}%`; }
+      if (search) { where.push("(title LIKE @s ESCAPE '\\' OR description LIKE @s ESCAPE '\\' OR client_card_id LIKE @s ESCAPE '\\')"); p.s = `%${String(search).replace(/[\\%_]/g, '\\$&')}%`; }
       if (updatedSince) { where.push('updated_at > @since'); p.since = String(updatedSince); }
       const w = where.join(' AND ');
       limit = Math.min(Math.max(Number(limit) || PAGE, 1), 200);
@@ -128,23 +128,23 @@ export function cardsApi({ db, now, ts, q, tx, log, boardRow, boardOut, item }) 
       const c = cardRow(cardId);
       return cardOut(c, {
         commentList: db.prepare('SELECT id, actor, user_id AS userId, body, created_at AS at FROM comment WHERE card_id = ? ORDER BY id').all(c.id),
-        activity: db.prepare(`SELECT id, at, actor, user_id AS userId, action, detail FROM activity WHERE card_id = ? ORDER BY id DESC LIMIT 50`)
+        history: db.prepare(`SELECT id, at, actor, user_id AS userId, action, detail FROM history WHERE card_id = ? ORDER BY id DESC LIMIT 50`)
           .all(c.id).map((a) => ({ ...a, detail: a.detail ? JSON.parse(a.detail) : null })),
       });
     },
 
-    // With an external id that's already on the board, this updates that card instead (no version needed), so
+    // With a client's card id that's already on the board, this updates that card instead (no version needed), so
     // clients can re-send without making duplicates. An archived card stays archived (the reply says so): restoring
     // it is the client's call.
     createCard(actor, boardId, input = {}) {
       checkActor(actor);
       const b = boardRow(boardId);
       if (b.archived_at) throw invalid('this board is archived');
-      const externalId = input.externalId == null || input.externalId === '' ? null : text(String(input.externalId), 'External id', { max: 200 });
-      if (externalId) {
-        const existing = q.cardByExt.get(b.id, externalId);
+      const clientCardId = input.clientCardId == null || input.clientCardId === '' ? null : text(String(input.clientCardId), "MCP client's id", { max: 200 });
+      if (clientCardId) {
+        const existing = q.cardByClientId.get(b.id, clientCardId);
         if (existing) {
-          const updated = api.updateCard(actor, existing.id, { ...input, externalId: undefined, version: existing.version, _upsert: true });
+          const updated = api.updateCard(actor, existing.id, { ...input, clientCardId: undefined, version: existing.version, _upsert: true });
           const placed = (input.stage != null || input.lane != null) && !existing.archived_at
             ? api.moveCard(actor, existing.id, { stage: input.stage, lane: input.lane }) : updated;
           return { ...placed, upserted: true };
@@ -158,8 +158,8 @@ export function cardsApi({ db, now, ts, q, tx, log, boardRow, boardOut, item }) 
         const at = ts();
         const position = positionAt(b.id, stage.id, lane.id, input.index ?? 0);
         const cardId = Number(db.prepare(`INSERT INTO card (board_id, stage_id, lane_id, position, title, description, fields,
-            external_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-          .run(b.id, stage.id, lane.id, position, title, description, JSON.stringify(fields), externalId, at, at).lastInsertRowid);
+            client_card_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(b.id, stage.id, lane.id, position, title, description, JSON.stringify(fields), clientCardId, at, at).lastInsertRowid);
         log(actor, 'card.created', { boardId: b.id, cardId, detail: { title, stage: stage.name, lane: lane.name } });
         return cardId;
       })();
@@ -174,24 +174,24 @@ export function cardsApi({ db, now, ts, q, tx, log, boardRow, boardOut, item }) 
       const changed = [];
       if (input.title !== undefined) set.title = text(input.title, 'Title', { required: true, max: 300 });
       if (input.description !== undefined) set.description = text(input.description, 'Description', { max: 50000 });
-      if (input.externalId !== undefined) {
-        set.external_id = input.externalId == null || input.externalId === '' ? null : text(String(input.externalId), 'External id', { max: 200 });
-        if (set.external_id) {
-          const other = q.cardByExt.get(c.board_id, set.external_id);
-          if (other && other.id !== c.id) throw new CoreError('conflict', `card ${other.id} already has external id ${set.external_id}`);
+      if (input.clientCardId !== undefined) {
+        set.client_card_id = input.clientCardId == null || input.clientCardId === '' ? null : text(String(input.clientCardId), "MCP client's id", { max: 200 });
+        if (set.client_card_id) {
+          const other = q.cardByClientId.get(c.board_id, set.client_card_id);
+          if (other && other.id !== c.id) throw new CoreError('conflict', `card ${other.id} already has the client card id ${set.client_card_id}`);
         }
       }
-      for (const k of Object.keys(set)) if (set[k] !== c[k]) changed.push(k === 'external_id' ? 'external id' : k);
+      for (const k of Object.keys(set)) if (set[k] !== c[k]) changed.push(k === 'client_card_id' ? "MCP client's id" : k);
       const merged = mergeFields(c.board_id, JSON.parse(c.fields), input.fields, { creating: false });
       changed.push(...merged.changed);
       if (!changed.length) return cardOut(c);
       tx(() => {
-        db.prepare(`UPDATE card SET title = @title, description = @description, external_id = @external_id, fields = @fields,
+        db.prepare(`UPDATE card SET title = @title, description = @description, client_card_id = @client_card_id, fields = @fields,
           version = version + 1, updated_at = @at WHERE id = @id`).run({
-          title: c.title, description: c.description, external_id: c.external_id, ...set,
+          title: c.title, description: c.description, client_card_id: c.client_card_id, ...set,
           fields: JSON.stringify(merged.fields), at: ts(), id: c.id,
         });
-        log(actor, 'card.updated', { boardId: c.board_id, cardId: c.id, detail: { title: set.title ?? c.title, changed, ...(input._upsert ? { by: 'external id' } : {}) } });
+        log(actor, 'card.updated', { boardId: c.board_id, cardId: c.id, detail: { title: set.title ?? c.title, changed, ...(input._upsert ? { by: 're-sent' } : {}) } });
       })();
       return cardOut(q.card.get(c.id));
     },

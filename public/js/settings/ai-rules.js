@@ -12,14 +12,14 @@ export async function renderAiRules(main, { b, redraw }) {
     'Rules are guidance. Ema doesn’t enforce them: what an assistant can do is set by its token.')}
       <div class="actions"><button class="btn primary">Save</button></div></form>`)}
     ${panel('Finished stages', 'Tick the stages where work ends, so an assistant can tell which cards are finished. It doesn’t change how the board looks.',
-    `<div class="ticks">${b.stages.map((x) => `<label class="check"><input type="checkbox" value="${x.id}"${x.done ? ' checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>`)}
-    ${panel('Who has access', 'The tokens that can reach this board. Read can look, Write can also change cards, and Config can also change the board’s settings.',
+    `<div class="ticks">${b.stages.map((x) => `<label class="check"><input type="checkbox" value="${x.id}"${x.finished ? ' checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>`)}
+    ${panel('Who has access', 'The tokens that can reach this board. Read can look, Write can also change cards, and Settings can also change the board’s settings.',
     `<ul class="items tokens">${tokenRows(tokens) || '<li class="muted">None: no assistant or script can reach this board.</li>'}</ul>
       <div class="actions"><a class="btn" href="${settingsHash(null, 'tokens')}">Manage tokens</a></div>`)}`;
   saveForm($('#rules-form', main), (f) => api('PATCH', `boards/${b.id}`, { rules: f.rules.value }), redraw);
   // Saved at once, without redrawing: that would lose rules being written.
   $('.ticks', main).onchange = async (e) => {
     const box = e.target;
-    try { await api('PATCH', `boards/${b.id}/stages/${box.value}`, { done: box.checked }); } catch (err) { box.checked = !box.checked; fail(err); }
+    try { await api('PATCH', `boards/${b.id}/stages/${box.value}`, { finished: box.checked }); } catch (err) { box.checked = !box.checked; fail(err); }
   };
 }

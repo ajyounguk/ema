@@ -171,7 +171,7 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .clitems li:hover .iconbtn, .clitems li:focus-within .iconbtn { opacity: 1; }
 .meta.alldone b { color: var(--muted); }
 .imgfield { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.dimg { max-width: 160px; max-height: 240px; border-radius: var(--r); background: var(--chip-bg); }
+.dimg { max-width: 160px; max-height: 120px; border-radius: var(--r); background: var(--chip-bg); }
 .dimg:not([src]), .dimg[src=""] { display: none; }
 .chip { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--chip-bg); color: var(--chip-fg); font-size: 11.5px; font-weight: 500; }
 .chip.tint { background: color-mix(in srgb, var(--chip) 16%, transparent); color: var(--chip); }
@@ -195,26 +195,54 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .dtitle { font-size: 18px; font-weight: 700; border: 1px solid transparent; background: none; padding: 4px 6px; margin: 6px -7px 8px; border-radius: var(--r); width: calc(100% + 14px); resize: none; line-height: 1.3; min-height: 0; overflow: hidden; }
 .dtitle:hover { border-color: var(--line); }
 .dtitle:focus { outline: none; border-color: var(--accent); background: var(--bg); }
-.dplace { display: flex; gap: 12px; flex-wrap: wrap; }
-.dplace label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
-.dplace .select { width: auto; min-width: 140px; font-size: 13.5px; }
+/* the card, opened to be read */
+.ctitle { margin: 4px 0 10px; font-size: 20px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+/* stage and lane: pills, each with its picker laid over it unseen, so one click opens the list */
+.places { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.pill { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px 8px 4px 10px; border-radius: 6px; font-size: 13px; font-weight: 600;
+  background: color-mix(in srgb, var(--pc, var(--c7)) 14%, transparent); color: var(--pc, var(--text)); }
+.pill.lane { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--text); }
+.pill:hover { background: color-mix(in srgb, var(--pc, var(--c7)) 24%, transparent); }
+.pill > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill > svg { flex: none; color: var(--muted); }
+.pill select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.pill select option { background: var(--surface); color: var(--text); }
+.pill:has(select:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pill:has(select:disabled) { pointer-events: none; } .pill:has(select:disabled) > svg { display: none; }
+.cpic { display: block; max-width: 100%; max-height: 270px; margin: 0 0 14px; border-radius: 6px; background: var(--chip-bg); }
+.vals { display: grid; grid-template-columns: minmax(84px, max-content) minmax(0, 1fr); gap: 7px 16px; margin: 0; font-size: 13.5px; }
+.vals dt { color: var(--muted); }
+.vals dd { margin: 0; overflow-wrap: anywhere; }
+.vals .check input { margin-left: 0; }
+.vals .chip, .ms .chip { padding: 1px 8px; font-size: 12.5px; }
+.drawer .md { font-size: 14px; line-height: 1.5; }
+.ticklines { list-style: none; margin: 0; padding: 0; font-size: 13.5px; }
+.ticklines label { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
+.ticklines input { flex: none; margin: 2px 0 0; width: 15px; height: 15px; }
+.ticklines span { min-width: 0; }
+.ticklines .done { color: var(--muted); text-decoration: line-through; }
+.drawer [name=comment] { min-height: 34px; }
+.more { margin-top: 20px; padding-top: 10px; border-top: 1px solid var(--line); }
+.more summary { color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.more .list { margin-top: 6px; }
+/* the card as a form */
 .dfields { display: grid; grid-template-columns: minmax(90px, max-content) minmax(0, 1fr); gap: 8px 14px; margin: 16px 0 4px; align-items: center; }
 .dfields > label { color: var(--muted); }
-.dfields .req::after, .dlabel.req::after { content: " *"; color: var(--danger); }
+.dfields .req::after, .drawer h4 .req::after, .dlabel.req::after { content: " *"; color: var(--danger); }
 .dlabel { display: block; color: var(--muted); font-size: 12.5px; margin: 4px 0 2px; }
 .dlabel.missing { color: var(--danger); font-weight: 600; }
 .dlabel + .dtitle { margin-top: 0; }
-.dfields > label.missing { color: var(--danger); font-weight: 600; }
+.dfields > label.missing, .drawer h4 .missing { color: var(--danger); font-weight: 600; }
 .dtitle.missing { box-shadow: inset 0 -2px 0 var(--danger); }
 .ms { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .drawer h4 { margin: 18px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
-.drawer h4 .btn { text-transform: none; letter-spacing: 0; margin-left: auto; }
+.drawer h4 .n { font-weight: 400; letter-spacing: 0; }
 .md { overflow-wrap: anywhere; }
 .md p { margin: 0 0 8px; } .md ul { margin: 0 0 8px; padding-left: 20px; } .md code { background: var(--chip-bg); padding: 0 4px; border-radius: 3px; }
 .list { list-style: none; margin: 0; padding: 0; }
 .comments li { margin-bottom: 10px; }
 .comments p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.activity li { font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.historylines li { font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .when { color: var(--muted); font-size: 12px; margin-right: 4px; }
 .actor { font-weight: 600; }
 .actor.token { font-family: var(--mono); font-size: 11.5px; padding: 0 5px; border-radius: 4px; background: var(--chip-bg); color: var(--chip-fg); font-weight: 500; }
@@ -356,7 +384,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .dfields > label { margin-top: 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .drawer { animation: slidein .18s ease; }
+  .drawer:not(.still) { animation: slidein .18s ease; } /* not when it's only redrawn */
   @keyframes slidein { from { transform: translateX(30px); opacity: .6; } }
 }
 

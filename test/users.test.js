@@ -23,8 +23,8 @@ test('users: one default user owns every board and token; shares go with their b
   core.deleteBoard('ui', b.id, { confirm: true });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM board_member').get().n, 0);
 
-  // A card's activity is read through its own index, not by scanning the log.
-  const plan = db.prepare('EXPLAIN QUERY PLAN SELECT id FROM activity WHERE card_id = ? ORDER BY id DESC LIMIT 50').all(1);
-  assert.match(plan.map((p) => p.detail).join(' '), /activity_card/);
+  // A card's history is read through its own index, not by scanning the log.
+  const plan = db.prepare('EXPLAIN QUERY PLAN SELECT id FROM history WHERE card_id = ? ORDER BY id DESC LIMIT 50').all(1);
+  assert.match(plan.map((p) => p.detail).join(' '), /history_card/);
   closeDb(db);
 });
