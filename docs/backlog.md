@@ -25,8 +25,8 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   are copied between files.
 
 - **3. Then (UI, 20 Dec): board settings get a sidebar**, with `pages.js` split into a module per section. The settings page is one long scroll (board, labels, stages, lanes,
-  fields, password, history, archive/delete) and is getting hard to find your way round. Andrew likes the BirdNET-Go
-  settings design (his screenshots, open and folded: `docs/local/references/`): a collapsible left sidebar (`«` folds
+  fields, password, history, archive/delete) and is getting hard to find your way round. Modelled on the BirdNET-Go
+  settings design (screenshots, open and folded: `docs/local/references/`): a collapsible left sidebar (`«` folds
   it to a narrow rail of icons only, active one on a tinted square, `»` opens it again), groups that expand, Settings
   opening into one entry per section, each with a line icon (General, Interface, Audio… there), a thin guide line down
   the open group, the open group outlined in the accent colour, the version at the foot. One section shown at a time.
