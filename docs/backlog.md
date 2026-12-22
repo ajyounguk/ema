@@ -9,24 +9,22 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   also set `colour_mode` / `field_colour` (0.9.0) and stage colours (0.10.0); from 0.11 there are no stage/lane labels
   (film-tv set the lane label "Kind") and every board has a lane; from 0.12 no `rollback_board` or `get_board_history`.
 
-- **Refactor order (22 Dec):** 1. split `src/core.js` (done), then merge the stage and lane
-  code; 2. browser tests; 3. split `public/js/app.js`; 4. the settings
-  sidebar, splitting `pages.js` as part of it. The browser tests come before any UI split, as nothing else runs the
-  UI. Left alone: `src/mcp.js` (look again if M3 adds many tools), `src/app.js`, `card.js`, `auth.js`, `tokens.js`.
+- **Refactor order (22 Dec):** 1. browser tests; 2. split `public/js/app.js`; 3. the settings sidebar, splitting
+  `pages.js` as part of it. The browser tests come before any UI split, as nothing else runs the UI. Left alone:
+  `src/mcp.js` (look again if M3 adds many tools), `src/app.js`, `card.js`, `auth.js`, `tokens.js`. (The server side,
+  `src/core.js` into `src/core/`, is done.)
 
-- **1. Next: one shared implementation for stages and lanes** in `src/core/stages-lanes.js`: their add / update / remove
-  are near copies. Its own commit. (The split of `src/core.js` into `src/core/` is done, 22 Dec.)
-- **2. Then, own branch (20 Dec): browser tests** (Playwright, a dev dependency; Chromium download locally and in CI).
+- **1. Next, own branch (20 Dec): browser tests** (Playwright, a dev dependency; Chromium download locally and in CI).
   Today's UI bugs (lead select ignoring its colour, Grey doing nothing on it, quick add always failing on a board with
   a required field) passed all the core/REST/MCP tests because nothing runs the browser. Start with a few journeys
   on the demo seed: log in; add a card on a board with a required field (new-card panel); set a field's colour and
   check the chip; the lead-select stripe; add a lane.
-- **3. Then, own branch (22 Dec): split `public/js/app.js`**, no behaviour change: state, router, page frame, board view
+- **2. Then, own branch (22 Dec): split `public/js/app.js`**, no behaviour change: state, router, page frame, board view
   and drag and drop in their own modules, so imports go one way (today `card.js`, `pages.js` and `tokens.js` import from
   `app.js` while it imports them, directly or through `auth.js`). Share the `$` helper and the palette constants, which
   are copied between files.
 
-- **4. Then (UI, 20 Dec): board settings get a sidebar**, with `pages.js` split into a module per section. The settings page is one long scroll (board, labels, stages, lanes,
+- **3. Then (UI, 20 Dec): board settings get a sidebar**, with `pages.js` split into a module per section. The settings page is one long scroll (board, labels, stages, lanes,
   fields, password, history, archive/delete) and is getting hard to find your way round. Andrew likes the BirdNET-Go
   settings design (his screenshots, open and folded: `docs/local/references/`): a collapsible left sidebar (`«` folds
   it to a narrow rail of icons only, active one on a tinted square, `»` opens it again), groups that expand, Settings
