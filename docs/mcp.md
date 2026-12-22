@@ -1,7 +1,7 @@
 # Connecting an AI assistant (MCP)
 
 Optional: Ema is a complete board without it. This page is for letting an AI assistant or a script read and work your
-boards over MCP. For what that's good for, see the [README](../README.md#an-optional-extra-your-ai-assistant-on-the-board);
+boards over MCP. For what that's good for, see the [README](../README.md#bring-your-ai-assistant-if-you-like);
 for using the boards yourself, the [user guide](guide.md).
 
 - [Connect](#connect)
