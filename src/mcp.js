@@ -18,8 +18,8 @@ create_card with an client_card_id that is already on the board updates that car
 stays archived (the reply says archived: true): call restore_card if it should come back. update_card needs the card's
 version as you last read it; if someone changed it since, the call is refused: read the card again and retry. Stages
 marked finished are where work ends. Archive rather than delete. There is
-no undo. Save a backup first (export_board with cards, written to a file; if you can't write files, ask the user to
-download one from the board's settings) before a change that loses data (deleting a field or cards, dropping or merging
+no undo. Save a backup first (export_board with cards, written to a file; if you can't write files, ask the user
+to press Back up now in Ema's settings, Backup & restore) before a change that loses data (deleting a field or cards, dropping or merging
 select options, removing a stage or lane that holds cards) and before reworking a board (several settings changes in one
 go). Small changes, such as a rename, a colour or a new field, don't need one. Ema stores and shows; judgement (what to add, when to close
 something, whether a card should come back) is yours.`;

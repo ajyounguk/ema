@@ -2,23 +2,23 @@
 // An uncaught error in the page fails the test, even if everything it looked at was right.
 import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openDb, closeDb } from '../src/db.js';
-import { createCore } from '../src/core.js';
-import { createApp } from '../src/app.js';
+import { openEma } from '../src/ema.js';
 import { LOGIN, PICTURES } from './seed.js';
 
 export { expect, LOGIN };
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
 
 export const test = base.extend({
-  ema: async ({ page }, use, testInfo) => {
+  seeded: [true, { option: true }], // false: a new Ema, with no boards and no login
+  ema: async ({ page, seeded }, use, testInfo) => {
     const dir = testInfo.outputPath('data');
     fs.mkdirSync(dir, { recursive: true });
-    fs.copyFileSync(path.join(process.env.EMA_E2E_SEED, 'ema.db'), path.join(dir, 'ema.db'));
-    const db = openDb(path.join(dir, 'ema.db'));
-    const server = createApp({ core: createCore({ db }) }).listen(0, '127.0.0.1');
+    if (seeded) fs.copyFileSync(path.join(process.env.EMA_E2E_SEED, 'ema.db'), path.join(dir, 'ema.db'));
+    const running = openEma({ dataDir: dir });
+    const server = http.createServer(running.handler).listen(0, '127.0.0.1');
     await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
     const url = `http://127.0.0.1:${server.address().port}`;
 
@@ -39,7 +39,7 @@ export const test = base.extend({
 
     server.closeAllConnections();
     await new Promise((resolve) => { server.close(resolve); });
-    closeDb(db);
+    running.close();
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     expect(errors, 'uncaught errors in the page').toEqual([]);
   },

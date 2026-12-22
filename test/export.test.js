@@ -5,7 +5,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { openDb } from '../src/db.js';
 import { createCore, EXPORT_VERSION } from '../src/core.js';
 import { version } from '../src/app.js';
-import { serve } from './web.js';
+import { serve, LOGIN } from './web.js';
 
 const PHOTO = 'https://images.example.com/trips/tram-28.jpg';
 
@@ -92,24 +92,37 @@ test('export: the setup by name, and every card in board order with comments, ar
   assert.deepEqual(withLanes.cards.filter((x) => !x.archived && x.stage === 'Ideas').map((x) => [x.title, x.lane]), [['Guesthouse in Alfama', 'Kids'], ['Tram 28 ride', 'Us']]);
 });
 
-test('export over REST (a download) and MCP (read access, own boards only)', async () => {
+test('exporting everything over REST: every board, locked and archived ones too, for the login password', async () => {
+  const core = createCore({ db: openDb(':memory:') });
+  const { b } = tripsBoard(core);
+  const locked = core.createBoard('ui', { name: 'Presents' });
+  core.createCard('ui', locked.id, { title: 'Made-up gift' });
+  core.setBoardPassword('ui', locked.id, 'sleigh');
+  core.archiveBoard('ui', core.createBoard('ui', { name: 'Old jobs' }).id);
+  core.createToken('ui', { name: 'helper', access: 'read' });
+  const web = await serve(core);
+  try {
+    assert.equal((await web.call('POST', '/api/export', {})).status, 403);
+    assert.equal((await web.call('POST', '/api/export', { password: LOGIN.password }, { as: {} })).status, 401);
+    const res = await web.call('POST', '/api/export', { password: LOGIN.password });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-disposition'), /^attachment; filename="ema-export-\d{4}-\d{2}-\d{2}\.json"$/);
+    assert.deepEqual(Object.keys(res.body), ['format', 'formatVersion', 'emaVersion', 'exportedAt', 'boards']);
+    assert.equal(res.body.emaVersion, version);
+    assert.deepEqual(res.body.boards.map((x) => [x.board.name, x.cards.length, x.board.archived]), [['Trips & days out', 4, undefined], ['Presents', 1, undefined], ['Old jobs', 0, true]]);
+    const one = core.exportBoard('ui', b.id);
+    assert.deepEqual(res.body.boards[0], JSON.parse(JSON.stringify({ board: one.board, cards: one.cards, counts: one.counts })));
+    assert.doesNotMatch(JSON.stringify(res.body), /scrypt|password|helper/i, 'no passwords or tokens');
+  } finally { web.close(); }
+});
+
+test('export over MCP (read access, own boards only)', async () => {
   const core = createCore({ db: openDb(':memory:') });
   const { b } = tripsBoard(core);
   const other = core.createBoard('ui', { name: 'Tasks' });
   const web = await serve(core);
   const { base } = web;
   try {
-    let res = await web.call('GET', `/api/boards/${b.id}/export`);
-    assert.equal(res.status, 200);
-    assert.match(res.headers.get('content-disposition'), /^attachment; filename="ema-trips-days-out-\d{4}-\d{2}-\d{2}\.json"$/);
-    const body = res.body;
-    assert.deepEqual(Object.keys(body).slice(0, 3), ['format', 'formatVersion', 'emaVersion']);
-    assert.equal(body.emaVersion, version);
-    assert.equal(body.cards.length, 4);
-    res = await web.call('GET', `/api/boards/${b.id}/export?cards=0`);
-    assert.match(res.headers.get('content-disposition'), /-settings-/);
-    assert.equal(res.body.cards, undefined);
-
     const t = core.createToken('ui', { name: 'trips-reader', access: 'read', boards: [b.id] });
     const client = new Client({ name: 'test', version: '1.0.0' });
     await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${t.secret}` } } }));

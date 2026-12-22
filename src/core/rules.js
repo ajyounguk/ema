@@ -17,6 +17,7 @@ export const FIELD_TYPES = ['text', 'longtext', 'number', 'date', 'select', 'mul
 export const CARD_SIZES = ['small', 'medium', 'large']; // board-wide: how big cards and their thumbnails are
 export const CHECKLIST_MAX = 100;
 export const EXPORT_FORMAT = 'ema-board';
+export const EXPORT_ALL_FORMAT = 'ema-boards'; // every board in one document, each in the same shape
 export const EXPORT_VERSION = 4; // the export's own format version, independent of the database schema (2: stages and lanes; 3: colour modes; 4: clientCardId, finished, onCard, link)
 export const COLOUR_MODES = ['none', 'option', 'field']; // a select field's chips: grey, a colour per option, or the field's one colour
 export const PALETTE = 6; // a field's colours, 1-6 (--c1 … --c6 in the UI); --c7 is grey, which is colour mode none

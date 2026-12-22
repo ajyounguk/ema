@@ -1,12 +1,12 @@
-// Export: a board as a JSON document.
-import { EXPORT_FORMAT, EXPORT_VERSION } from './rules.js';
+// Export: a board, or all of them, as a JSON document.
+import { EXPORT_FORMAT, EXPORT_ALL_FORMAT, EXPORT_VERSION } from './rules.js';
 import { checkActor } from './checks.js';
 
-// An export with the app version that wrote it, next to the format version (for the reader; not checked on import).
+// An export with the app version that wrote it, next to the format version (for the reader).
 export const withVersion = (out, emaVersion) => ({ format: out.format, formatVersion: out.formatVersion, emaVersion, ...out });
 
 export function exportApi({ db, ts, boardOut }) {
-  return {
+  const api = {
     // A board as a JSON document that stands on its own, apart from the database: its settings and, unless cards is
     // false, every card (archived ones too, flagged) with its comments, in board order. Stages, lanes and fields are
     // named, not given by id. formatVersion changes only when this shape does, not with the database schema. Not
@@ -66,5 +66,15 @@ export function exportApi({ db, ts, boardOut }) {
       out.counts = { cards: rows.filter((c) => !c.archived_at).length, archived: rows.filter((c) => c.archived_at).length };
       return out;
     },
+
+    // Every board, archived ones last, each as exportBoard gives it: { board, cards, counts }.
+    exportAll(actor) {
+      const ids = db.prepare('SELECT id FROM board ORDER BY archived_at IS NOT NULL, position, id').pluck().all();
+      return {
+        format: EXPORT_ALL_FORMAT, formatVersion: EXPORT_VERSION, exportedAt: ts(),
+        boards: ids.map((id) => { const { board, cards, counts } = api.exportBoard(actor, id); return { board, cards, counts }; }),
+      };
+    },
   };
+  return api;
 }

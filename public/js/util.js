@@ -2,16 +2,36 @@
 
 // A call that finds the session gone (401) tells the app, which shows the login page.
 export async function api(method, url, body) {
-  const res = await fetch(`api/${url}`, {
-    method,
-    headers: body !== undefined ? { 'content-type': 'application/json' } : {},
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  return (await send(method, url, body !== undefined ? JSON.stringify(body) : undefined, 'application/json')).json().catch(() => ({}));
+}
+async function send(method, url, body, type) {
+  const res = await fetch(`api/${url}`, { method, headers: body !== undefined ? { 'content-type': type } : {}, body });
+  if (res.ok) return res;
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && !url.startsWith('auth')) dispatchEvent(new Event('ema:logged-out'));
-  if (!res.ok) throw Object.assign(new Error(data.message || `${res.status} ${res.statusText}`), { status: res.status, data });
-  return data;
+  throw Object.assign(new Error(data.message || `${res.status} ${res.statusText}`), { status: res.status, data });
 }
+
+// ---------- files ----------
+// Saves what a call answers with, under the name it gives.
+export async function download(url, body, name) {
+  const res = await send('POST', url, JSON.stringify(body), 'application/json');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await res.blob());
+  a.download = /filename="?([^";]+)/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+export const upload = async (url, file) => (await send('POST', url, file, 'application/octet-stream')).json();
+// Asks for a file; null if they change their mind.
+export const pickFile = () => new Promise((resolve) => {
+  const input = Object.assign(document.createElement('input'), { type: 'file' });
+  input.onchange = () => resolve(input.files[0] ?? null);
+  input.oncancel = () => resolve(null);
+  input.click();
+});
+const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
+export const inBackup = (b) => `${count(b.boards, 'board')}, ${count(b.cards, 'card')}`;
 
 export const $ = (s, el = document) => el.querySelector(s);
 // Choices kept in this browser.

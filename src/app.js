@@ -14,7 +14,8 @@ const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const STATUS = { invalid: 400, login: 401, forbidden: 403, not_found: 404, conflict: 409, locked: 423, wait: 429 };
 const COOKIE = 'ema_session';
 
-export function createApp({ core, guard = createGuard() }) {
+// `backups` (ema.js) is left out where there's no data folder to keep them in, such as most tests.
+export function createApp({ core, guard = createGuard(), backups = null }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
@@ -46,7 +47,7 @@ export function createApp({ core, guard = createGuard() }) {
   // ---------- login (no session needed) ----------
   api.get('/auth', (req, res) => {
     const s = core.session(cookieOf(req));
-    res.json({ setUp: core.loginState().setUp, loggedIn: !!s, ...(s ? { login: s.login } : {}) });
+    res.json({ setUp: core.loginState().setUp, loggedIn: !!s, ...(s ? { login: s.login, admin: s.admin } : {}), canRestore: !!backups && core.isNew() });
   });
   api.post('/auth/setup', (req, res) => {
     const s = core.setupLogin(req.body ?? {}, { agent: agentOf(req) });
@@ -74,6 +75,14 @@ export function createApp({ core, guard = createGuard() }) {
     clearCookie(res);
     res.json({ ok: true });
   });
+
+  // A new Ema can start from a backup instead of a new login. Only while it's empty: anyone who can reach it could do this.
+  const whileNew = (req, res, next) => {
+    if (!backups || !core.isNew()) throw new CoreError('login', 'log in first');
+    next();
+  };
+  api.post('/auth/restore', whileNew, async (req, res) => res.json(await backups.receive(req)));
+  api.post('/auth/restore/:upload', whileNew, (req, res) => { backups.restoreUpload(req.params.upload); res.json({ ok: true }); });
 
   // ---------- everything else needs a session ----------
   api.use((req, res, next) => {
@@ -169,14 +178,6 @@ export function createApp({ core, guard = createGuard() }) {
     res.json(core.deleteBoard(A(req), board, { confirm: true }));
   });
   api.get('/boards/:board/view', (req, res) => res.json(core.boardView(A(req), B(req))));
-  // A download: ?cards=0 for the settings only (a template).
-  api.get('/boards/:board/export', (req, res) => {
-    const out = core.exportBoard(A(req), B(req), { cards: req.query.cards !== '0' });
-    const slug = out.board.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'board';
-    const name = `ema-${slug}${req.query.cards === '0' ? '-settings' : ''}-${out.exportedAt.slice(0, 10)}.json`;
-    res.set('Content-Disposition', `attachment; filename="${name}"`);
-    res.type('application/json').send(JSON.stringify(withVersion(out, version), null, 2));
-  });
   api.get('/boards/:board/changes', (req, res) => res.json(core.listSettingsChanges(A(req), B(req))));
 
   // stages, lanes, fields
@@ -212,6 +213,30 @@ export function createApp({ core, guard = createGuard() }) {
   api.post('/tokens', (req, res) => res.status(201).json(core.createToken(A(req), req.body)));
   api.patch('/tokens/:token', (req, res) => res.json(core.updateToken(A(req), req.params.token, req.body)));
   api.delete('/tokens/:token', (req, res) => res.json(core.revokeToken(A(req), req.params.token)));
+
+  // ---------- the whole app: backups and the export (the admin's) ----------
+  // Whatever takes a copy of everything away, or replaces it, asks for the login password. Board passwords don't apply.
+  const admin = (req, res, next) => { core.checkAdmin(A(req)); next(); };
+  const password = (what) => async (req, res, next) => {
+    await checkLogin(req, req.body?.password, new CoreError('forbidden', `wrong password: ${what}`));
+    next();
+  };
+  api.post('/export', admin, password('nothing was exported'), (req, res) => {
+    const out = core.exportAll(A(req));
+    res.set('Content-Disposition', `attachment; filename="ema-export-${out.exportedAt.slice(0, 10)}.json"`);
+    res.type('application/json').send(JSON.stringify(withVersion(out, version), null, 2));
+  });
+  if (backups) {
+    api.use('/backups', admin);
+    api.get('/backups', (req, res) => res.json(backups.list()));
+    api.post('/backups', (req, res) => res.status(201).json(backups.make()));
+    api.delete('/backups/:name', (req, res) => { backups.remove(req.params.name); res.json({ deleted: true }); });
+    api.post('/backups/:name/download', password('nothing was downloaded'), (req, res) => res.download(backups.path(req.params.name), req.params.name, { dotfiles: 'allow' }));
+    // After a restore this app is done: ema.js has put a new one, over the restored database, in its place.
+    api.post('/backups/:name/restore', password('nothing was restored'), (req, res) => { backups.restore(req.params.name); res.json({ ok: true }); });
+    api.post('/uploads', admin, async (req, res) => res.json(await backups.receive(req)));
+    api.post('/uploads/:upload/restore', admin, password('nothing was restored'), (req, res) => { backups.restoreUpload(req.params.upload); res.json({ ok: true }); });
+  }
 
   // history: a locked board's entries only once this session has unlocked it
   api.get('/history', (req, res) => {

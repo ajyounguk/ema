@@ -12,6 +12,7 @@ Monitoring findings and Presents. Log in as `demo` / `password`.
 - [Cards](#cards)
 - [Settings](#settings)
 - [Fields](#fields)
+- [Backup and restore](#backup-and-restore)
 - [Login and board passwords](#login-and-board-passwords)
 
 ## Stages and lanes
@@ -112,15 +113,12 @@ the board in the picker. On a phone the list is a screen of its own: tap a page,
   holds cards asks where to move them; the last lane can't be removed (rename it instead).
 - **Archived cards:** see [Cards](#cards).
 - **Board password:** see [Login and board passwords](#login-and-board-passwords).
-- **Backup & history:** download the board as a JSON file. **Download board and cards** is the whole board, as a backup:
-  the settings plus every card (archived ones too) with its comments. **Download settings only** has no cards. Stages, lanes
-  and fields are named rather than given as internal ids, and the file has its own `formatVersion`, so it stays readable
-  across upgrades. Import comes later. Below it, the last 30 changes to the board's settings and who made them, with the
-  old text when the purpose or rules changed. There's no undo, so download the board before a big change.
+- **History:** the last 30 changes to the board's settings and who made them, with the old text when the purpose or rules
+  changed.
 - **Archive or delete:** an archived board moves to **Archived boards**, where you can restore it. Deleting a board
   asks for your login password.
 
-**App settings:** **Your account** (log out, change your password) and **Archived boards**.
+**App settings:** **Your account** (log out, change your password), **Backup & restore** (see [Backup and restore](#backup-and-restore)) and **Archived boards**.
 
 **AI access over MCP**, only needed if an AI assistant or a script uses Ema:
 
@@ -164,6 +162,24 @@ Fields are what a card holds besides its title and description.
   each one: rename it to one of the new options (the cards follow), or clear it.
 - **A field's type can't change.** Retire the field instead (it keeps its values and can be brought back) and add a
   new one. Only a retired field can be deleted.
+
+## Backup and restore
+
+In **Settings → Backup & restore**. A backup is everything in Ema in one file: every board, your login and access tokens.
+
+- **Ema makes one every day** at 03:00 (or when it next starts) and keeps the last seven. It also makes one before an
+  upgrade that changes the database, and before a restore. Those, and the ones you make with **Back up now**, stay until you
+  delete them. If a daily backup fails, the page says why.
+- **Keep a copy somewhere else:** the backups are in the same folder as Ema's data. **Download** one now and then. Keep it
+  private: anyone who opens it can read every board, locked ones too. Downloading asks for your login password.
+- **Restore** puts all of Ema back to how it was: every board, not just one. It asks for the login password you have now, backs
+  up how things are first (so you can go back), then logs everyone out. Log in with the password you had when the backup
+  was made. Board passwords go back too, and an access token you've deleted since works again: check **Access tokens** afterwards.
+- **Restore from a file** takes a backup you downloaded, from this Ema or another one, and shows what's in it first.
+- **A new Ema** can start from a backup: pick **Restore a backup** on the page that sets up the login. That's only there while
+  Ema is empty.
+- **Export as JSON** is every board and card in one readable file, for use in something else. It has no passwords or tokens in
+  it, and can't be loaded back in. Locked boards are in it, so keep it private too.
 
 ## Login and board passwords
 

@@ -13,6 +13,7 @@ const app = $('#app');
 
 let lastKey = '';
 let shown = ''; // the address on screen
+let note = ''; // something to say on the login page
 async function route() {
   shown = location.hash;
   const r = parse();
@@ -22,7 +23,7 @@ async function route() {
       state.auth = await api('GET', 'auth');
       if (!state.auth.loggedIn) {
         closeCard();
-        await renderLogin(app, state.auth);
+        note = (await renderLogin(app, state.auth, note)) ?? '';
         state.auth = await api('GET', 'auth');
         lastKey = '';
         return route();
@@ -63,8 +64,8 @@ addEventListener('hashchange', async () => {
   history.pushState(null, '', to);
   route();
 });
-// The session is gone (logged out, password changed elsewhere, expired): back to the login page.
-addEventListener('ema:logged-out', () => { state.auth = null; state.view = null; lastKey = ''; closeCard(); route(); });
+// The session is gone (logged out, password changed elsewhere, expired, a backup restored): back to the login page.
+addEventListener('ema:logged-out', (e) => { note = e.detail ?? ''; state.auth = null; state.view = null; lastKey = ''; closeCard(); route(); });
 
 // A board with a password that this browser hasn't unlocked: ask, then carry on to where we were going.
 async function unlockFirst(board) {
