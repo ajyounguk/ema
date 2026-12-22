@@ -51,8 +51,9 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
 
 - **Add a card** with the **+** by a stage's title, in any lane (it goes at the top of that stage). The card panel opens with every field, required ones marked. Type a title, fill in what you need and
   press **Add card** (or Enter in the title). Cancel or Esc and nothing is made.
-- **Move a card** by dragging it to another stage or lane, or within a stage to reorder. On a phone, or without a
-  mouse, use the stage and lane pickers in the card panel.
+- **Move a card** by dragging it to another stage or lane, or within a stage to reorder. On a phone, press and hold a
+  card to pick it up (a quick swipe still scrolls), and hold it at the edge of the screen to bring in the next stage. Esc puts
+  a card back. Or open the card and use its stage and lane pickers.
 - **Filter** (top right) narrows the cards on screen by text. A stage shows 25 cards at a time; **Show more** loads
   the next 25.
 - **Open a card** by clicking it: a panel slides in from the right.
