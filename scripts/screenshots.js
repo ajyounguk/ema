@@ -26,7 +26,11 @@ const SHOTS = {
     await wait('.drawer #dtitle');
     await run(`document.querySelector('#dtitle').value = 'Boat trip to see the seals'; document.activeElement.blur()`);
   } },
-  card: { width: 1440, height: 810, scale: 1.5, steps: () => openCard(TRIPS, TRAIN) },
+  // The README's opening picture: the board in full colour, without the light dimming the app has behind an open card.
+  card: { width: 1440, height: 810, scale: 1.5, steps: async () => {
+    await openCard(TRIPS, TRAIN);
+    await run(`document.head.insertAdjacentHTML('beforeend', '<style>.scrim { background: none; }</style>')`);
+  } },
   issue: { height: 900, steps: () => openCard(ISSUES, 'Checkout fails') },
   settings: { height: 780, steps: () => open(TRIPS, '/settings/stages', '[data-kind=stages]') },
   fields: { height: 900, steps: async () => {
