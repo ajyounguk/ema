@@ -1,19 +1,16 @@
-// Draws the README's sketches into docs/sketches/, each in light and dark (the README shows the one that matches the reader's
-// theme), in Ema's colours. Usage: npm run sketches
+// Draws the README's sketches into docs/sketches/, in the colours of Ema's light theme, on white so they read the same on a
+// dark page. Usage: npm run sketches
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const OUT = fileURLToPath(new URL('../docs/sketches/', import.meta.url));
-const P = {
-  light: { bg: '#f7f8fa', surface: '#fff', panel: '#eceef2', text: '#16181d', muted: '#5b6270', line: '#cfd4dc', c1: '#e5531a', c2: '#2f7de1', c3: '#8b5cf6', c4: '#0d9488', c5: '#d97706', accent: '#2563eb',
-    wall: '#efe3d0', wallLine: '#d9c6a5', note: ['#ffe27a', '#ffc2d6', '#b9e0ff', '#c9efc0'], ink: '#3a3320', sky: '#cfe6fb', sea: '#5aa2d8', hill: '#6fae84', sun: '#ffc94d', sail: '#fff' },
-  dark: { bg: '#0f1115', surface: '#1d2129', panel: '#191d24', text: '#e5e7eb', muted: '#a0a8b6', line: '#3b414d', c1: '#ff7a45', c2: '#5aa2ff', c3: '#a78bfa', c4: '#2dd4bf', c5: '#fbbf24', accent: '#6aa1ff',
-    wall: '#2b2620', wallLine: '#4a4033', note: ['#e8c95a', '#e09ab4', '#8fbfe6', '#9fd094'], ink: '#221d10', sky: '#24405c', sea: '#2f6d9c', hill: '#3f7a57', sun: '#f0b93a', sail: '#e5e7eb' },
-};
+const P = { bg: '#f7f8fa', surface: '#fff', panel: '#eceef2', text: '#16181d', muted: '#5b6270', line: '#cfd4dc', c1: '#e5531a', c2: '#2f7de1', c3: '#8b5cf6', c4: '#0d9488', c5: '#d97706', accent: '#2563eb',
+  wall: '#efe3d0', wallLine: '#d9c6a5', note: ['#ffe27a', '#ffc2d6', '#b9e0ff', '#c9efc0'], ink: '#3a3320', sky: '#cfe6fb', sea: '#5aa2d8', hill: '#6fae84', sun: '#ffc94d', sail: '#fff' };
 const F = `font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"`;
 const t = (x, y, s, fill, size = 16, w = 400, extra = '') => `<text x="${x}" y="${y}" fill="${fill}" font-size="${size}" font-weight="${w}" ${extra}>${s}</text>`;
 const r = (x, y, w, h, fill, rx = 6, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" ${extra}/>`;
-const doc = (w, h, alt, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${alt}" ${F}>${body}</svg>\n`;
+// `pad`: the white margin around the drawing.
+const doc = (w, h, alt, body, pad = 16) => { const W = w + 2 * pad, H = h + 2 * pad; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pad} ${-pad} ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${alt}" ${F}>${pad ? r(-pad, -pad, W, H, '#fff', 12) : ''}${body}</svg>\n`; };
 // a name beside the drawing, with a line to the thing it names
 const lead = (p, x1, y, x2, y2 = y) => `<path d="M${x1} ${y}${y2 === y ? '' : `H${(x1 + x2) / 2}V${y2}`}H${x2}" fill="none" stroke="${p.accent}" stroke-width="1.75"/><circle cx="${x2}" cy="${y2}" r="4" fill="${p.accent}"/>`;
 
@@ -91,9 +88,9 @@ const wall = (p) => {
     r(2, 2, 556, 232, p.wall, 12, `stroke="${p.wallLine}" stroke-width="2"`) + [188, 372].map((x) => `<path d="M${x} 18V218" stroke="${p.wallLine}" stroke-width="2"/>`).join('')
     + head(95, 'To do') + head(280, 'Doing') + head(465, 'Done')
     + note(22, 54, 0, -3, 'Fix the', 'tap') + note(60, 142, 1, 2, 'Book the', 'dentist') + note(408, 54, 3, 2, 'Car', 'service', 1)
-    + note(222, 74, 2, -2, 'Paint the', 'shed') + ghost(412, 144, 2, 'Paint the', 'shed') + `<path d="M312 160Q340 200 398 187" fill="none" stroke="${p.text}" stroke-width="2.5" stroke-dasharray="6 6" stroke-linecap="round"/><path d="M387 178l13 8-10 12" fill="none" stroke="${p.text}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`);
+    + note(222, 74, 2, -2, 'Paint the', 'shed') + ghost(412, 144, 2, 'Paint the', 'shed') + `<path d="M312 160Q340 200 398 187" fill="none" stroke="${p.text}" stroke-width="2.5" stroke-dasharray="6 6" stroke-linecap="round"/><path d="M387 178l13 8-10 12" fill="none" stroke="${p.text}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`, 0);
 };
 fs.mkdirSync(OUT, { recursive: true });
 for (const [name, draw] of Object.entries({ wall, board, card, runs, ai })) {
-  for (const theme of ['light', 'dark']) fs.writeFileSync(`${OUT}${name}-${theme}.svg`, draw(P[theme]));
+  fs.writeFileSync(`${OUT}${name}.svg`, draw(P));
 }
