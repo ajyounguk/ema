@@ -18,7 +18,8 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   Today's UI bugs (lead select ignoring its colour, Grey doing nothing on it, quick add always failing on a board with
   a required field) passed all the core/REST/MCP tests because nothing runs the browser. Start with a few journeys
   on the demo seed: log in; add a card on a board with a required field (new-card panel); set a field's colour and
-  check the chip; the lead-select stripe; add a lane.
+  check the chip; the lead-select stripe; add a lane; drag a card in a lower lane and check the board stays scrolled
+  there (fixed 22 Dec).
 - **2. Then, own branch (22 Dec): split `public/js/app.js`**, no behaviour change: state, router, page frame, board view
   and drag and drop in their own modules, so imports go one way (today `card.js`, `pages.js` and `tokens.js` import from
   `app.js` while it imports them, directly or through `auth.js`). Share the `$` helper and the palette constants, which
