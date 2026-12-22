@@ -32,14 +32,14 @@ const SHOTS = {
     await run(`document.head.insertAdjacentHTML('beforeend', '<style>.scrim { background: none; }</style>')`);
   } },
   issue: { height: 900, steps: () => openCard(ISSUES, 'Checkout fails') },
-  settings: { height: 780, steps: () => open(TRIPS, '/settings/stages', '[data-kind=stages]') },
+  settings: { height: 810, steps: () => open(TRIPS, '/settings/stages', '[data-kind=stages]') },
   fields: { height: 900, steps: async () => {
     await open(TRIPS, '/settings/fields', '[data-kind=fields] .frow');
     await run(`document.querySelector('[data-kind=fields] .frow').click()`);
     await wait('.fedit:not([hidden])');
     await run('document.activeElement.blur()');
   } },
-  tokens: { height: 760, steps: async () => {
+  tokens: { height: 810, steps: async () => {
     await run(`(async () => {
       const boards = await (await fetch('api/boards')).json();
       const have = (await (await fetch('api/tokens')).json()).map((t) => t.name);
