@@ -188,8 +188,9 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 
 /* ---------- card panel ---------- */
 .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.28); z-index: 20; }
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); background: var(--surface); border-left: 1px solid var(--line);
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); background: var(--surface); border-left: 2px solid var(--stripe, var(--line-strong)); /* the card's stripe */
   box-shadow: -10px 0 30px rgba(0,0,0,.12); z-index: 21; display: flex; flex-direction: column; }
+[data-theme="dark"] .drawer { --surface: #1e222a; --line: #313743; --line-strong: #495061; --chip-bg: #2b313c; --muted: #98a0ae; } /* lighter than the board, so it stands clear of it */
 .dscroll { flex: 1; overflow: auto; padding: 12px 20px 24px; }
 .dhead { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12.5px; }
 .dtitle { font-size: 18px; font-weight: 700; border: 1px solid transparent; background: none; padding: 4px 6px; margin: 6px -7px 8px; border-radius: var(--r); width: calc(100% + 14px); resize: none; line-height: 1.3; min-height: 0; overflow: hidden; }

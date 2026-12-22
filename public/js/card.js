@@ -5,7 +5,7 @@
 import { $, api, esc, I, md, when, day, actorHtml, historyText, toast, fail, confirmDialog } from './util.js';
 import { state } from './state.js';
 import { go, boardHash, settingsHash } from './nav.js';
-import { imgHtml, chip } from './face.js';
+import { imgHtml, chip, stripeFor, stripeOf } from './face.js';
 
 let card = null; // the card as last loaded or saved
 let board = null;
@@ -221,6 +221,7 @@ function render() {
       focus: controls(was).indexOf(document.activeElement) } : null;
   removePanel();
   const c = card;
+  const stripe = stripeOf(stripeFor(board), c); // the line down its left: the card's own colour
   const foot = c.isNew ? `<button class="btn primary" data-act="save">Add card</button>
       <button class="btn" data-act="close">Cancel</button>`
     : editing ? `<button class="btn primary" data-act="save" disabled>Save</button>
@@ -230,7 +231,7 @@ function render() {
       ${c.archived ? '<button class="btn" data-act="restore">Restore</button>' : '<button class="btn" data-act="archive">Archive</button>'}
       <button class="iconbtn" data-act="delete" title="Delete card" aria-label="Delete card">${I.trash}</button>`;
   document.body.insertAdjacentHTML('beforeend', `<div class="scrim"></div>
-  <aside class="drawer${was ? ' still' : ''}" aria-label="Card" data-id="${c.id ?? ''}">
+  <aside class="drawer${was ? ' still' : ''}" aria-label="Card" data-id="${c.id ?? ''}"${stripe ? ` style="--stripe:${stripe}"` : ''}>
     <div class="dscroll">
       <div class="dhead"><span>${esc(board.name)}${c.archived ? ' · <b>archived</b>' : ''}${c.isNew ? ' · <b>new card</b>' : ''}</span>
         <button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>

@@ -13,6 +13,9 @@ export function stripeFor(board) {
   return f ? { field: f, of: (card) => (card.fields[f.id] != null ? of(card.fields[f.id]) : null) } : {};
 }
 
+// One card's stripe colour, or nothing (a grey stripe).
+export const stripeOf = (stripe, card) => (stripe.lane ? stripe.lane(card.laneId) : stripe.of?.(card));
+
 // The card's thumbnail: the first image field on the card face that has a value. The browser loads it straight from
 // its address (Ema stores no files), without sending a referrer.
 const thumbField = (board, card) => board.fields.find((f) => f.type === 'image' && f.onCard && !f.retired && card.fields[f.id] != null);
@@ -56,7 +59,7 @@ function blurbHtml(board, card) {
 }
 
 export function cardHtml(board, card, stripe) {
-  const c = stripe.lane ? stripe.lane(card.laneId) : stripe.of?.(card);
+  const c = stripeOf(stripe, card);
   const thumb = thumbField(board, card);
   return `<article class="card${thumb ? ' withthumb' : ''}" tabindex="0" data-id="${card.id}" data-version="${card.version}"${c ? ` style="--stripe:${c}"` : ''}>
     ${thumb ? imgHtml(card.fields[thumb.id], 'thumb') : ''}
