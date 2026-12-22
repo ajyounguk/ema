@@ -8,6 +8,13 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 - **Next (UI, 22 Dec): a shorter header on a phone.** Title, purpose, lane, view and filter take a quarter of the screen: fold
   the last three behind one button.
 
+- **README: small sketches that show the ideas (22 Dec).** "Make it yours" explains board, stage, lane, field and card in
+  words only. Add a simple sketch or two (small pictures, not screenshots) that show what each one looks like: a board
+  with its stages as columns, a lane as a band across them, and a card with its fields pointed out. Then go through the
+  rest of the README and add one wherever a picture explains it faster. Likely places: the sticky-notes wall in the
+  intro, one mini board per use in "What you can use it for", and "How it runs" (one computer runs Ema, the other
+  devices open it in a browser). They must read well in light and dark, and on a phone. Try a mockup first.
+
 - **A Help link in the app (22 Dec):** nothing in the app links to the [guide](guide.md). Consider one in the settings.
 
 - **From the data model review (19 Dec):**

@@ -1,6 +1,6 @@
 # Demo pictures
 
-Photos used by the demo seed (`scripts/demo-seed.js`), cropped and resized to 240×360. Each is in the public
+Photos used by the demo seed (`scripts/demo-seed.js`), cropped and resized to 400×600. Each is in the public
 domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), found through Openverse. Credit is given
 as a courtesy; none is required.
 

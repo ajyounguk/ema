@@ -67,6 +67,8 @@ A CI job asks Claude to file a failing test. With a write token for the issues b
 The card appears on the board signed with the token's name. When the next run fails the same way, Claude sends the
 same `client_card_id` and Ema updates that card instead of adding a second one.
 
+![The card on the issues board, open: priority, kind, component and details, and comments from the CI agent and from a person](screenshots/issue.png)
+
 ## What an MCP client should know
 
 The server's instructions tell the MCP client this too.

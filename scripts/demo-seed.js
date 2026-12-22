@@ -22,16 +22,20 @@ if (core.listBoards(A).length || core.listBoards(A, { archived: true }).length) 
 const BASE = (process.env.EMA_DEMO_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
 const pic = (name) => `${BASE}/demo/${name}.jpg`;
 
-// ---------- Trip planning (the everyday example: pictures, lanes, checklists, a required field; medium cards) ----------
+// Stage colours, used much the same way on every board: blue for under way, teal for settled (booked, done, resolved).
+const BLUE = 2, VIOLET = 3, TEAL = 4, AMBER = 5;
+
+// ---------- Trip planning (the lead example, and the one in the README: pictures, lanes, checklists; medium cards) ----------
 const trips = core.createBoard(A, {
   name: 'Trip planning',
-  purpose: 'Three trips in the making: ideas, plans, bookings and what to pack. An assistant drafts ideas; we book them.',
+  purpose: 'Three trips in the making: ideas, plans, bookings and what to pack.',
   rules: '**One card per thing** to see, eat, stay at or travel by. The lane is the trip.\n'
     + '- Put new suggestions in **Ideas**, with a Type and a line of Notes on why.\n'
     + '- Never move a card into **Booked**: only people book.\n'
     + '- Costs are per person, in the local currency.',
-  stages: ['Ideas', 'Planned', 'Booked', { name: 'Done', finished: true }, { name: 'Skipped', finished: true }],
-  lanes: ['City weekend', 'Highlands road trip', 'Spring in the mountains'],
+  stages: [{ name: 'Ideas', colour: VIOLET }, { name: 'Planned', colour: BLUE }, { name: 'Booked', colour: TEAL },
+    { name: 'Done', finished: true }, { name: 'Skipped', finished: true }],
+  lanes: ['Highlands road trip', 'City weekend', 'Spring in the mountains'],
   cardSize: 'medium',
   fields: [
     { name: 'Type', type: 'select', options: ['Stay', 'Food', 'Activity', 'Transport'], onCard: true, required: true, colourMode: 'option' },
@@ -46,7 +50,19 @@ const trips = core.createBoard(A, {
   ],
 });
 const trip = (lane, stage, title, f, extra = {}) => core.createCard(extra.actor ?? A, trips.id, { title, lane, stage, index: 999, fields: f, description: extra.description });
-const cw = 'City weekend', hr = 'Highlands road trip', sm = 'Spring in the mountains';
+const hr = 'Highlands road trip', cw = 'City weekend', sm = 'Spring in the mountains';
+trip(hr, 'Ideas', 'Wild swim at the loch', { Type: 'Activity', Photo: pic('loch'), Date: '2027-06-04', Cost: 0, Notes: 'Cold. Very cold. Bring a flask.' });
+trip(hr, 'Ideas', 'Bothy night on the coast path', { Type: 'Stay', Cost: 0,
+  Packing: [{ text: 'Sleeping bag', done: true }, 'Stove and gas', 'Midge net', 'Head torch'] });
+// The card that is open in the README's picture.
+const train = trip(hr, 'Planned', 'Steam train over the viaduct', { Type: 'Transport', Photo: pic('viaduct'), Date: '2027-06-02', Cost: 60,
+  Notes: 'Sit on the **left** going out: that side gets the view as the train curves over the arches.',
+  Packing: [{ text: 'Camera', done: true }, 'Picnic', 'Warm layer'],
+  'Booking link': 'https://railway.example.com/steam', 'Suggested by': 'Sam' });
+core.commentCard('ui', train.id, 'Morning train looks best. Tickets go on sale in March.');
+trip(hr, 'Booked', 'Hire car for five days', { Type: 'Transport', Photo: pic('road'), Date: '2027-06-01', Cost: 310, Paid: true,
+  Packing: [{ text: 'Driving licence', done: true }, 'Phone mount', 'Snacks for the long stretch'] });
+trip(hr, 'Skipped', 'Island ferry day trip', { Type: 'Transport', Notes: 'Ferry timetable does not fit the week.' });
 trip(cw, 'Ideas', 'Ride the old hill tram', { Type: 'Activity', Photo: pic('tram'), Cost: 3,
   Notes: 'Rattles up the steepest streets in the old town. Go **early**: by ten it is standing room only.', 'Suggested by': 'Assistant' }, { actor: 'trip-planner' });
 trip(cw, 'Ideas', 'Castle on the hill', { Type: 'Activity', Cost: 12,
@@ -58,16 +74,10 @@ trip(cw, 'Booked', 'Guesthouse in the old quarter', { Type: 'Stay', Date: '2027-
   { description: 'Check-in from 3pm. The key box code comes by message on the day.' });
 trip(cw, 'Booked', 'Flights out and back', { Type: 'Transport', Date: '2027-03-12', Cost: 180, Paid: true,
   Packing: [{ text: 'Passports', done: true }, { text: 'Adapter plugs', done: false }, 'Light rain jacket'] });
-trip(hr, 'Ideas', 'Wild swim at the loch', { Type: 'Activity', Photo: pic('loch'), Notes: 'Cold. Very cold. Bring a flask.' });
-trip(hr, 'Planned', 'Hire car for five days', { Type: 'Transport', Photo: pic('road'), Date: '2027-06-01', Cost: 310,
-  Packing: ['Driving licence', 'Phone mount', 'Snacks for the long stretch'] });
-trip(hr, 'Planned', 'Bothy night on the coast path', { Type: 'Stay', Date: '2027-06-03', Cost: 0,
-  Packing: [{ text: 'Sleeping bag', done: true }, 'Stove and gas', 'Midge net', 'Head torch'] });
-trip(hr, 'Skipped', 'Island ferry day trip', { Type: 'Transport', Notes: 'Ferry timetable does not fit the week.' });
 trip(sm, 'Ideas', 'Temple gardens at blossom time', { Type: 'Activity', Photo: pic('temple'),
   Notes: 'Blossom usually peaks in the first week of April. Weekday mornings are quietest.', 'Suggested by': 'Assistant' }, { actor: 'trip-planner' });
-trip(sm, 'Ideas', 'Scenic railway over the pass', { Type: 'Transport', Photo: pic('viaduct'), Cost: 60, 'Suggested by': 'Assistant' }, { actor: 'trip-planner' });
 trip(sm, 'Planned', 'Noodle bar near the station', { Type: 'Food', Photo: pic('soup'), Cost: 15 });
+trip(sm, 'Planned', 'Two nights in a mountain inn', { Type: 'Stay', Date: '2027-04-06', Cost: 190, Notes: 'Hot springs on the doorstep.' });
 trip(sm, 'Done', 'Pick the dates', { Type: 'Activity', Notes: 'First two weeks of April.' });
 
 // ---------- Issues: web app (the technical example: an agent files cards with its own ids, show more) ----------
@@ -78,7 +88,7 @@ const issues = core.createBoard(A, {
     + '- CI failures: Kind bug, Component from the failing suite, Priority P2; P1 and the Expedite lane if main is red.\n'
     + '- Put the failing test and a link to the run in Details.\n'
     + '- Never close a card: people move cards to Done.',
-  stages: ['Backlog', { name: 'In progress', colour: 1 }, { name: 'In review', colour: 3 }, { name: 'Done', finished: true, colour: 2 }, { name: "Won't do", finished: true }],
+  stages: ['Backlog', { name: 'In progress', colour: BLUE }, { name: 'In review', colour: VIOLET }, { name: 'Done', finished: true, colour: TEAL }, { name: "Won't do", finished: true }],
   lanes: ['Expedite', 'Normal'],
   fields: [
     { name: 'Priority', type: 'select', options: ['P1', 'P2', 'P3'], onCard: true, required: true, colourMode: 'option' },
@@ -124,7 +134,7 @@ for (let i = 0; i < 30; i++) {
 const tasks = core.createBoard(A, {
   name: 'Tasks',
   purpose: 'Jobs around the house.',
-  stages: ['To do', 'This week', 'Doing', { name: 'Done', finished: true }],
+  stages: ['To do', { name: 'This week', colour: AMBER }, { name: 'Doing', colour: BLUE }, { name: 'Done', finished: true, colour: TEAL }],
   fields: [
     { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], onCard: true, colourMode: 'option' },
     { name: 'Due', type: 'date', onCard: true },
@@ -134,10 +144,14 @@ const tasks = core.createBoard(A, {
 });
 const task = (stage, title, f) => core.createCard(A, tasks.id, { title, stage, index: 999, fields: f });
 task('To do', 'Clear the gutters', { Area: 'Garden', Effort: 'M' });
-task('To do', 'Fix the dripping tap', { Area: 'Inside', Effort: 'S' });
-task('This week', 'Book the car service', { Area: 'Car', Due: '2026-12-22', Effort: 'S' });
+task('To do', 'Fix the dripping tap', { Area: 'Inside', Effort: 'S', Steps: ['Turn the water off', 'New washer', 'Check for leaks'] });
+task('To do', 'Put up shelves in the study', { Area: 'Inside', Effort: 'M' });
+task('To do', 'Plan the vegetable beds', { Area: 'Garden', Due: '2027-02-28', Effort: 'S' });
+task('This week', 'Book the car service', { Area: 'Car', Due: '2027-01-15', Effort: 'S' });
+task('This week', 'Bleed the radiators', { Area: 'Inside', Effort: 'S' });
 task('Doing', 'Paint the shed', { Area: 'Garden', Effort: 'L', Steps: [{ text: 'Buy wood stain', done: true }, { text: 'Sand the panels', done: true }, 'First coat', 'Second coat'] });
 task('Done', 'Replace the smoke alarm battery', { Area: 'Inside', Effort: 'S' });
+task('Done', 'Top up the screenwash', { Area: 'Car', Effort: 'S' });
 
 // ---------- Monitoring findings ----------
 const fb = core.createBoard(A, {
@@ -145,7 +159,7 @@ const fb = core.createBoard(A, {
   purpose: 'Things the monitoring jobs found that need a human look. One card per finding id; jobs update the card when they see it again.',
   rules: 'MCP client’s id = the finding id. Re-send to update (bump Last seen and Times seen), never a second card. '
     + 'Warnings: something is wrong or about to be. Info: worth knowing. Recommendations: a change to consider.',
-  stages: ['New', 'Looking at it', 'Waiting', { name: 'Resolved', finished: true }, { name: "Won't fix", finished: true }],
+  stages: [{ name: 'New', colour: AMBER }, { name: 'Looking at it', colour: BLUE }, { name: 'Waiting', colour: VIOLET }, { name: 'Resolved', finished: true, colour: TEAL }, { name: "Won't fix", finished: true }],
   lanes: ['Warnings', 'Info', 'Recommendations'],
   fields: [
     { name: 'Source', type: 'select', options: ['Nightly', 'Weekly review', 'Storage review', 'Network review', 'Security review'], onCard: true },
@@ -182,11 +196,25 @@ finding("Won't fix", 'Recommendations', 'REC-NET-VLAN', 'Split smart-home device
 
 // ---------- Presents (a lane per person) ----------
 const gifts = core.createBoard(A, {
-  name: 'Presents', purpose: 'Gift ideas (made up), a lane for each person.',
-  stages: ['Ideas', 'Bought', { name: 'Wrapped', finished: true }], lanes: ['Sam', 'Alex'],
+  name: 'Presents',
+  purpose: 'Gift ideas, a lane for each person, and who is still to buy for.',
+  stages: [{ name: 'Ideas', colour: VIOLET }, { name: 'Bought', colour: BLUE }, { name: 'Wrapped', finished: true, colour: TEAL }],
+  lanes: ['Sam', 'Alex', 'Grandma'],
+  fields: [
+    { name: 'For', type: 'select', options: ['Birthday', 'Holidays', 'Thank you'], onCard: true, colourMode: 'option' },
+    { name: 'Price', type: 'number', onCard: true },
+    { name: 'Notes', type: 'longtext', onCard: true },
+    { name: 'Shop', type: 'link' },
+  ],
 });
-core.createCard(A, gifts.id, { title: 'Board game', lane: 'Sam' });
-core.createCard(A, gifts.id, { title: 'Bike lights', stage: 'Bought', lane: 'Alex' });
+const gift = (lane, stage, title, f) => core.createCard(A, gifts.id, { title, lane, stage, index: 999, fields: f });
+gift('Sam', 'Ideas', 'Board game', { For: 'Birthday', Price: 30, Notes: 'Something for two that is over in an hour.' });
+gift('Sam', 'Ideas', 'Pottery class', { For: 'Birthday', Price: 45, Shop: 'https://pottery.example.com/taster' });
+gift('Sam', 'Wrapped', 'Wool socks', { For: 'Holidays', Price: 12 });
+gift('Alex', 'Ideas', 'Cookbook of soups', { For: 'Holidays', Price: 20 });
+gift('Alex', 'Bought', 'Bike lights', { For: 'Birthday', Price: 25, Notes: 'Hidden behind the paint tins.' });
+gift('Grandma', 'Ideas', 'Framed photo from the summer', { For: 'Holidays', Notes: 'The one on the beach.' });
+gift('Grandma', 'Bought', 'Bulbs for the window box', { For: 'Thank you', Price: 10 });
 
 if (!core.loginState().setUp) core.setupLogin({ login: 'demo', password: 'password' });
 console.log(`demo-seed: 5 example boards with made-up cards created in ${dir}. Log in as demo / password.`);

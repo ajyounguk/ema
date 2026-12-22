@@ -13,24 +13,22 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(root, 'docs', 'screenshots');
 const PORT = process.env.SHOTS_PORT || '3917';
 const BASE = `http://localhost:${PORT}`;
-const TRIPS = 'Trip planning', ISSUES = 'Issues: web app', TASKS = 'Tasks', FINDINGS = 'Monitoring findings';
+const TRIPS = 'Trip planning', ISSUES = 'Issues: web app', TRAIN = 'Steam train over the viaduct';
 
-// Each picture: its height (all are 1280 wide), and the steps that lead to it. Taken in this order, logged in after the first.
+// Each picture: its height, and the steps that lead to it. All are in the dark theme and 1280 wide, unless it has its own
+// width and scale (1.5: sharper, for the README's opening picture). Taken in this order, logged in after the first.
 const SHOTS = {
   login: { height: 440, loggedOut: true, steps: () => wait('#auth') },
   board: { height: 760, steps: () => open(TRIPS, '', '.board .card') },
-  'new-card': { height: 760, steps: async () => {
-    await open(TASKS, '', '.board .card');
+  'new-card': { height: 900, steps: async () => {
+    await open(TRIPS, '', '.board .card');
     await run(`document.querySelector('.qadd').click()`);
     await wait('.drawer #dtitle');
-    await run(`document.querySelector('#dtitle').value = 'Clear the gutters before the storm'; document.activeElement.blur()`);
+    await run(`document.querySelector('#dtitle').value = 'Boat trip to see the seals'; document.activeElement.blur()`);
   } },
-  card: { height: 900, steps: async () => {
-    await open(ISSUES, '', '.board .card');
-    await run(`[...document.querySelectorAll('.card')].find((c) => c.textContent.includes('WEB-231')).click()`);
-    await wait('.drawer .comments li');
-  } },
-  settings: { height: 760, steps: () => open(ISSUES, '/settings/stages', '[data-kind=stages]') },
+  card: { width: 1440, height: 810, scale: 1.5, steps: () => openCard(TRIPS, TRAIN) },
+  issue: { height: 900, steps: () => openCard(ISSUES, 'Checkout fails') },
+  settings: { height: 760, steps: () => open(TRIPS, '/settings/stages', '[data-kind=stages]') },
   fields: { height: 900, steps: async () => {
     await open(TRIPS, '/settings/fields', '[data-kind=fields] .frow');
     await run(`document.querySelector('[data-kind=fields] .frow').click()`);
@@ -50,7 +48,6 @@ const SHOTS = {
     })()`);
     await load('#/settings/tokens', '.tokens [data-id]');
   } },
-  'findings-dark': { height: 900, dark: true, steps: () => open(FINDINGS, '', '.board .card') },
 };
 
 const wanted = process.argv.slice(2);
@@ -103,8 +100,13 @@ async function open(board, page, selector) {
   const id = await run(`fetch('api/boards').then((r) => r.json()).then((l) => l.find((b) => b.name === ${JSON.stringify(board)}).id)`);
   await load(`#/b/${id}${page}`, selector);
 }
-const viewport = (height) => cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height, deviceScaleFactor: 1, mobile: false });
-const scheme = (dark) => cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] });
+// Opens the card whose title starts so; it has to have a comment, the last part of the panel to arrive.
+async function openCard(board, title) {
+  await open(board, '', '.board .card');
+  await run(`[...document.querySelectorAll('.card')].find((c) => c.querySelector('.title').textContent.startsWith(${JSON.stringify(title)})).click()`);
+  await wait('.drawer .comments li');
+}
+const viewport = ({ width = 1280, height, scale = 1 }) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
 
 // ---------- run ----------
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ema-shots-'));
@@ -136,8 +138,8 @@ try {
   };
 
   await cdp('Page.enable');
-  await scheme(false);
-  await viewport(760);
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  await viewport({ height: 760 });
   await cdp('Page.navigate', { url: BASE });
   await wait('#auth');
   let loggedIn = false;
@@ -148,8 +150,7 @@ try {
         body: JSON.stringify({ login: 'demo', password: 'password' }) }).then((r) => { if (!r.ok) throw new Error('login failed'); })`);
       loggedIn = true;
     }
-    await viewport(shot.height);
-    await scheme(!!shot.dark);
+    await viewport(shot);
     await shot.steps();
     // Pictures in view loaded, fonts ready, transitions over.
     await until('pictures', () => run(`[...document.images].every((i) => i.complete || i.getBoundingClientRect().top > innerHeight)`));
