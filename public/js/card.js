@@ -2,7 +2,7 @@
 // turns it into a form, where nothing changes until Save. A new card is that form, and is only made when it's saved.
 // Every save sends the card's version; if someone else changed the card since it was opened, the save is refused and
 // the panel offers a reload.
-import { $, api, esc, I, md, when, day, actorHtml, activityText, toast, fail, confirmDialog } from './util.js';
+import { $, api, esc, I, md, when, day, actorHtml, historyText, toast, fail, confirmDialog } from './util.js';
 import { state } from './state.js';
 import { go, boardHash, settingsHash } from './nav.js';
 import { imgHtml, chip } from './face.js';
@@ -26,8 +26,8 @@ export async function openCard(id) {
 // A new card: the panel opens empty in the stage and lane it was added from; Save makes it.
 export function newCard(b, { stage, lane, index }) {
   board = b;
-  card = { isNew: true, id: null, boardId: b.id, title: '', description: '', externalId: null, fields: {}, stageId: stage,
-    laneId: lane ?? b.lanes[0].id, index, archived: false, version: 0, commentList: [], activity: [] };
+  card = { isNew: true, id: null, boardId: b.id, title: '', description: '', clientCardId: null, fields: {}, stageId: stage,
+    laneId: lane ?? b.lanes[0].id, index, archived: false, version: 0, commentList: [], history: [] };
   editing = true;
   render();
   $('.drawer .dtitle').focus();
@@ -73,7 +73,7 @@ function input(f, v) {
     case 'longtext': return `<textarea class="textarea" id="${name}" name="${name}" rows="3">${esc(val)}</textarea>`;
     case 'number': return `<input class="input" type="number" step="any" id="${name}" name="${name}" value="${esc(val)}">`;
     case 'date': return `<input class="input" type="date" id="${name}" name="${name}" value="${esc(val)}">`;
-    case 'url': return `<input class="input" type="url" id="${name}" name="${name}" value="${esc(val)}" placeholder="https://">`;
+    case 'link': return `<input class="input" type="url" id="${name}" name="${name}" value="${esc(val)}" placeholder="https://">`;
     case 'image': return `<div class="imgfield"><input class="input" type="url" id="${name}" name="${name}" value="${esc(val)}" placeholder="https://… (a picture's web address)" data-img>
       ${imgHtml(val, 'dimg')}</div>`;
     case 'checkbox': return `<label class="check"><input type="checkbox" id="${name}" name="${name}"${v ? ' checked' : ''}> Yes</label>`;
@@ -177,7 +177,7 @@ function valueHtml(f, v) {
     case 'date': return day(v);
     case 'checkbox': return f.retired ? 'Yes' : `<label class="check"><input type="checkbox" data-yes="${f.id}"${v ? ' checked' : ''} aria-label="${esc(f.name)}"> Yes</label>`;
     case 'checklist': return `${v.filter((x) => x.done).length}/${v.length} done`;
-    case 'url': case 'image': return linkHtml(v);
+    case 'link': case 'image': return linkHtml(v);
     default: return esc(v);
   }
 }
@@ -206,9 +206,9 @@ function readHtml() {
     <textarea class="textarea" name="comment" rows="1" placeholder="Add a comment" aria-label="Add a comment"></textarea>
     <div style="margin-top:6px"><button class="btn small" data-act="comment">Comment</button></div>
     <details class="more"><summary>History and details</summary>
-      <ul class="list activity">${c.activity.map((a) => `<li><span class="when">${when(a.at)}</span> ${actorHtml(a.actor)} ${activityText(a)}</li>`).join('')}</ul>
-      ${c.externalId ? `<p class="dmeta">MCP client’s id for this card: <code>${esc(c.externalId)}</code></p>` : ''}
-      <p class="dmeta">Version ${c.version} · created ${when(c.createdAt)} · updated ${when(c.updatedAt)}</p>
+      <ul class="list historylines">${c.history.map((a) => `<li><span class="when">${when(a.at)}</span> ${actorHtml(a.actor)} ${historyText(a)}</li>`).join('')}</ul>
+      ${c.clientCardId ? `<p class="dmeta">MCP client’s id for this card: <code>${esc(c.clientCardId)}</code></p>` : ''}
+      <p class="dmeta">Created ${when(c.createdAt)} · updated ${when(c.updatedAt)}</p>
     </details>`;
 }
 

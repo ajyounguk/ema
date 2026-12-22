@@ -16,17 +16,17 @@ test('card size: a board setting, small by default, changes logged', () => {
 
   const m = core.updateBoard('ui', b.id, { cardSize: 'medium' });
   assert.equal(m.cardSize, 'medium');
-  assert.deepEqual(core.listSetupChanges('ui', b.id)[0].change.changed, ['card size']);
+  assert.deepEqual(core.listSettingsChanges('ui', b.id)[0].change.changed, ['card size']);
   core.updateBoard('ui', b.id, { cardSize: 'medium' });
-  assert.equal(core.listSetupChanges('ui', b.id).length, 2, 'no change, nothing logged');
+  assert.equal(core.listSettingsChanges('ui', b.id).length, 2, 'no change, nothing logged');
   assert.equal(core.exportBoard('ui', b.id, { cards: false }).board.cardSize, 'medium');
   closeDb(db);
 });
 
-test('card size over MCP: get_board shows it, update_board sets it (config access)', async () => {
+test('card size over MCP: get_board shows it, update_board sets it (settings access)', async () => {
   const core = createCore({ db: openDb(':memory:') });
   const b = core.createBoard('ui', { name: 'Trips' });
-  const t = core.createToken('ui', { name: 'trip-planner', access: 'config', boards: [b.id] });
+  const t = core.createToken('ui', { name: 'trip-planner', access: 'settings', boards: [b.id] });
   const server = buildServer({ core, token: core.authenticate(t.secret), version: 'test' });
   const call = async (name, args) => {
     const tool = server._registeredTools[name];

@@ -17,13 +17,13 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 - **Then M3:** automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP),
   live updates (board passwords shipped early, in 0.8.0). Look at splitting `src/mcp.js` if it adds many tools.
 - **Next after export (19 Dec): `import_board`** over MCP and in the UI, reading the export format
-  ([design.md](design.md) → Export). Settle first: new board vs into an existing one, cards matched on external id
+  ([design.md](design.md) → Export). Settle first: new board vs into an existing one, cards matched on `client_card_id`
   (cards without one: added, or skipped?), what happens to fields and stages the target lacks, comments and their
   actors, a dry run that says what would change. Design it against real exports.
 - **Small, from M1 (18 Dec):** no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
 
 - **Later (19 Dec): users and sharing** ([design.md](design.md) → Users and sharing): logins, each user owns
-  boards, the owner shares and takes back, a receiver works the cards but can't change the board's setup or share it
+  boards, the owner shares and takes back, a receiver works the cards but can't change the board's settings or share it
   on, and can leave it. The model is in place (migration 004) and the one user has a login (0.8.0); still to build:
   more users, the sharing UI and the per-user checks in the core.
 

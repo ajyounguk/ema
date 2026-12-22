@@ -7,10 +7,10 @@ export const withVersion = (out, emaVersion) => ({ format: out.format, formatVer
 
 export function exportApi({ db, ts, boardOut }) {
   return {
-    // A board as a JSON document that stands on its own, apart from the database: its setup and, unless cards is
+    // A board as a JSON document that stands on its own, apart from the database: its settings and, unless cards is
     // false, every card (archived ones too, flagged) with its comments, in board order. Stages, lanes and fields are
     // named, not given by id. formatVersion changes only when this shape does, not with the database schema. Not
-    // included: the activity log, the setup history, card versions, MCP tokens, the board password.
+    // included: the history, card versions, MCP tokens, the board password.
     exportBoard(actor, boardId, { cards = true } = {}) {
       checkActor(actor);
       const b = boardOut(boardId);
@@ -30,11 +30,11 @@ export function exportApi({ db, ts, boardOut }) {
         format: EXPORT_FORMAT, formatVersion: EXPORT_VERSION, exportedAt: ts(),
         board: {
           name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.cardSize, archived: b.archived || undefined,
-          stages: b.stages.map((x) => ({ name: x.name, ...(x.done ? { done: true } : {}), ...(x.colour ? { colour: x.colour } : {}) })),
+          stages: b.stages.map((x) => ({ name: x.name, ...(x.finished ? { finished: true } : {}), ...(x.colour ? { colour: x.colour } : {}) })),
           lanes: b.lanes.map((x) => x.name),
           fields: b.fields.map((f) => ({
             name: fieldName.get(String(f.id)), type: f.type, ...(f.options ? { options: f.options } : {}),
-            ...(f.required ? { required: true } : {}), ...(f.onFace ? { onFace: true } : {}),
+            ...(f.required ? { required: true } : {}), ...(f.onCard ? { onCard: true } : {}),
             ...(f.colourMode !== 'none' ? { colourMode: f.colourMode } : {}), ...(f.fieldColour != null ? { fieldColour: f.fieldColour } : {}),
             ...(f.retired ? { retired: true } : {}),
           })),
@@ -57,7 +57,7 @@ export function exportApi({ db, ts, boardOut }) {
         return {
           id: c.id, title: c.title, stage: stageName.get(c.stage_id), lane: laneName.get(c.lane_id),
           ...(c.description ? { description: c.description } : {}), fields,
-          ...(c.external_id ? { externalId: c.external_id } : {}),
+          ...(c.client_card_id ? { clientCardId: c.client_card_id } : {}),
           ...(c.archived_at ? { archived: true, archivedAt: c.archived_at } : {}),
           createdAt: c.created_at, updatedAt: c.updated_at,
           ...(comments.has(c.id) ? { comments: comments.get(c.id) } : {}),

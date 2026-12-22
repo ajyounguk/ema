@@ -193,7 +193,7 @@ export function authApi({ db, now, ts, q, tx, log, boardRow, boardOut }) {
 
     // ===== board passwords =====
     // Inside the login: a board with a password needs it once per session (the web layer keeps the unlocks). Set and
-    // cleared in the UI only; MCP tokens are scoped by board instead. Not part of the setup (no version, no export).
+    // cleared in the UI only; MCP tokens are scoped by board instead. Not part of the export.
     setBoardPassword(actor, boardId, password) {
       checkUi(actor, 'board passwords are');
       const b = boardRow(boardId);

@@ -30,18 +30,18 @@ const trips = core.createBoard(A, {
     + '- Put new suggestions in **Ideas**, with a Type and a line of Notes on why.\n'
     + '- Never move a card into **Booked**: only people book.\n'
     + '- Costs are per person, in the local currency.',
-  stages: ['Ideas', 'Planned', 'Booked', { name: 'Done', done: true }, { name: 'Skipped', done: true }],
+  stages: ['Ideas', 'Planned', 'Booked', { name: 'Done', finished: true }, { name: 'Skipped', finished: true }],
   lanes: ['City weekend', 'Highlands road trip', 'Spring in the mountains'],
   cardSize: 'medium',
   fields: [
-    { name: 'Type', type: 'select', options: ['Stay', 'Food', 'Activity', 'Transport'], onFace: true, required: true, colourMode: 'option' },
-    { name: 'Photo', type: 'image', onFace: true },
-    { name: 'Date', type: 'date', onFace: true },
-    { name: 'Cost', type: 'number', onFace: true },
-    { name: 'Paid', type: 'checkbox', onFace: true },
-    { name: 'Packing', type: 'checklist', onFace: true },
-    { name: 'Notes', type: 'longtext', onFace: true },
-    { name: 'Booking link', type: 'url' },
+    { name: 'Type', type: 'select', options: ['Stay', 'Food', 'Activity', 'Transport'], onCard: true, required: true, colourMode: 'option' },
+    { name: 'Photo', type: 'image', onCard: true },
+    { name: 'Date', type: 'date', onCard: true },
+    { name: 'Cost', type: 'number', onCard: true },
+    { name: 'Paid', type: 'checkbox', onCard: true },
+    { name: 'Packing', type: 'checklist', onCard: true },
+    { name: 'Notes', type: 'longtext', onCard: true },
+    { name: 'Booking link', type: 'link' },
     { name: 'Suggested by', type: 'text' },
   ],
 });
@@ -70,29 +70,29 @@ trip(sm, 'Ideas', 'Scenic railway over the pass', { Type: 'Transport', Photo: pi
 trip(sm, 'Planned', 'Noodle bar near the station', { Type: 'Food', Photo: pic('soup'), Cost: 15 });
 trip(sm, 'Done', 'Pick the dates', { Type: 'Activity', Notes: 'First two weeks of April.' });
 
-// ---------- Issues: web app (the technical example: an agent files cards, external ids, show more) ----------
+// ---------- Issues: web app (the technical example: an agent files cards with its own ids, show more) ----------
 const issues = core.createBoard(A, {
   name: 'Issues: web app',
   purpose: 'Bugs, features and chores for a made-up web app. A CI agent files test failures here; people triage and build.',
-  rules: '**External id = the issue key** (WEB-123). Re-send to update a card, never make a second one.\n'
+  rules: '**MCP client’s id = the issue key** (WEB-123). Re-send to update a card, never make a second one.\n'
     + '- CI failures: Kind bug, Component from the failing suite, Priority P2; P1 and the Expedite lane if main is red.\n'
     + '- Put the failing test and a link to the run in Details.\n'
     + '- Never close a card: people move cards to Done.',
-  stages: ['Backlog', { name: 'In progress', colour: 1 }, { name: 'In review', colour: 3 }, { name: 'Done', done: true, colour: 2 }, { name: "Won't do", done: true }],
+  stages: ['Backlog', { name: 'In progress', colour: 1 }, { name: 'In review', colour: 3 }, { name: 'Done', finished: true, colour: 2 }, { name: "Won't do", finished: true }],
   lanes: ['Expedite', 'Normal'],
   fields: [
-    { name: 'Priority', type: 'select', options: ['P1', 'P2', 'P3'], onFace: true, required: true, colourMode: 'option' },
-    { name: 'Kind', type: 'multiselect', options: ['bug', 'feature', 'chore'], onFace: true, colourMode: 'option' },
-    { name: 'Component', type: 'select', options: ['API', 'Web', 'Auth', 'Billing'], onFace: true, colourMode: 'field' },
-    { name: 'Estimate', type: 'number', onFace: true },
-    { name: 'Due', type: 'date', onFace: true },
-    { name: 'Acceptance', type: 'checklist', onFace: true },
-    { name: 'PR', type: 'url' },
+    { name: 'Priority', type: 'select', options: ['P1', 'P2', 'P3'], onCard: true, required: true, colourMode: 'option' },
+    { name: 'Kind', type: 'multiselect', options: ['bug', 'feature', 'chore'], onCard: true, colourMode: 'option' },
+    { name: 'Component', type: 'select', options: ['API', 'Web', 'Auth', 'Billing'], onCard: true, colourMode: 'field' },
+    { name: 'Estimate', type: 'number', onCard: true },
+    { name: 'Due', type: 'date', onCard: true },
+    { name: 'Acceptance', type: 'checklist', onCard: true },
+    { name: 'PR', type: 'link' },
     { name: 'Details', type: 'longtext' },
   ],
 });
 const issue = (lane, stage, key, title, f, extra = {}) => core.createCard(extra.actor ?? A, issues.id, {
-  title, lane, stage, externalId: key, index: 999, fields: f, description: extra.description });
+  title, lane, stage, clientCardId: key, index: 999, fields: f, description: extra.description });
 const ci = { actor: 'ci-agent' };
 const red = issue('Expedite', 'In progress', 'WEB-231', 'Checkout fails when the basket has more than 50 items', { Priority: 'P1', Kind: ['bug'], Component: 'Billing', Estimate: 2, Due: '2026-12-22',
   Details: 'Failing test: `checkout.spec › large basket`. Seen in run 1184 on main.', PR: 'https://git.example.com/web/pull/912' }, ci);
@@ -124,12 +124,12 @@ for (let i = 0; i < 30; i++) {
 const tasks = core.createBoard(A, {
   name: 'Tasks',
   purpose: 'Jobs around the house.',
-  stages: ['To do', 'This week', 'Doing', { name: 'Done', done: true }],
+  stages: ['To do', 'This week', 'Doing', { name: 'Done', finished: true }],
   fields: [
-    { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], onFace: true, colourMode: 'option' },
-    { name: 'Due', type: 'date', onFace: true },
-    { name: 'Effort', type: 'select', options: ['S', 'M', 'L'], onFace: true, colourMode: 'option' },
-    { name: 'Steps', type: 'checklist', onFace: true },
+    { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], onCard: true, colourMode: 'option' },
+    { name: 'Due', type: 'date', onCard: true },
+    { name: 'Effort', type: 'select', options: ['S', 'M', 'L'], onCard: true, colourMode: 'option' },
+    { name: 'Steps', type: 'checklist', onCard: true },
   ],
 });
 const task = (stage, title, f) => core.createCard(A, tasks.id, { title, stage, index: 999, fields: f });
@@ -143,21 +143,21 @@ task('Done', 'Replace the smoke alarm battery', { Area: 'Inside', Effort: 'S' })
 const fb = core.createBoard(A, {
   name: 'Monitoring findings',
   purpose: 'Things the monitoring jobs found that need a human look. One card per finding id; jobs update the card when they see it again.',
-  rules: 'External id = the finding id. Re-send to update (bump Last seen and Times seen), never a second card. '
+  rules: 'MCP client’s id = the finding id. Re-send to update (bump Last seen and Times seen), never a second card. '
     + 'Warnings: something is wrong or about to be. Info: worth knowing. Recommendations: a change to consider.',
-  stages: ['New', 'Looking at it', 'Waiting', { name: 'Resolved', done: true }, { name: "Won't fix", done: true }],
+  stages: ['New', 'Looking at it', 'Waiting', { name: 'Resolved', finished: true }, { name: "Won't fix", finished: true }],
   lanes: ['Warnings', 'Info', 'Recommendations'],
   fields: [
-    { name: 'Source', type: 'select', options: ['Nightly', 'Weekly review', 'Storage review', 'Network review', 'Security review'], onFace: true },
-    { name: 'Area', type: 'select', options: ['Storage', 'Backups', 'Network', 'Security', 'Power', 'Containers', 'Monitoring'], onFace: true, colourMode: 'field' },
-    { name: 'Last seen', type: 'date', onFace: true },
-    { name: 'Times seen', type: 'number', onFace: true },
+    { name: 'Source', type: 'select', options: ['Nightly', 'Weekly review', 'Storage review', 'Network review', 'Security review'], onCard: true },
+    { name: 'Area', type: 'select', options: ['Storage', 'Backups', 'Network', 'Security', 'Power', 'Containers', 'Monitoring'], onCard: true, colourMode: 'field' },
+    { name: 'Last seen', type: 'date', onCard: true },
+    { name: 'Times seen', type: 'number', onCard: true },
     { name: 'First seen', type: 'date' },
-    { name: 'Report', type: 'url' },
+    { name: 'Report', type: 'link' },
   ],
 });
-const finding = (stage, lane, externalId, title, [source, area, first, last, times], extra = {}) => core.createCard('monitoring', fb.id, {
-  title, stage, lane, externalId, index: 999,
+const finding = (stage, lane, clientCardId, title, [source, area, first, last, times], extra = {}) => core.createCard('monitoring', fb.id, {
+  title, stage, lane, clientCardId, index: 999,
   fields: { Source: source, Area: area, 'First seen': `2026-${first}`, 'Last seen': `2026-${last}`, 'Times seen': times, ...extra.fields },
   description: extra.description,
 });
@@ -183,7 +183,7 @@ finding("Won't fix", 'Recommendations', 'REC-NET-VLAN', 'Split smart-home device
 // ---------- Presents (a lane per person) ----------
 const gifts = core.createBoard(A, {
   name: 'Presents', purpose: 'Gift ideas (made up), a lane for each person.',
-  stages: ['Ideas', 'Bought', { name: 'Wrapped', done: true }], lanes: ['Sam', 'Alex'],
+  stages: ['Ideas', 'Bought', { name: 'Wrapped', finished: true }], lanes: ['Sam', 'Alex'],
 });
 core.createCard(A, gifts.id, { title: 'Board game', lane: 'Sam' });
 core.createCard(A, gifts.id, { title: 'Bike lights', stage: 'Bought', lane: 'Alex' });

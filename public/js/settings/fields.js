@@ -3,7 +3,7 @@ import { $, api, esc, I, fail, dialog, confirmDialog } from '../util.js';
 import { chip } from '../face.js';
 import { panel, field, action, grip, sortable, saver, swatch, COLOURS } from './parts.js';
 
-const TYPES = { text: 'Text', longtext: 'Long text', number: 'Number', date: 'Date', select: 'Select', multiselect: 'Multi-select', url: 'Link', image: 'Image', checkbox: 'Checkbox', checklist: 'Checklist' };
+const TYPES = { text: 'Text', longtext: 'Long text', number: 'Number', date: 'Date', select: 'Select', multiselect: 'Multi-select', link: 'Link', image: 'Image', checkbox: 'Checkbox', checklist: 'Checklist' };
 const splitOpts = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
 
 let openField = null; // the open field's id: kept while the page redraws after each save
@@ -21,7 +21,7 @@ const dot = (f) => {
   if (!f.options) return '<span class="dot"></span>';
   return f.colourMode === 'field' ? `<span class="dot" style="background:var(--c${f.fieldColour ?? 1})"></span>` : `<span class="dot ${f.colourMode}"></span>`;
 };
-const summary = (f) => [f.required && 'Required', f.onFace && 'On card',
+const summary = (f) => [f.required && 'Required', f.onCard && 'On card',
   f.options && `${f.options.length} option${f.options.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
 const tick = (act, label, on, help) => `<label class="check"><input type="checkbox" data-act="${act}"${on ? ' checked' : ''}> ${label}</label><span class="help">${help}</span>`;
 
@@ -36,7 +36,7 @@ const fieldRow = (f, i, n) => {
       ${f.options ? `${field('Options', `<input class="input" data-act="options" value="${esc(f.options.join(', '))}">`, 'Separate them with commas.')}
       <div class="line"><b>Colour</b>${colourPicker(f)}</div>
       <div class="line chips"><b>Preview</b>${f.options.map((o) => chip(f, o)).join('')}</div>` : ''}
-      <div class="ticklist">${tick('face', 'Show on card', f.onFace, 'Otherwise you only see it when you open the card.')}
+      <div class="ticklist">${tick('face', 'Show on card', f.onCard, 'Otherwise you only see it when you open the card.')}
         ${tick('required', 'Required', f.required, 'New cards can’t be added without it.')}</div>
       <div class="line"><button type="button" class="btn small" data-act="up"${i === 0 ? ' disabled' : ''}>Move up</button>
         <button type="button" class="btn small" data-act="down"${i === n - 1 ? ' disabled' : ''}>Move down</button></div>
@@ -81,7 +81,7 @@ export function renderFields(main, { b, redraw }) {
   section.addEventListener('change', (e) => {
     const f = of(e.target), act = e.target.dataset.act;
     if (act === 'required') patch(f, { required: e.target.checked });
-    if (act === 'face') patch(f, { onFace: e.target.checked });
+    if (act === 'face') patch(f, { onCard: e.target.checked });
     if (act === 'options') changeOptions(f, splitOpts(e.target.value), url(f), run);
   });
   section.addEventListener('click', async (e) => {
@@ -113,7 +113,7 @@ export function renderFields(main, { b, redraw }) {
   add.type.onchange = () => { add.options.hidden = !['select', 'multiselect'].includes(add.type.value); add.options.required = !add.options.hidden; };
   $('#add-field', main).onsubmit = (e) => {
     e.preventDefault();
-    run(() => api('POST', `boards/${b.id}/fields`, { name: add.name.value, type: add.type.value, onFace: true, ...(add.options.hidden ? {} : { options: splitOpts(add.options.value) }) }));
+    run(() => api('POST', `boards/${b.id}/fields`, { name: add.name.value, type: add.type.value, onCard: true, ...(add.options.hidden ? {} : { options: splitOpts(add.options.value) }) }));
   };
 }
 

@@ -53,7 +53,7 @@ export function checkFieldDef(input, existing) {
   }
   if (!existing) out.type = type;
   if (input.required !== undefined) out.required = input.required ? 1 : 0;
-  if (input.onFace !== undefined) out.on_face = input.onFace ? 1 : 0;
+  if (input.onCard !== undefined) out.on_card = input.onCard ? 1 : 0;
   if (type === 'select' || type === 'multiselect') {
     if (!existing || input.options !== undefined) {
       const opts = names(input.options ?? [], 'Options');
@@ -64,8 +64,7 @@ export function checkFieldDef(input, existing) {
     throw invalid('only select fields have options');
   }
   const select = type === 'select' || type === 'multiselect';
-  // How its chips are coloured. `colour` true/false is the switch from before 0.9: per option, or none.
-  const mode = input.colourMode !== undefined ? input.colourMode : input.colour === undefined ? undefined : input.colour ? 'option' : 'none';
+  const mode = input.colourMode; // how its chips are coloured
   if (mode !== undefined) {
     if (!COLOUR_MODES.includes(mode)) throw invalid(`colour mode must be one of ${COLOUR_MODES.join(', ')}`);
     if (mode !== 'none' && !select) throw invalid('only select fields can colour their chips');
@@ -115,7 +114,7 @@ export function fieldValue(f, v) {
       for (const x of list) if (!opts.includes(x)) throw bad(`"${x}" is not one of ${opts.join(', ')}`);
       return [...new Set(list)];
     }
-    case 'url':
+    case 'link':
     case 'image': { // an image is a picture's web address (e.g. a photo); Ema never stores the file
       let u;
       try { u = new URL(String(v).trim()); } catch { throw bad('must be a web address'); }

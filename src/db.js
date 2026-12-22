@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 export const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations/', import.meta.url));
 
-// Numbered migrations: migrations/009-baseline.sql, 010-name.sql, … applied in order at start-up, each in its own
+// Numbered migrations: migrations/012-baseline.sql, 013-name.sql, … applied in order at start-up, each in its own
 // transaction, and recorded in schema_migration. The first file is the baseline: the whole schema at the time older
-// migrations were squashed into it (009, Ema 0.8.0). A new database runs everything from the baseline on; one that came
+// migrations were squashed into it (012, Ema 0.13.0). A new database runs everything from the baseline on; one that came
 // up through the squashed migrations is at the baseline already. A database from before the baseline, or with a
 // migration this code doesn't know, is refused.
 export function loadMigrations(dir = MIGRATIONS_DIR) {
@@ -16,7 +16,7 @@ export function loadMigrations(dir = MIGRATIONS_DIR) {
   let first;
   return files.map((name, i) => {
     const m = /^(\d{3})-[a-z0-9-]+\.sql$/.exec(name);
-    if (!m) throw new Error(`migration file name "${name}" should look like 010-some-name.sql`);
+    if (!m) throw new Error(`migration file name "${name}" should look like 013-some-name.sql`);
     const id = Number(m[1]);
     first ??= id;
     if (id !== first + i) throw new Error(`migrations must be numbered on from ${String(first).padStart(3, '0')} without gaps (found ${name})`);
@@ -53,7 +53,7 @@ function migrate(db, migrations, file) {
       + 'Run the newer version, or restore a backup from before the upgrade.');
   }
   if (newest && newest < baseline) {
-    throw new Error(`${file} is from an Ema older than 0.8.0 (migration ${newest}). Open it with Ema 0.8.0 first, which `
+    throw new Error(`${file} is from an Ema older than 0.13.0 (migration ${newest}). Open it with Ema 0.13.0 first, which `
       + `brings it to migration ${baseline}; this version starts there.`);
   }
   // Names are checked after the baseline only: a database that came up through the squashed migrations recorded

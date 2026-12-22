@@ -70,7 +70,7 @@ async function newBoard() {
     const stages = lines(v.stages);
     const b = await api('POST', 'boards', {
       name: v.name, purpose: v.purpose, lanes: lines(v.lanes),
-      stages: stages.map((name, i) => ({ name, done: i === stages.length - 1 && stages.length > 1 && /^done$/i.test(name) })),
+      stages: stages.map((name, i) => ({ name, finished: i === stages.length - 1 && stages.length > 1 && /^done$/i.test(name) })),
     });
     go(boardHash(b.id));
   } catch (e) { fail(e); }

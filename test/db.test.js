@@ -19,7 +19,7 @@ test('a fresh database gets every migration, recorded in order', () => {
   const db = openDb(':memory:');
   assert.deepEqual(applied(db).map((m) => m.name), loadMigrations().map((m) => m.name));
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name);
-  for (const t of ['board', 'stage', 'lane', 'field', 'card', 'comment', 'board_config', 'activity', 'user', 'session', 'token']) {
+  for (const t of ['board', 'stage', 'lane', 'field', 'card', 'comment', 'board_config', 'history', 'user', 'session', 'token']) {
     assert.ok(tables.includes(t), `table ${t}`);
   }
 });
@@ -65,7 +65,7 @@ test('migration files must be numbered without gaps', () => {
   assert.throws(() => loadMigrations(migrationsDir({ '009-a.sql': '', '011-c.sql': '' })), /numbered on from 009 without gaps/);
 });
 
-// The baseline: the first file's number is where the chain starts (009, the 0.8.0 squash).
+// The baseline: the first file's number is where the chain starts (012, the 0.13.0 squash).
 const recordOld = (file, upTo) => {
   // A database that came up through the squashed migrations: their names recorded, ids 1 to upTo.
   const db = openDb(file, { migrations: loadMigrations(migrationsDir({ '001-old.sql': 'CREATE TABLE a (x);' })) });
@@ -74,9 +74,9 @@ const recordOld = (file, upTo) => {
   closeDb(db);
 };
 
-test('the shipped migrations start at the 009 baseline, and a fresh database records it', () => {
+test('the shipped migrations start at the 012 baseline, and a fresh database records it', () => {
   const ms = loadMigrations();
-  assert.equal(ms[0].name, '009-baseline.sql');
+  assert.equal(ms[0].name, '012-baseline.sql');
   const db = openDb(':memory:');
   assert.deepEqual(applied(db).map((m) => m.id), ms.map((m) => m.id));
   assert.deepEqual(db.prepare('SELECT id, name, login FROM user').all(), [{ id: 1, name: 'Owner', login: null }]);
@@ -100,7 +100,7 @@ test('a database from before the baseline is refused and left alone', () => {
   const file = path.join(tmp(), 'ema.db');
   recordOld(file, 6);
   const ms = loadMigrations(migrationsDir({ '009-baseline.sql': 'CREATE TABLE z (x);' }));
-  assert.throws(() => openDb(file, { migrations: ms }), /older than 0\.8\.0 \(migration 6\)\. Open it with Ema 0\.8\.0 first/);
+  assert.throws(() => openDb(file, { migrations: ms }), /older than 0\.13\.0 \(migration 6\)\. Open it with Ema 0\.13\.0 first/);
   const db = new Database(file, { readonly: true });
   assert.deepEqual(applied(db).map((m) => m.id), [1, 2, 3, 4, 5, 6]);
   assert.ok(!db.prepare("SELECT name FROM sqlite_master WHERE name = 'z'").get());

@@ -68,23 +68,23 @@ export function md(src) {
   }).join('');
 }
 
-// ---------- activity lines ----------
+// ---------- history lines ----------
 export function actorHtml(a) {
   return a === 'ui' ? '<span class="actor">you</span>' : `<span class="actor token" title="MCP token">${esc(a)}</span>`;
 }
 const place = (p) => (p ? esc(p.lane ? `${p.stage} · ${p.lane}` : p.stage) : '');
-export function activityText(a, { withTitle = false } = {}) {
+export function historyText(a, { withTitle = false } = {}) {
   const d = a.detail || {};
   const t = withTitle && d.title ? ` <b>${esc(d.title)}</b>` : '';
   switch (a.action) {
     case 'card.created': return `created${t} in <b>${place({ stage: d.stage, lane: d.lane })}</b>`;
-    case 'card.updated': return `changed${t} ${esc((d.changed || []).map((x) => (x === 'external id' ? 'the MCP client’s id' : x)).join(', '))}${d.by ? ' (sent again by its MCP client)' : ''}`;
+    case 'card.updated': return `changed${t} ${esc((d.changed || []).join(', '))}${d.by === 're-sent' ? ' (sent again by its MCP client)' : d.by ? ` (${esc(d.by)})` : ''}`;
     case 'card.moved': return `moved${t} <b>${place(d.from)} → ${place(d.to)}</b>`;
     case 'card.commented': return `commented${t ? ` on${t}` : ''}`;
     case 'card.archived': return `archived${t}${d.olderThanDays != null ? ` (older than ${d.olderThanDays} days)` : ''}`;
     case 'card.restored': return `restored${t}`;
     case 'card.deleted': return `deleted${t}`;
-    case 'board.config': return `changed the board setup: ${esc(String(d.change || '').replace('.', ' '))}${d.name ? ` ${esc(d.name)}` : ''}`;
+    case 'board.settings': return `changed the board settings: ${esc(String(d.change || '').replace('.', ' '))}${d.name ? ` ${esc(d.name)}` : ''}`;
     case 'board.password-set': return 'set the board password';
     case 'board.password-cleared': return 'removed the board password';
     default: return esc(a.action);

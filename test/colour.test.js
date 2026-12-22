@@ -12,8 +12,8 @@ const setup = () => {
   const b = core.createBoard('ui', {
     name: 'Trips',
     fields: [
-      { name: 'Where', type: 'multiselect', options: ['City', 'Coast'], onFace: true, colourMode: 'option' },
-      { name: 'Type', type: 'select', options: ['Stay', 'Food'], onFace: true },
+      { name: 'Where', type: 'multiselect', options: ['City', 'Coast'], onCard: true, colourMode: 'option' },
+      { name: 'Type', type: 'select', options: ['Stay', 'Food'], onCard: true },
       { name: 'Notes', type: 'text' },
     ],
   });
@@ -34,15 +34,6 @@ test('a select field colours its chips none (the default), per option or in the 
   core.updateField('ui', b.id, id.Notes, { colourMode: 'none' }); // none is fine on any field
 });
 
-test('the colour switch from before 0.9 still works: true is per option, false is none', () => {
-  const { core, b, id, field } = setup();
-  core.updateField('ui', b.id, id.Type, { colour: true });
-  assert.equal(field('Type').colourMode, 'option');
-  core.updateField('ui', b.id, id.Type, { colour: false });
-  assert.equal(field('Type').colourMode, 'none');
-  assert.throws(() => core.updateField('ui', b.id, id.Notes, { colour: true }), /only select fields/);
-});
-
 test('each select field gets the next palette colour no other live field has; it can be picked', () => {
   const { core, b, id, field } = setup();
   assert.deepEqual(core.getBoard('ui', b.id).fields.map((f) => f.fieldColour), [1, 2, null]);
@@ -60,52 +51,14 @@ test('each select field gets the next palette colour no other live field has; it
   assert.deepEqual(many.fields.map((f) => f.fieldColour), [1, 2, 3, 4, 5, 6, 1, 2, 3]); // past 6, round again
 });
 
-test('the colour mode and field colour are part of the setup: logged and exported', () => {
+test('the colour mode and field colour are part of the settings: logged and exported', () => {
   const { core, b, id } = setup();
   core.updateField('ui', b.id, id.Where, { colourMode: 'field', fieldColour: 4 });
-  const last = core.listSetupChanges('ui', b.id)[0];
+  const last = core.listSettingsChanges('ui', b.id)[0];
   assert.deepEqual(last.change.what, ['colour']); // mode and colour changed together: one entry
   core.updateField('ui', b.id, id.Type, { colourMode: 'field' });
   const out = core.exportBoard('ui', b.id, { cards: false });
-  assert.equal(out.formatVersion, 3);
+  assert.equal(out.formatVersion, 4);
   assert.deepEqual(out.board.fields.map(({ colourMode, fieldColour }) => ({ colourMode, fieldColour })),
     [{ colourMode: 'field', fieldColour: 4 }, { colourMode: 'field', fieldColour: 2 }, { colourMode: undefined, fieldColour: undefined }]);
-});
-
-test('upgrading a 0.8 database: the colour switch becomes per option, select fields get colours in board order', () => {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ema-test-')), 'ema.db');
-  const old = openDb(file, { migrations: loadMigrations().filter((m) => m.id === 9) });
-  const at = new Date().toISOString();
-  const board = (name) => Number(old.prepare('INSERT INTO board (name, created_at, updated_at) VALUES (?, ?, ?)').run(name, at, at).lastInsertRowid);
-  const field = (boardId, name, type, colour, position, retired = null, onFace = 0) => old.prepare(`INSERT INTO field (board_id, name, type, options, colour, on_face, position, retired_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(boardId, name, type, type.includes('select') ? '["a"]' : null, colour, onFace, position, retired);
-  const a = board('A');
-  field(a, 'Notes', 'text', 0, 1);
-  field(a, 'Type', 'select', 1, 2);
-  field(a, 'Old', 'select', 0, 3, at); // retired: coloured after the live ones
-  field(a, 'Where', 'multiselect', 0, 4);
-  const b = board('B');
-  for (let i = 1; i <= 8; i++) field(b, `S${i}`, 'select', 0, i);
-  // The lead select (first select on the face, board without lanes) kept its per-option stripe: it becomes per option.
-  const c = board('C');
-  field(c, 'Gone', 'select', 0, 1, at, 1); // retired: not the lead
-  field(c, 'Tags', 'multiselect', 0, 2, null, 1); // multi-select: never the lead
-  field(c, 'Lead', 'select', 0, 3, null, 1);
-  field(c, 'Second', 'select', 0, 4, null, 1);
-  const d = board('D'); // with lanes: the stripe is the lane's, no lead select
-  old.prepare('INSERT INTO lane (board_id, name, position) VALUES (?, ?, 1)').run(d, 'L');
-  field(d, 'First', 'select', 0, 1, null, 1);
-  closeDb(old);
-
-  const db = openDb(file);
-  const core = createCore({ db });
-  const fa = core.getBoard('ui', a).fields;
-  assert.deepEqual(fa.map((f) => [f.name, f.colourMode, f.fieldColour]),
-    [['Notes', 'none', null], ['Type', 'option', 1], ['Old', 'none', 3], ['Where', 'none', 2]]);
-  assert.deepEqual(core.getBoard('ui', b).fields.map((f) => f.fieldColour), [1, 2, 3, 4, 5, 6, 1, 2]);
-  assert.deepEqual(core.getBoard('ui', c).fields.map((f) => [f.name, f.colourMode]),
-    [['Gone', 'none'], ['Tags', 'none'], ['Lead', 'option'], ['Second', 'none']]);
-  assert.equal(core.getBoard('ui', d).fields[0].colourMode, 'none');
-  assert.ok(!db.prepare('PRAGMA table_info(field)').all().some((x) => x.name === 'colour'));
-  closeDb(db);
 });

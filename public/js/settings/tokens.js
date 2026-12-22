@@ -4,9 +4,9 @@ import { state } from '../state.js';
 import { panel, field } from './parts.js';
 
 const ACCESS = {
-  read: 'Read: see boards, cards and activity',
+  read: 'Read: see boards, cards and their history',
   write: 'Write: also add, change, move, comment on, archive and delete cards',
-  config: 'Config: also create boards and change their settings',
+  settings: 'Settings: also create boards and change their settings',
 };
 
 const boardNames = (ids) => (ids ? ids.map((id) => state.boards.find((b) => b.id === id)?.name ?? `board ${id} (archived or deleted)`).join(', ') : 'every board');

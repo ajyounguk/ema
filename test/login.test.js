@@ -30,8 +30,8 @@ test('login: set up on the first visit, then required for every API call but /he
     assert.deepEqual((await call('GET', '/api/auth')).body, { setUp: true, loggedIn: true, login: 'andy' });
     assert.equal((await call('GET', '/api/boards')).status, 200);
     assert.equal((await call('POST', '/api/auth/setup', { login: 'eve', password: 'take it over' }, { as: {} })).status, 400, 'only once');
-    assert.equal(core.getActivity('ui').find((a) => a.action === 'login.set-up').detail.login, 'andy');
-    assert.equal(JSON.stringify(core.getActivity('ui')).includes(LOGIN.password), false, 'the password is never logged');
+    assert.equal(core.getHistory('ui').find((a) => a.action === 'login.set-up').detail.login, 'andy');
+    assert.equal(JSON.stringify(core.getHistory('ui')).includes(LOGIN.password), false, 'the password is never logged');
 
     // Another browser: wrong password refused, right one (login case-insensitive) gets its own session.
     const other = {};
@@ -142,19 +142,19 @@ test('board passwords: a locked board shows its name only until this session unl
     assert.throws(() => core.setBoardPassword('ci-agent', b.id, 'secret'), /web UI only/);
     assert.throws(() => core.setBoardPassword('ui', b.id, 'abc'), /at least 4/);
     core.setBoardPassword('ui', b.id, 'sleigh');
-    assert.equal(core.getActivity('ui', { boardId: b.id })[0].action, 'board.password-set');
+    assert.equal(core.getHistory('ui', { boardId: b.id })[0].action, 'board.password-set');
 
     const list = (await call('GET', '/api/boards')).body;
     assert.deepEqual(list.find((x) => x.id === b.id), { id: b.id, name: 'Presents', archived: false, locked: true });
     assert.equal(list.find((x) => x.id === open.id).cards, 0);
     for (const [method, url] of [['GET', `/api/boards/${b.id}`], ['GET', `/api/boards/${b.id}/view`], ['GET', `/api/boards/${b.id}/export`],
-      ['GET', `/api/cards/${card.id}`], ['POST', `/api/cards/${card.id}/comments`], ['GET', `/api/activity?board=${b.id}`],
+      ['GET', `/api/cards/${card.id}`], ['POST', `/api/cards/${card.id}/comments`], ['GET', `/api/history?board=${b.id}`],
       ['PUT', `/api/boards/${b.id}/password`], ['DELETE', `/api/boards/${b.id}`]]) {
       const r = await call(method, url, method === 'GET' ? undefined : { body: 'x' });
       assert.equal(r.status, 423, `${method} ${url}`);
       assert.equal(r.body.error, 'locked');
     }
-    assert.ok((await call('GET', '/api/activity')).body.every((a) => a.boardId !== b.id), 'its activity is hidden too');
+    assert.ok((await call('GET', '/api/history')).body.every((a) => a.boardId !== b.id), 'its history is hidden too');
 
     assert.equal((await call('POST', `/api/boards/${b.id}/unlock`, { password: 'nope' })).status, 400);
     assert.equal((await call('POST', `/api/boards/${b.id}/unlock`, { password: 'sleigh' })).status, 200);
@@ -186,7 +186,7 @@ test('board passwords: not part of the setup, not exported, no hurdle for MCP to
   const core = createCore({ db: openDb(':memory:') });
   const b = core.createBoard('ui', { name: 'Presents' });
   core.setBoardPassword('ui', b.id, 'sleigh');
-  assert.equal(core.listSetupChanges('ui', b.id).length, 1, 'not a setup change');
+  assert.equal(core.listSettingsChanges('ui', b.id).length, 1, 'not a setup change');
   assert.equal(JSON.stringify(core.exportBoard('ui', b.id)).includes('scrypt'), false);
   assert.equal(core.createCard('elves', b.id, { title: 'Made-up gift' }).title, 'Made-up gift', 'tokens are scoped by board instead');
   assert.equal(core.checkBoardPassword(b.id, 'sleigh'), true);

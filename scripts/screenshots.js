@@ -41,7 +41,7 @@ const SHOTS = {
     await run(`(async () => {
       const boards = await (await fetch('api/boards')).json();
       const have = (await (await fetch('api/tokens')).json()).map((t) => t.name);
-      for (const [name, access, board] of [['ci-agent', 'write', ${JSON.stringify(ISSUES)}], ['trip-planner', 'config', ${JSON.stringify(TRIPS)}]]) {
+      for (const [name, access, board] of [['ci-agent', 'write', ${JSON.stringify(ISSUES)}], ['trip-planner', 'settings', ${JSON.stringify(TRIPS)}]]) {
         if (have.includes(name)) continue;
         const r = await fetch('api/tokens', { method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ name, access, boards: [boards.find((b) => b.name === board).id] }) });

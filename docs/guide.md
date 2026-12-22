@@ -19,7 +19,7 @@ Monitoring findings and Presents. Log in as `demo` / `password`.
 A board has two directions, and they mean different things:
 
 - **Stages** (shown as columns) are a card's **state**. Moving a card to the next stage is a step in its life: To do →
-  Doing → Done, or Ideas → Booked. Stages marked **done** finish a card.
+  Doing → Done, or Ideas → Booked. **Finished** stages are where work ends.
 - **Lanes** (bands across the board) are a **group or kind** that a card mostly keeps: the trip a booking belongs
   to, Warnings / Info, who a present is for. Every board has at least one; with just one (called Main unless you rename
   it) there's no lane header and the board is a plain kanban.
@@ -76,7 +76,7 @@ These save straight away. **Esc** closes the card.
 (Markdown). Nothing changes until you press **Save**; **Cancel** drops your edits and goes back to the card.
 Esc does too, asking first if you have unsaved changes.
 
-The **MCP client's id for this card** (`external_id` over MCP) is the client's own key, such as an issue key or a finding id. A client
+The **MCP client's id for this card** (`client_card_id` over MCP) is the client's own key, such as an issue key or a finding id. A client
 that sends the same key again updates this card instead of adding a duplicate. You can't edit it here, and it's never shown on the card face, but the filter matches it.
 
 **No silent overwrites.** If someone (or an MCP client) changed the card since you opened it, your change is refused with a
@@ -110,9 +110,9 @@ the board in the picker. On a phone the list is a screen of its own: tap a page,
 - **Archived cards:** see [Cards](#cards).
 - **Board password:** see [Login and board passwords](#login-and-board-passwords).
 - **Backup & history:** download the board as a JSON file. **Download board and cards** is the whole board, as a backup:
-  the setup plus every card (archived ones too) with its comments. **Download setup only** has no cards. Stages, lanes
+  the settings plus every card (archived ones too) with its comments. **Download settings only** has no cards. Stages, lanes
   and fields are named rather than given as internal ids, and the file has its own `formatVersion`, so it stays readable
-  across upgrades. Import comes later. Below it, the last 30 changes to the board's setup and who made them, with the
+  across upgrades. Import comes later. Below it, the last 30 changes to the board's settings and who made them, with the
   old text when the purpose or rules changed. There's no undo, so download the board before a big change.
 - **Archive or delete:** an archived board moves to **Archived boards**, where you can restore it. Deleting a board
   asks for your login password.
@@ -130,7 +130,7 @@ the board in the picker. On a phone the list is a screen of its own: tap a page,
 buttons. The name, purpose, card size and rules have a **Save** button, and leaving the page with unsaved edits asks first;
 everything else saves at once.
 
-Every change, by hand or by an MCP client, goes into the activity log with who made it.
+Every change, by hand or by an MCP client, goes into the history with who made it.
 
 ## Fields
 

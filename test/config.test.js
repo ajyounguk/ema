@@ -50,7 +50,7 @@ test('fields: rename freely, type fixed, retire then delete with confirm', () =>
   let b = core.createBoard('ui', { name: 'Trips', fields: [{ name: 'Kind', type: 'select', options: ['Stay', 'Food'] }] });
   const kind = b.fields[0];
   const card = core.createCard('ui', b.id, { title: 'Guesthouse in Alfama', fields: { Kind: 'Stay' } });
-  b = core.updateField('ui', b.id, kind.id, { name: 'Type', onFace: true });
+  b = core.updateField('ui', b.id, kind.id, { name: 'Type', onCard: true });
   assert.equal(b.fields[0].name, 'Type');
   assert.equal(core.getCard('ui', card.id).fields[kind.id], 'Stay', 'values follow the field id');
   assert.throws(() => core.updateField('ui', b.id, kind.id, { type: 'text' }), /type can't change/);
@@ -73,21 +73,28 @@ test('every setup change is logged with its actor; the old purpose and rules are
   core.updateBoard('trip-planner', b.id, { name: 'House jobs', purpose: 'Around the house', rules: 'Anything goes.' });
   core.addStage('ui', b.id, { name: 'Waiting' });
   core.updateBoard('ui', b.id, { name: 'House jobs' }); // no change: not logged
-  const log = core.listSetupChanges('ui', b.id);
+  const log = core.listSettingsChanges('ui', b.id);
   assert.deepEqual(log.map((x) => [x.actor, x.change.change]), [['ui', 'stage.added'], ['trip-planner', 'board.updated'], ['ui', 'created']]);
   assert.deepEqual(log[1].change.changed, ['name', 'purpose', 'rules']);
   assert.deepEqual(log[1].change.was, { rules: 'One job per card.' }, 'an empty purpose is not worth keeping');
-  assert.equal(core.listSetupChanges('ui', b.id, { limit: 1 }).length, 1);
+  assert.equal(core.listSettingsChanges('ui', b.id, { limit: 1 }).length, 1);
 });
 
-test('stages can be marked done, at creation or later', () => {
+test('the settings changes give a renamed field its old and new name, and show on card in the words of the app', () => {
+  const core = createCore({ db: openDb(':memory:') });
+  const b = core.createBoard('ui', { name: 'Jobs', fields: [{ name: 'Due', type: 'date' }] });
+  core.updateField('ui', b.id, 'Due', { name: 'Deadline', onCard: true });
+  assert.deepEqual(core.listSettingsChanges('ui', b.id)[0].change, { change: 'field.updated', name: 'Due', what: ['renamed Due → Deadline', 'show on card'] });
+});
+
+test('stages can be marked finished, at creation or later', () => {
   const core = fresh();
-  let b = core.createBoard('ui', { name: 'Trips', stages: ['Ideas', { name: 'Done', done: true }] });
-  assert.deepEqual(b.stages.map((c) => c.done), [false, true]);
-  b = core.updateStage('ui', b.id, b.stages[0].id, { done: true });
-  assert.equal(b.stages[0].done, true);
-  b = core.addStage('ui', b.id, { name: 'Skipped', done: true });
-  assert.equal(b.stages[2].done, true);
+  let b = core.createBoard('ui', { name: 'Trips', stages: ['Ideas', { name: 'Done', finished: true }] });
+  assert.deepEqual(b.stages.map((c) => c.finished), [false, true]);
+  b = core.updateStage('ui', b.id, b.stages[0].id, { finished: true });
+  assert.equal(b.stages[0].finished, true);
+  b = core.addStage('ui', b.id, { name: 'Skipped', finished: true });
+  assert.equal(b.stages[2].finished, true);
 });
 
 test('archive, restore and delete a board', () => {
@@ -102,7 +109,7 @@ test('archive, restore and delete a board', () => {
   assert.throws(() => core.deleteBoard('ui', b.id), /confirm/);
   core.deleteBoard('ui', b.id, { confirm: true });
   assert.throws(() => core.getBoard('ui', b.id), (e) => e.code === 'not_found');
-  assert.equal(core.getActivity('ui', { boardId: b.id })[0].detail.cards, 1);
+  assert.equal(core.getHistory('ui', { boardId: b.id })[0].detail.cards, 1);
 });
 
 test('select options: a rename carries the cards along; dropping an option that cards hold needs confirm', () => {
@@ -125,9 +132,9 @@ test('select options: a rename carries the cards along; dropping an option that 
   assert.equal(core.getCard('ui', a.id).version, a.version + 1);
   const card = core.updateCard('ui', a.id, { version: a.version + 1, fields: { Component: 'Web app' } }); // re-sending works
   assert.equal(card.version, a.version + 1, 'nothing changed, so no new version');
-  const log = core.getActivity('ui', { boardId: b.id });
+  const log = core.getHistory('ui', { boardId: b.id });
   assert.ok(log.some((x) => x.action === 'card.updated' && x.cardId === a.id && x.detail.by === 'option change'));
-  assert.deepEqual(log.find((x) => x.action === 'board.config').detail.renamed, { Web: 'Web app' });
+  assert.deepEqual(log.find((x) => x.action === 'board.settings').detail.renamed, { Web: 'Web app' });
 
   // A new list that drops an option still on cards is refused, with counts, until renamed or confirmed.
   assert.throws(() => core.updateField('ui', b.id, 'Tags', { options: ['funny', 'scary', 'epic'] }),

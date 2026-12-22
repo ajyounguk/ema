@@ -21,7 +21,7 @@ test('createBoard stores the setup and logs the actor', () => {
   assert.equal(b.name, 'Issues');
   assert.deepEqual(b.stages.map((c) => c.name), ['Backlog', 'Done']);
   assert.deepEqual(b.lanes.map((x) => x.name), ['Main']); // every board has a lane
-  const entry = core.getActivity('ui', { boardId: b.id }).find((a) => a.action === 'board.created');
+  const entry = core.getHistory('ui', { boardId: b.id }).find((a) => a.action === 'board.created');
   assert.equal(entry.actor, 'ci-agent');
   assert.equal(entry.action, 'board.created');
   assert.equal(entry.at, clock.toISOString());

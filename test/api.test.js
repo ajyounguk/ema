@@ -25,7 +25,7 @@ test('boards can be created and read; the UI acts as "ui" for the logged-in user
   const { body } = await call('GET', `/api/boards/${created.body.id}`);
   assert.deepEqual(body.lanes.map((r) => r.name), ['Inside', 'Outside']);
   assert.deepEqual((await call('GET', '/api/boards')).body.map((b) => b.name), ['Tasks']);
-  const entry = (await call('GET', `/api/activity?board=${created.body.id}`)).body.find((a) => a.action === 'board.created');
+  const entry = (await call('GET', `/api/history?board=${created.body.id}`)).body.find((a) => a.action === 'board.created');
   assert.equal(entry.actor, 'ui');
   assert.equal(entry.userId, 1);
 });

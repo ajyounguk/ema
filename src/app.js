@@ -169,15 +169,15 @@ export function createApp({ core, guard = createGuard() }) {
     res.json(core.deleteBoard(A(req), board, { confirm: true }));
   });
   api.get('/boards/:board/view', (req, res) => res.json(core.boardView(A(req), B(req))));
-  // A download: ?cards=0 for the setup only (a template).
+  // A download: ?cards=0 for the settings only (a template).
   api.get('/boards/:board/export', (req, res) => {
     const out = core.exportBoard(A(req), B(req), { cards: req.query.cards !== '0' });
     const slug = out.board.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'board';
-    const name = `ema-${slug}${req.query.cards === '0' ? '-setup' : ''}-${out.exportedAt.slice(0, 10)}.json`;
+    const name = `ema-${slug}${req.query.cards === '0' ? '-settings' : ''}-${out.exportedAt.slice(0, 10)}.json`;
     res.set('Content-Disposition', `attachment; filename="${name}"`);
     res.type('application/json').send(JSON.stringify(withVersion(out, version), null, 2));
   });
-  api.get('/boards/:board/changes', (req, res) => res.json(core.listSetupChanges(A(req), B(req))));
+  api.get('/boards/:board/changes', (req, res) => res.json(core.listSettingsChanges(A(req), B(req))));
 
   // stages, lanes, fields
   for (const [path, add, update, remove] of [
@@ -213,12 +213,12 @@ export function createApp({ core, guard = createGuard() }) {
   api.patch('/tokens/:token', (req, res) => res.json(core.updateToken(A(req), req.params.token, req.body)));
   api.delete('/tokens/:token', (req, res) => res.json(core.revokeToken(A(req), req.params.token)));
 
-  // activity: a locked board's entries only once this session has unlocked it
-  api.get('/activity', (req, res) => {
+  // history: a locked board's entries only once this session has unlocked it
+  api.get('/history', (req, res) => {
     const boardId = req.query.board ? Number(req.query.board) : null;
     if (boardId != null) gate(req, boardId);
     const locked = core.lockedBoards();
-    res.json(core.getActivity(A(req), { boardId, since: req.query.since || null, limit: req.query.limit })
+    res.json(core.getHistory(A(req), { boardId, since: req.query.since || null, limit: req.query.limit })
       .filter((a) => a.boardId == null || !locked.has(a.boardId) || unlocked(req, a.boardId)));
   });
   api.use((req, res) => res.status(404).json({ error: 'not_found', message: `no route ${req.method} ${req.path}` }));

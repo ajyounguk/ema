@@ -14,7 +14,7 @@ export async function renderArchivedCards(main, { b }) {
       <ul class="items arch" id="list"></ul>
       <button class="cellbtn more" id="more" hidden>Show more</button>`)}
     ${panel('Archive old cards', 'Clear out a stage in one go. Matching cards move to the list above.', `<form class="addrow" id="tidy">
-      <label>Cards in <select class="select" name="stage">${b.stages.map((x) => `<option value="${x.id}"${x.done ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <label>Cards in <select class="select" name="stage">${b.stages.map((x) => `<option value="${x.id}"${x.finished ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
       <label>unchanged for <input class="input" type="number" name="days" min="0" value="30" required> days</label>
       <button class="btn">Archive them</button></form>`)}`;
 

@@ -10,7 +10,7 @@ export function renderLogin(app, { setUp }) {
         <p class="hint">Ema has no login yet. Choose one: you'll need it in every browser you use Ema from.
         MCP clients keep using their tokens.</p>`}
       <form class="form" id="auth">
-        <label>Login<input class="input" name="login" required maxlength="40" autocomplete="username" autocapitalize="none"></label>
+        <label>Login name<input class="input" name="login" required maxlength="40" autocomplete="username" autocapitalize="none"></label>
         <label>Password${setUp ? '' : ' <span class="muted">(at least 8 characters)</span>'}
           <input class="input" type="password" name="password" required ${setUp ? '' : 'minlength="8"'} autocomplete="${setUp ? 'current-password' : 'new-password'}"></label>
         ${setUp ? '' : '<label>Password again<input class="input" type="password" name="again" required minlength="8" autocomplete="new-password"></label>'}

@@ -10,7 +10,7 @@ import { fieldsApi } from './core/fields.js';
 import { cardsApi } from './core/cards.js';
 import { exportApi } from './core/export.js';
 import { authApi } from './core/auth.js';
-import { activityApi } from './core/activity.js';
+import { historyApi } from './core/history.js';
 
 export {
   CoreError, DEFAULT_USER, FIELD_TYPES, CARD_SIZES, CHECKLIST_MAX, EXPORT_FORMAT, EXPORT_VERSION, COLOUR_MODES,
@@ -28,6 +28,6 @@ export function createCore({ db, now = () => new Date() }) {
     ...cardsApi(ctx),
     ...exportApi(ctx),
     ...authApi(ctx),
-    ...activityApi(ctx),
+    ...historyApi(ctx),
   };
 }
