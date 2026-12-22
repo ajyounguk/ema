@@ -5,101 +5,150 @@
   <img src="docs/logo.svg" alt="Ema: a smiling wooden plaque beside the name" width="260">
 </picture>
 
-A simple kanban board you set up your way, for anything you want to keep track of. It runs on your own machine or
-server, and your data stays in one file there.
+**See everything you're keeping track of at a glance: what's waiting, what's under way and what's done.**
 
-**[User guide](docs/guide.md)** · **[Try it](#try-it)** · **[Install](#install)** ·
-**[Connect an AI assistant](docs/mcp.md)** · **[Changelog](docs/changelogs/)**
+Think of sticky notes on a wall. Each note is something to do, decide or remember, and you move it from "To do" to
+"Doing" to "Done" as it progresses. Ema is that wall in your browser. The notes are **cards**, the wall is a **board**,
+and one look tells you where everything stands. You may know the idea as a kanban board.
 
-![A trip planning board: lanes for three trips, stages from Ideas to Skipped, picture cards with type, date and cost](docs/screenshots/board.png)
+The best part is how far you can shape it. A holiday isn't a bug list, and neither is the pile of jobs
+waiting around the house, so each gets a board that suits it. You choose the columns, how cards are grouped, what each
+card holds and which details show on the front. It's all done in the browser, with no code or config files, and you
+can change your mind as you go.
 
-Ema is complete on its own, with no AI needed. If you do use an AI assistant, it can work the same boards with you:
-[an optional extra](#an-optional-extra-your-ai-assistant-on-the-board), built in.
+Using it is the easy part: add a card, fill in what matters, drag it along as things move on. Ema runs on your own
+computer or server, so your boards stay with you. And if you use an AI assistant, you can let it add and update cards
+too, through the built-in MCP server. That's entirely optional: Ema is complete without it.
 
-> **Alpha.** Features can still change. Since 0.8 the data model is stable: upgrades keep your boards. Keep backups
-> anyway.
+The name comes from Japan: an *ema* (絵馬) is a small wooden plaque that people write a wish on and hang on a board at a
+shrine.
+
+![A trip planning board: a lane for each trip, stages from Ideas to Skipped, and picture cards with type, date and cost](docs/screenshots/board.png)
 
 ## What you can use it for
 
-Every board gets its own stages, lanes and fields, so each one fits what it holds:
+Anything that starts as an idea or a job and ends up finished. A few to get you thinking:
 
-| Board | Stages | Lanes | Fields |
-|---|---|---|---|
-| Trip planning | Ideas → Planned → Booked → Done | One per trip | Photo, date, cost, packing list |
-| Jobs around the house | To do → This week → Doing → Done | Just one | Area, due date, effort, steps |
-| Issues for an app | Backlog → In progress → In review → Done | Expedite, and the rest | Priority, kind, estimate |
-| Presents, behind a password | Ideas → Bought → Wrapped | One per person | Price, shop link |
+**Plan a trip.** Collect places to stay, things to see and somewhere good for dinner, each with a photo, a date and a
+cost. Give every trip its own band across the board, and you can see what's booked, what's still an idea and what you
+decided against.
 
-**Stages** (columns) are how far along a card is. **Lanes** (bands across the board) group cards that belong together.
-With a single lane, it's a plain kanban board. More in the guide: [Stages and lanes](docs/guide.md#stages-and-lanes).
+**Stay on top of the house.** Keep the dripping tap, the car service and the half-painted shed in one place. Add due
+dates, mark what's a quick job and what will take the weekend, and tick off the steps of the bigger ones.
 
-## Features
+**Run a project.** Track bugs, features and chores with priorities, estimates and links to the code. Give urgent work
+its own lane so it never gets lost in the backlog, and keep the discussion in the comments on each card.
 
-- **Set up each board in the browser:** stages with colours, lanes, and [fields](docs/guide.md#fields): text, number,
-  date, select, link, image, checkbox and checklist.
-- **Cards that show what matters:** pick which fields appear on the card, with coloured chips, pictures and three card
-  sizes, or switch to a one-line list.
-- **Drag and drop**, Markdown descriptions, comments, a filter and an archive.
-- **No lost edits:** if a card changed while you had it open, Ema tells you instead of overwriting it.
-- **A history** of every change, with who made it.
-- **A login**, and an optional password per board.
-- **Export** a board to JSON, with or without its cards.
-- **Light and dark** themes.
-- **Easy to run:** one container and one SQLite file.
+**Sort out presents.** Note ideas when you think of them, grouped by person, and see who you still have to buy for.
+Put a password on that board and it stays a surprise.
 
-The **[user guide](docs/guide.md)** covers all of it, with pictures.
+**Keep an eye on things.** Let scripts or scheduled checks file what they find, such as a failed backup or a
+certificate about to expire, and work through it like any other list.
 
-**Planned:** automations (such as calling a webhook when a card enters a stage), live updates, import, more users and
-sharing. For now there is one login, and moving a card on a phone uses the pickers in the card rather than dragging.
+Or a reading list, job applications, a house move, a garden through the year. If it has steps, it can be a board.
 
-## An optional extra: your AI assistant on the board
+## Make it yours
 
-Ema has a built-in [MCP](https://modelcontextprotocol.io) server, so an AI assistant or a script can add and work cards
-on the boards you allow. The board becomes the place where you see what it suggests, and decide:
+Start with a name and a few columns, and add the rest when you need it.
+
+- **Stages** are the columns a card moves through. Name them, colour them and drag them into order.
+- **Lanes** group cards into bands across the board: one per trip, per person or per priority. Don't need them? Stick
+  with one and you have a plain kanban board.
+- **Fields** are the details a card holds: text, numbers, dates, pick lists, links, pictures, tick boxes and
+  checklists. You decide which ones show on the front of the card.
+- **The look** is yours too: coloured labels, small, medium or large cards, a compact list view, and light and dark
+  themes.
+
+![The settings of an issues board: the pages on the left, and the Stages page with a name and a colour for each stage](docs/screenshots/settings.png)
+
+The everyday things are there as well:
+
+- **Room for detail:** formatted descriptions, comments and checklists on every card.
+- **Find it quickly:** filter the cards as you type, or show just one lane.
+- **Nothing lost by accident:** archive cards and bring them back, see who changed what, and get a warning instead of
+  overwriting someone else's edit.
+- **Private when it needs to be:** a login for the app, and an optional password on any board.
+- **Your data, to take with you:** download any board as a file, with or without its cards.
+
+The **[user guide](docs/guide.md)** walks through all of it, with pictures.
+
+## Bring your AI assistant, if you like
+
+Connect an assistant and the board becomes a place to work together. It can add ideas after a chat, file what a
+scheduled check found, or comment on a job with questions and a plan. You see it all as cards, and you decide what
+happens next.
 
 ```mermaid
 flowchart LR
   add["<b>Assistant adds cards</b><br>ideas, findings, tasks"] --> review["<b>You review them</b><br>on the board"]
-  review -->|yes| work["<b>You or the assistant</b><br>do the work"]
-  review -->|no| skip["Skipped"]
-  work --> done["Done"]
+  review --> you["<b>You do it</b><br>and move the card"]
+  review --> ai["<b>The assistant does it</b><br>and moves the card"]
+  review -->|no thanks| skip["Skipped"]
+  you --> done["Done"]
+  ai --> done
 ```
 
-For example:
+- **You choose what it can reach:** only the boards you pick, and only reading, working with cards, or changing the
+  setup too.
+- **You tell it how to behave:** write a board's rules in plain words, and the assistant is told to read them first.
+- **You can see what it did:** every change is in the history under its name.
 
-- **Trip ideas:** the assistant adds a few after a chat about what you like. You move the ones you fancy to Planned and
-  the rest to Skipped. Next time it can see what you picked.
-- **Checks on your projects:** a scheduled job files a card for each outdated dependency. You approve some; the next
-  run updates those, comments on what it did and moves the cards to Done.
-- **The other way round:** you add "Replace the garden fence", and the assistant comments with questions, options and a
-  rough plan for you to choose from.
+Ema has no AI inside and doesn't call a model. An assistant you connect can read the boards you allow it, and nothing
+else in Ema.
 
-You stay in control:
+**[Connecting an AI assistant](docs/mcp.md)** takes you through it. It uses [MCP](https://modelcontextprotocol.io), a
+standard way for AI assistants and scripts to use other tools.
 
-- **You choose what it can reach.** Each assistant has its own token, limited to the boards you pick, and to reading,
-  working cards or changing the setup too.
-- **You write the rules.** Each board can carry instructions that the assistant reads before it touches anything.
-  They're guidance; the token is what sets the limits.
-- **You can see what it did.** Every change is in the history under the token's name.
+## How it runs
 
-Ema has no AI inside: it doesn't call a model or send your cards anywhere. An assistant you connect does read the boards
-you allow it.
+Ema is a small web app that you host yourself, so there's no Ema account to sign up for and no subscription. You run it
+on one computer, and use it from the web browser on that computer or on any other device on your network, phones
+included. Everything you put in it is kept in a single file on the computer that runs it.
 
-**[Connect an AI assistant](docs/mcp.md)** has the setup, the tools and an example.
+That computer can be the one you're using now, if you only want your boards while it's on. To have them always there,
+put Ema on something that stays on, such as a home server, a NAS that runs Docker or a small cloud machine (read
+[Security](#security) first for that one).
 
-## Try it
+There are two ways to start:
 
-Needs Node 22 or later. In a copy of this repository:
+- **[Try the demo](#try-the-demo)** to look around, with example boards already filled in. It takes a few commands.
+- **[Install it](#install)** when you want boards of your own, with Docker or without.
+
+## Try the demo
+
+The demo runs on your own computer, and is separate from any real boards you set up later. It needs two free tools:
+[Git](https://git-scm.com), to download Ema, and [Node.js](https://nodejs.org) (version 22 or later), which runs it. Then,
+in a terminal:
 
 ```sh
-npm install
-npm run demo     # made-up example boards, served at http://localhost:3000
+git clone https://github.com/ajyounguk/ema.git   # download Ema
+cd ema
+npm install                                      # fetch the parts it needs
+npm run demo                                     # start it, with the example boards
 ```
 
-Log in as `demo` / `password`. There are five boards to play with; the locked one, Presents, opens with `password` too.
-The [user guide](docs/guide.md) uses the same boards, so you can follow along.
+Open <http://localhost:3000> in your browser and log in with:
+
+- **Login name:** `demo`
+- **Password:** `password`
+
+There are five made-up boards to play with, including the trip above. One of them, **Presents**, is locked to show how
+board passwords work: it opens with `password` too.
+
+Move things around, change the settings, break something: it's only example data. Press Ctrl+C in the terminal to stop
+it.
+
+> **Ema is in alpha.** It works and it's in use, but features can still change. Since version 0.8, upgrades keep your
+> boards; keep backups anyway. There's one login for now, and on a phone you move a card with the pickers inside it
+> rather than by dragging.
+>
+> **Planned:** sharing with other users, live updates, importing a board, and automations such as calling a webhook when
+> a card reaches a stage.
 
 ## Install
+
+For boards of your own. Docker is the easiest way to keep Ema running and up to date: it's one container, with one
+folder to back up. If you don't use Docker, you can run it [with Node.js](#without-docker) instead.
 
 ### Docker
 
@@ -134,6 +183,8 @@ Then open `http://localhost:3000`: the first visit sets up your login, and the
 network.
 
 ### Without Docker
+
+With Git and Node.js 22 or later, in a [copy of this repository](#try-the-demo):
 
 ```sh
 npm install
@@ -180,14 +231,13 @@ One container serves the web UI, the REST API (private to the UI) and the MCP se
 adapters over one core. Every core call names its actor (the client, `ui` or an MCP token's name, and the user), and
 that ends up in the activity log. The REST API checks the login session and board unlocks; MCP checks the token.
 
-## Development
+## More
 
-[docs/development.md](docs/development.md) has the commands, code layout and data model. Also: the
-[design](docs/design.md), the [backlog](docs/backlog.md) and the [changelog](docs/changelogs/).
-
-## The name
-
-An *ema* (絵馬) is a small wooden plaque people write a wish on and hang on a board at a shrine.
+- **[User guide](docs/guide.md):** everything you can do with boards, cards and settings.
+- **[Connecting an AI assistant](docs/mcp.md):** setup, access levels, tools and an example.
+- **[Changelog](docs/changelogs/):** what's new.
+- **[Developing Ema](docs/development.md):** commands, code layout and data model, along with the
+  [design](docs/design.md) and the [backlog](docs/backlog.md).
 
 ## Licence
 
