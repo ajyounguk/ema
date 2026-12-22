@@ -43,3 +43,32 @@ test('dragging a card in a lower lane moves it and leaves the board scrolled the
   await page.reload(); // and it was saved
   await expect(cell(page, 2, LANE).locator('.card').getByRole('heading')).toHaveText(CARD);
 });
+
+test('dragging with the mouse: Esc gives up, and a drop between filtered cards keeps the hidden ones in order', async ({ page, ema }) => {
+  await ema.open('Issues: web app');
+  const done = cell(page, 3, 'Normal');
+  const titles = () => done.locator('.card .title').allTextContents();
+  await expect(done.locator('.card')).toHaveCount(25);
+  const before = await titles();
+  const panel = page.getByRole('complementary', { name: 'Card' });
+  const grab = async (el) => { await el.scrollIntoViewIfNeeded(); await el.hover(); await page.mouse.down(); };
+  const ghost = page.locator('.card.ghost');
+
+  await grab(done.locator('.card').first());
+  const box = await done.locator('.card').nth(2).boundingBox();
+  await page.mouse.move(box.x + 40, box.y + box.height - 3, { steps: 4 });
+  await expect(ghost).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(ghost).toHaveCount(0);
+  await page.mouse.up();
+  await expect(panel).toHaveCount(0);
+  expect(await titles()).toEqual(before);
+
+  // Only the 1st and the 5th card shown: dropping the 1st below the 5th puts it right after it.
+  await done.locator('.card').evaluateAll((els) => els.forEach((el, i) => { el.hidden = i !== 0 && i !== 4; }));
+  await grab(done.locator('.card').first());
+  const fifth = await done.locator('.card').nth(4).boundingBox();
+  await page.mouse.move(fifth.x + 40, fifth.y + fifth.height - 3, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(titles).toEqual([...before.slice(1, 5), before[0], ...before.slice(5)]);
+});

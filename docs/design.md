@@ -294,7 +294,7 @@ automations, M3) and `import_board` (backlog).
 ## Web UI
 
 - Board view with stages as columns across and lanes as bands down (one lane = one band, no lane header); cards show the title and the
-  fields marked for the card face; drag and drop between cells; adding a card per stage opens the card panel
+  fields marked for the card face; drag and drop between cells, with a mouse or (press and hold) a finger; adding a card per stage opens the card panel
   as a new card (every field, required ones marked; made on Save, nothing on cancel); filter on the board.
 - Switching boards: the board title is a dropdown listing the boards (locked ones with a lock), plus New board and
   Archived boards. No board tabs or sidebar.

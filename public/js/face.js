@@ -58,7 +58,7 @@ function blurbHtml(board, card) {
 export function cardHtml(board, card, stripe) {
   const c = stripe.lane ? stripe.lane(card.laneId) : stripe.of?.(card);
   const thumb = thumbField(board, card);
-  return `<article class="card${thumb ? ' withthumb' : ''}" draggable="true" tabindex="0" data-id="${card.id}" data-version="${card.version}"${c ? ` style="--stripe:${c}"` : ''}>
+  return `<article class="card${thumb ? ' withthumb' : ''}" tabindex="0" data-id="${card.id}" data-version="${card.version}"${c ? ` style="--stripe:${c}"` : ''}>
     ${thumb ? imgHtml(card.fields[thumb.id], 'thumb') : ''}
     <h3 class="title">${esc(card.title)}</h3>
     ${card.externalId ? `<code class="xid">${esc(card.externalId)}</code>` : ''}

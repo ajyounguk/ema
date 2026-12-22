@@ -5,11 +5,7 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
-- **Next (UI, 22 Dec): move a card by touch.** Dragging uses the browser's own drag and drop, which is mouse only, so on a phone
-  a card only moves with the stage and lane pickers in its panel. Rewrite `drag.js` with pointer events, as the settings' lists
-  have (`sortable` in `settings/parts.js`): press and hold to pick a card up (a quick swipe still scrolls), and scroll to
-  the next stage when held at the screen's edge. A browser test with touch.
-- **Then (UI, 22 Dec): a card opens to be read**, not as an edit form. Today a photo's address shows above the photo and
+- **Next (UI, 22 Dec): a card opens to be read**, not as an edit form. Today a photo's address shows above the photo and
   notes show raw Markdown (`**early**`). Click a part to edit it. Changes everyday use: mock it up first.
 - **Then (UI, 22 Dec): a shorter header on a phone.** Title, purpose, lane, view and filter take a quarter of the screen: fold
   the last three behind one button.
