@@ -37,12 +37,15 @@ test('light / dark is remembered', async ({ page, ema }) => {
   await expect(html).toHaveAttribute('data-theme', after);
 });
 
-test('app settings: a way back to the board they came from, its tokens, and logging out', async ({ page, ema }) => {
-  await ema.open('Tasks', '/settings');
-  await page.getByRole('link', { name: 'App settings' }).click();
-  await expect(page.getByRole('heading', { name: 'New token' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Board settings: Tasks' })).toBeVisible();
+test('app settings: the tokens, a way back to the board they came from, and logging out', async ({ page, ema }) => {
+  await ema.open('Tasks');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Access tokens' }).click();
+  await expect(page.getByRole('heading', { name: 'Add a token' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to board' }).click();
+  await expect(card(page, 'Paint the shed')).toBeVisible();
 
+  await page.getByRole('link', { name: 'demo' }).click(); // the login name in the top bar: their account
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
   await page.reload();

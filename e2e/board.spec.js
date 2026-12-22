@@ -70,8 +70,8 @@ test('archiving a card takes it off the board; the archive opens it and restores
   await expect(card(page, 'Clear the gutters')).toBeVisible();
   await expect(card(page, 'Fix the dripping tap')).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Board settings' }).click();
-  await page.getByRole('link', { name: 'Open the archive' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Archived cards' }).click();
   const row = page.locator('#list > li').filter({ hasText: 'Fix the dripping tap' });
   await row.locator('.t').click();
   await expect(panel).toContainText('archived');
@@ -80,7 +80,7 @@ test('archiving a card takes it off the board; the archive opens it and restores
   await row.getByRole('button', { name: 'Restore' }).click();
   await expect(row).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Back to the board' }).click();
+  await page.getByRole('link', { name: 'Back to board' }).click();
   await expect(cell(page, 0).locator('.card').filter({ hasText: 'Fix the dripping tap' })).toBeVisible();
 });
 
@@ -92,7 +92,7 @@ test('a board with a password: asks before showing anything, and locks again', a
   await expect(page.getByRole('alert')).not.toBeEmpty();
   await expect(page.locator('.board')).toHaveCount(0);
 
-  await password.fill('sleigh');
+  await password.fill('password');
   await unlock.click();
   await expect(laneOf(page, 'Sam').locator('.card')).toHaveCount(1);
 

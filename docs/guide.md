@@ -4,7 +4,7 @@ The full guide to the web UI. For what Ema is, installing it and connecting an A
 [README](../README.md).
 
 To follow along, run the demo (`npm run demo`). It seeds five made-up boards: Trip planning, Issues: web app, Tasks,
-Monitoring findings and Presents (locked with the password `sleigh`). Log in as `demo` / `demo-password`.
+Monitoring findings and Presents (a locked board). Log in as `demo` / `password`; the locked board's password is `password` too.
 
 - [Stages and lanes](#stages-and-lanes)
 - [Boards](#boards)
@@ -26,9 +26,6 @@ A board has two directions, and they mean different things:
 Rule of thumb: if a card changes it often, it's a stage. If it changes rarely, it's a lane. If it's just a label to read
 or filter on, make it a select field.
 
-A board can name its stages and lanes in its own words, say "Status" and "Trip". The card panel uses those
-names, and so does an MCP client reading the board.
-
 ![A findings board in the dark theme: Warnings, Info and Recommendations lanes, each repeating the stage titles](screenshots/findings-dark.png)
 
 Each lane repeats the stage titles with that lane's counts, so a tall board stays readable. Stages marked as done
@@ -39,16 +36,15 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
 - **Switch boards** with the board title at the top left. It's a dropdown listing every board with its card count,
   plus **New board** and **Archived boards**.
 - **New board** asks for a name, a one-line purpose, and the stages and lanes (none gives one lane, Main), one per line. A last stage
-  called Done is marked as done. Fields and rules come later, in Settings.
-- A board's **purpose** shows under its title (two lines at most; hover for the rest). The **rules for MCP clients**
+  called Done is ticked as a finished stage. Fields and the rest come later, in Settings.
+- A board's **purpose** shows under its title (two lines at most; hover for the rest). The **AI rules**
   are for MCP clients, not people, so they live in Settings rather than on the board.
 - **View controls** (board header), per board and only for you:
   - The **Lane** filter (on a board with two or more lanes) shows **All** lanes or just one; **[** and **]** step through them. It lasts until you leave the tab.
   - **View: Cards | List** (or **L**): List shows one line per card, the title and the first field on the face; Cards
     shows them at the board's card size (Settings). Remembered in this browser.
-- **Top bar:** your login name opens the **app settings** (your account and the MCP tokens); **Light / dark** switches
-  the theme (remembered per browser); the **cog** opens the board's settings on a board, and the app settings elsewhere. Each settings page links to the
-  other (**App settings**; **Board settings** for the board you came from).
+- **Top bar:** your login name opens **Your account** (log out, change your password); the moon switches between **light and dark** (remembered per browser); the **cog** opens the
+  [settings](#settings).
 
 ## Cards
 
@@ -74,36 +70,53 @@ updates this card instead of adding a duplicate. It's never shown on the card fa
 - **Comments** post straight away and show who wrote them. The panel also lists the card's activity.
 - **Esc** closes the panel, asking first if you have unsaved changes.
 
-**Archive** hides a card from the board without deleting it. The board's archive (**Settings → Archived cards**) lists archived cards (with
-a search) and restores them. It can also tidy up: archive every card in a stage that hasn't changed for N days. The
+**Archive** hides a card from the board without deleting it. **Settings → Archived cards** lists archived cards (with
+a search) and restores them. It can also clear out a stage: archive every card in it that hasn't changed for N days. The
 bin icon deletes a card for good, after a confirm.
 
-## Setting up a board
+## Settings
 
-**Settings** (the cog at the right of the top bar, when you're on a board) holds the whole setup.
+The cog at the right of the top bar opens the settings: a list of pages on the left, and the open one beside it. It
+starts on the board you came from; the **Board** picker switches to another board and keeps the page. **Back to board** goes to
+the board in the picker. On a phone the list is a screen of its own: tap a page, then **All settings** to go back.
 
-![Board settings for an issues board: name, purpose, card size and MCP client rules, then the stages with their done flags and colour swatches](screenshots/settings.png)
+![The settings of an issues board: the list of pages with the board picker, and the Stages page with a colour for each stage](screenshots/settings.png)
 
-- **Board:** name, purpose, card size and **MCP client rules**: instructions for the MCP clients that use the board. The
-  purpose and these rules are what an MCP client reads first. **Card size** is the same for everyone (each browser can still switch **View** to **List**):
+**Board settings**
+
+- **Name & appearance:** name, purpose and card size. **Card size** is the same for everyone (each browser can still switch **View** to **List**):
   - small: compact cards;
   - medium: a bigger picture and wider stages;
   - large: the picture across the top of each card (a photo wall for a trip board).
-- **Stages:** rename, reorder, add, remove, and mark the finishing ones as **done**. Give a stage a **colour** (grey
+- **Stages:** rename, reorder, add, remove. Give a stage a **colour** (grey
   for none, or one of six): its title shows in it, with a bar of it across the top and a faint wash of it behind the
   stage. Uncoloured stages have a grey bar. Removing a
   stage that holds cards asks where to move them.
+- **Card fields:** see [Fields](#fields).
 - **Lanes:** one or more. A new lane starts empty; with two or more, each lane gets its header. Removing a lane that
   holds cards asks where to move them; the last lane can't be removed (rename it instead).
-- **Fields:** see [Fields](#fields).
-- **Recent changes:** the last 30 changes to the board's setup and who made them, with the old text when the purpose or
-  rules changed. There's no undo, so download the board (**Export**) before a big change.
-- **Export:** the board as a JSON file. **Download with cards** is the whole board, as a backup: the setup plus every
-  card (archived ones too) with its comments. **Download setup only** has no cards: a template for a similar board. Stages, lanes and fields are named rather than given as internal ids, and the file has its own
-  `formatVersion`, so it stays readable across upgrades. Import comes later.
-- **Password:** see [Login and board passwords](#login-and-board-passwords).
+- **Archived cards:** see [Cards](#cards).
+- **Board password:** see [Login and board passwords](#login-and-board-passwords).
+- **Backup & history:** download the board as a JSON file. **Download board and cards** is the whole board, as a backup:
+  the setup plus every card (archived ones too) with its comments. **Download setup only** has no cards. Stages, lanes
+  and fields are named rather than given as internal ids, and the file has its own `formatVersion`, so it stays readable
+  across upgrades. Import comes later. Below it, the last 30 changes to the board's setup and who made them, with the
+  old text when the purpose or rules changed. There's no undo, so download the board before a big change.
 - **Archive or delete:** an archived board moves to **Archived boards**, where you can restore it. Deleting a board
   asks for your login password.
+
+**App settings:** **Your account** (log out, change your password) and **Archived boards**.
+
+**AI access over MCP**, only needed if an AI assistant or a script uses Ema:
+
+- **AI rules for this board:** what an MCP client is told to read, with the purpose, before it adds or changes cards. Rules are
+  guidance: Ema doesn't enforce them. **Finished stages** are the ones where work ends, so an MCP client can tell which cards are
+  finished. **Who has access** lists the tokens that reach this board.
+- **Access tokens:** see [Connecting an AI assistant](../README.md#connecting-an-ai-assistant-mcp).
+
+**Reorder** stages, lanes and fields by dragging the grip at the left, with a mouse or a finger, or with the up and down
+buttons. The name, purpose, card size and rules have a **Save** button, and leaving the page with unsaved edits asks first;
+everything else saves at once.
 
 Every change, by hand or by an MCP client, goes into the activity log with who made it.
 
@@ -123,9 +136,9 @@ Fields are what a card holds besides its title and description.
 
 ![Field settings: one line per field, with the Type field open: name, options, colour swatches, a preview of the chips, On card and Required](screenshots/fields.png)
 
-- In **Settings → Fields** each field is one line: its chip colour, name, type and a summary. Click it to open its
+- In **Settings → Card fields** each field is one line: its chip colour, name, type and a summary. Click it to open its
   editor underneath, one field at a time. Retired fields are folded away at the bottom.
-- **On card** shows a field on the card face; **Required** makes it mandatory.
+- **Show on card** shows a field on the card face; **Required** means a new card can't be added without it.
 - **Images:** Ema stores only the address; your browser loads the picture from it. The card panel shows a preview.
 - **Checklists:** in the card panel, ticking an item saves straight away.
 - **Chip colours** (select and multi-select): grey, a colour per option, or every chip in the field's own colour,
@@ -141,7 +154,7 @@ Fields are what a card holds besides its title and description.
 
 - **Login.** The first visit asks you to set up a login: a name and a password of at least 8 characters. After that
   every visit needs it. A login lasts 30 days from your last visit, per browser. Change the password or log out in
-  the app settings; changing it logs out every other browser.
+  **Settings → Your account**; changing it logs out every other browser.
 - **Board passwords** are optional (at least 4 characters, set in a board's Settings). A locked board shows only its
   name until you unlock it: handy for, say, presents on a shared screen. An unlock lasts while you use the board, and
   ends after 30 minutes idle, with **Lock**, or when Ema restarts.

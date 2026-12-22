@@ -114,7 +114,7 @@ flowchart LR
 - **No versions or rollback of a board's setup** (dropped 21 Dec 2026, for 0.12). Every edit used to save a snapshot to
   roll back to: far too fine-grained, and it couldn't bring back card values that a setup change had cleared. Undo is a
   backup's job: an MCP client saves an `export_board` before a change that loses data or a rework of the board, not
-  before every small edit (the server's instructions and the tools that lose data say so); a person downloads one. Setup changes are still logged with who made them (**Recent changes** in settings), with the old
+  before every small edit (the server's instructions and the tools that lose data say so); a person downloads one. Setup changes are still logged with who made them (**Backup & history** in settings), with the old
   text when the purpose or rules change. The `board_config` table stays, unused, so an upgrade deletes nothing.
 - Stages, lanes and fields can be named by id or by name in calls (names are case-insensitive), so MCP clients needn't
   look ids up first.
@@ -300,12 +300,19 @@ automations, M3) and `import_board` (backlog).
   Archived boards. No board tabs or sidebar.
 - Card detail: a side panel with stage and lane pickers, fields, description, comments, activity (actor on each line)
   and any pending instruction.
-- Board settings: purpose, card size, rules, stages, lanes, fields, recent changes, export, password, automations,
-  archive or delete. **App settings** (from the login name in the top bar): the account (change password, log out) and
-  the MCP tokens.
+- **Settings** (22 Dec 2026; picked from three mockups: a plain list, over a sidebar that folds and expands, and tabs): one place for a board's and the app's,
+  opened by the cog. A list of pages on the left, one open at a time, each with its own address (`#/b/3/settings/fields`,
+  `#/settings/tokens`). On a phone the list is a screen of its own. A board picker at the top of the list, so nobody has to go to a
+  board to change its settings. Three groups, what people change most first: **Board settings** (name & appearance, stages, card
+  fields, lanes, archived cards, password, backup & history, archive or delete), **App settings** (account, archived boards) and
+  **AI access over MCP** (AI rules for this board, access tokens).
+- **Settings only MCP clients use stay in the last group**, marked optional, so someone using Ema without one can ignore them: the
+  rules, and the finished flag on stages (`done` over MCP), which doesn't change how the board looks. Each page says what it is for in a line or two.
 - Login page (first visit: set up the login), unlock page for a board with a password, a Lock button on an unlocked one.
 - Archive view per board. Works on a phone (one stage per screen, swipe between them), light and dark.
-- **Look: compact** (picked from three mockups, 18 Dec 2026). A thin top bar (name, login name for app settings, light/dark), then the board
+- **Logo** (22 Dec 2026): a smiling plaque hung on its cord (`public/icons/`), beside the name in its own round lower-case lettering, in
+  the text's colour (`logo` in `util.js`; `docs/logo*.svg` for the README).
+- **Look: compact** (picked from three mockups, 18 Dec 2026). A thin top bar (name, login name for your account, light/dark, the settings cog), then the board
   header (title dropdown, purpose, filter, Archive, Settings). Stage titles bold and in sentence case with a count;
   **each stage is a panel** (20 Dec 2026, after Jira's board): its title row and its cards share one tint, rounded
   top and bottom, with a faint outline round it, a line under the title where the cards start, and a gap between

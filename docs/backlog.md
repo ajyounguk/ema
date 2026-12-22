@@ -5,18 +5,24 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
-- **Next, own branch (UI, 20 Dec): board settings get a sidebar**, with `pages.js` split into a module per section (the browser
-  tests in `e2e/` are the safety net: add a journey first for anything it touches that they don't cover). The settings page is one long scroll (board, labels, stages, lanes,
-  fields, password, history, archive/delete) and is getting hard to find your way round. Modelled on the BirdNET-Go
-  settings design (screenshots, open and folded: `docs/local/references/`): a collapsible left sidebar (`«` folds
-  it to a narrow rail of icons only, active one on a tinted square, `»` opens it again), groups that expand, Settings
-  opening into one entry per section, each with a line icon (General, Interface, Audio… there), a thin guide line down
-  the open group, the open group outlined in the accent colour, the version at the foot. One section shown at a time.
-  **Phone:** as BirdNET-Go does it, the sidebar is hidden behind a burger menu at the left of the top bar, beside the
-  page title, and slides in over the page; the folded rail is desktop only. For Ema: Board → General (name, purpose,
-  rules, card size, labels), Stages, Lanes, Fields, Archived cards (moved off the board header, 21 Dec), Export, Password, Recent changes, Archive & delete; App → Account, Tokens. Mock
-  it up first. Keep deep links (`#/b/3/settings/fields`). One entry point since 21 Dec: the cog at the right of the top bar (board
-  settings on a board, app settings elsewhere); the sidebar's nav then picks board or app settings.
+- **Next (UI, 22 Dec): move a card by touch.** Dragging uses the browser's own drag and drop, which is mouse only, so on a phone
+  a card only moves with the stage and lane pickers in its panel. Rewrite `drag.js` with pointer events, as the settings' lists
+  have (`sortable` in `settings/parts.js`): press and hold to pick a card up (a quick swipe still scrolls), and scroll to
+  the next stage when held at the screen's edge. A browser test with touch.
+- **Then (UI, 22 Dec): a card opens to be read**, not as an edit form. Today a photo's address shows above the photo and
+  notes show raw Markdown (`**early**`). Click a part to edit it. Changes everyday use: mock it up first.
+- **Then (UI, 22 Dec): a shorter header on a phone.** Title, purpose, lane, view and filter take a quarter of the screen: fold
+  the last three behind one button.
+
+- **README rewrite (22 Dec): for people first, MCP as the extra.** It should serve both people who only want a board and people who
+  use it with an AI assistant. Lead with what Ema is: a simple, fully configurable kanban-style board, for anything, run
+  locally. Then present MCP as a standout feature, not the main purpose, and say plainly that Ema is complete without it.
+  Sell that part with a simple workflow diagram (Mermaid), along the lines of: an AI assistant adds tasks over Ema's MCP →
+  you review them on the board → you or the assistant do them → done (the order is open). Check the GitHub description and the guide's
+  opening say the same.
+  **Make the links to the docs hard to miss:** a short row near the top (User guide, Install, Connect an AI assistant,
+  Changelog), and again where each topic comes up. Today the guide is one line about 80 lines down. The app has no link to
+  the guide at all: consider a Help link in the settings.
 
 - **From the data model review (19 Dec):**
   - `list_cards` can't filter by a field's value (e.g. a select or a date before X); clients page through all cards.
@@ -28,11 +34,7 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   ([design.md](design.md) → Export). Settle first: new board vs into an existing one, cards matched on external id
   (cards without one: added, or skipped?), what happens to fields and stages the target lacks, comments and their
   actors, a dry run that says what would change. Design it against real exports.
-- **Nice to have (UI, 21 Dec, from film-tv): drag and drop to reorder stages and lanes** in board settings (a grip at
-  the row's left), keeping the up/down arrows for keyboard and phone. Fields too (a grip on each
-  field's line; Move up / Move down stay in its editor).
-- **Small, from M1 (18 Dec):** dragging works with a mouse only (on a phone, move a card with the stage/lane pickers in
-  its panel); no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
+- **Small, from M1 (18 Dec):** no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
 
 - **Later (19 Dec): users and sharing** ([design.md](design.md) → Users and sharing): logins, each user owns
   boards, the owner shares and takes back, a receiver works the cards but can't change the board's setup or share it

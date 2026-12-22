@@ -1,5 +1,10 @@
 # Ema
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo.svg" alt="Ema: a smiling wooden plaque beside the name" width="260">
+</picture>
+
 A self-hosted kanban board for any kind of ticket, with a built-in MCP server so an AI assistant can read and work
 the boards. Each board is set up for what it holds (its stages, lanes, fields, purpose and rules), and the assistant
 reads that setup to know how to use it. The boards stay dumb: the judgement comes from outside, over MCP.
@@ -68,8 +73,8 @@ npm install
 npm run demo     # made-up example boards, served at http://localhost:3000
 ```
 
-Log in as `demo` / `demo-password`. The demo has five boards: Trip planning, Issues: web app, Tasks, Monitoring findings, and Presents
-(locked with the password `sleigh`).
+Log in as `demo` / `password`. The demo has five boards: Trip planning, Issues: web app, Tasks, Monitoring findings, and Presents
+(a locked board: its password is also `password`).
 
 **Stages and lanes** are the two directions of a board. Stages (columns) are a card's state: moving a card to the
 next stage is a step in its life. Lanes (bands) are a group or kind a card mostly keeps, such as the trip a booking belongs to; a board with one lane
@@ -146,7 +151,7 @@ The login keeps people out of the web UI; it is not hard security.
 Ema serves MCP at `/mcp` (Streamable HTTP). MCP is the only interface for anything outside Ema; the REST API is the
 web UI's own.
 
-1. Open the app settings (your login name, top right) and, under **MCP tokens**, make a token for the MCP client. Give it
+1. Open **Settings** (the cog, top right) → **Access tokens** and make a token for the MCP client. Give it
    a name (it signs everything the MCP client does in the activity log), an access level, and the boards it may use.
 2. Copy the token when it's shown: it is shown once, and Ema keeps only a hash. The page also gives a ready
    `.mcp.json`.
@@ -164,7 +169,7 @@ web UI's own.
 }
 ```
 
-![The MCP tokens in the app settings: two tokens with their access and boards, and the form for a new one](docs/screenshots/tokens.png)
+![The access tokens in the settings: two tokens with their access and boards, and the form for a new one](docs/screenshots/tokens.png)
 
 An MCP client sees only the boards its token allows (others answer "not found") and only the tools its access allows.
 Change a token's access or boards, or revoke it, on the same page.
@@ -255,7 +260,7 @@ Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](d
 | `src/app.js` | Express: `/health`, `/mcp`, the private `/api` (login, board locks), static files |
 | `src/mcp.js` | The MCP server: token check, board scope, tools per access level, names instead of internal ids |
 | `public/` | The web UI: plain HTML/JS/CSS, ES modules, no build step |
-| `public/js/` | `app.js` (entry point: which page to show), `board.js` (board view), `drag.js` (drag and drop), `face.js` (a card's look, colours), `card.js` (card panel), `pages.js` (settings, archive), `auth.js` (login, unlock, app settings), `tokens.js` (MCP tokens), `frame.js` (top bar, board switcher). Shared: `nav.js` (addresses), `state.js`, `util.js`. Imports go one way: a module never imports one that uses it |
+| `public/js/` | `app.js` (entry point: which page to show), `board.js` (board view), `drag.js` (drag and drop), `face.js` (a card's look, colours), `card.js` (card panel), `auth.js` (login, unlock), `settings/` (`index.js`: the list of pages and the one that's open; a module per page; `parts.js`: what they share), `frame.js` (top bar, board switcher). Shared: `nav.js` (addresses), `state.js`, `util.js`. Imports go one way: a module never imports one that uses it |
 | `bin/` | Admin scripts run on the server: `reset-login.js`, `clear-board-password.js` |
 | `scripts/` | `demo-seed.js`: made-up example boards for `npm run demo`; `screenshots.js`: retakes the docs' screenshots |
 | `test/` | Tests of the core, the REST API and MCP (`npm test`) |

@@ -8,7 +8,7 @@ async function pickColour(page, field, colour) {
   await swatch.click();
   await expect(swatch).toHaveAttribute('aria-pressed', 'true');
 }
-const toBoard = (page) => page.getByRole('link', { name: 'Back to the board' }).click();
+const toBoard = (page) => page.getByRole('link', { name: 'Back to board' }).click();
 // The actual colour a palette entry (--c1 to --c7) comes out as on this page.
 const palette = (page, n) => page.evaluate((i) => {
   const el = document.body.appendChild(document.createElement('i'));
@@ -19,7 +19,7 @@ const palette = (page, n) => page.evaluate((i) => {
 }, n);
 
 test("a field's colour shows on its chips, and Grey takes it off", async ({ page, ema }) => {
-  await ema.open('Tasks', '/settings');
+  await ema.open('Tasks', '/settings/fields');
   await pickColour(page, 'Effort', 'Every chip in colour 5');
   await toBoard(page);
   const chip = card(page, 'Clear the gutters').locator('.chip', { hasText: /^M$/ });
@@ -33,7 +33,7 @@ test("a field's colour shows on its chips, and Grey takes it off", async ({ page
 });
 
 test("on a board with one lane, the first select's colour is the card's stripe and label, and Grey takes it off", async ({ page, ema }) => {
-  await ema.open('Tasks', '/settings');
+  await ema.open('Tasks', '/settings/fields');
   await pickColour(page, 'Area', 'Every chip in colour 3');
   await toBoard(page);
   const garden = card(page, 'Clear the gutters'), car = card(page, 'Book the car service');
@@ -62,7 +62,8 @@ test('adding a lane: it starts empty, and the lane headers appear', async ({ pag
   await expect(card(page, 'Paint the shed')).toBeVisible();
   await expect(page.locator('.lanehead')).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Board settings' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Lanes' }).click();
   await page.getByPlaceholder('New lane').fill('Allotment');
   await page.getByRole('button', { name: 'Add lane' }).click();
   await expect(page.getByRole('textbox', { name: 'Lane name' })).toHaveCount(2);

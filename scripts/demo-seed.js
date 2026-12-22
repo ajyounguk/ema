@@ -1,7 +1,7 @@
 // Seeds a demo database with example boards and cards. Everything is made up: titles, places, issues, hosts and findings;
 // the pictures are public-domain photos in public/demo (see CREDITS.md there).
 // Skips a database that already has boards. Usage: node scripts/demo-seed.js <data dir>  (npm run demo does this)
-// Demo login: demo / demo-password. The made-up "Presents" board has the password "sleigh".
+// Demo login: demo / password. The made-up "Presents" board is locked, with the same password.
 import path from 'node:path';
 import { openDb, closeDb } from '../src/db.js';
 import { createCore } from '../src/core.js';
@@ -187,8 +187,8 @@ const gifts = core.createBoard(A, {
 });
 core.createCard(A, gifts.id, { title: 'Board game', lane: 'Sam' });
 core.createCard(A, gifts.id, { title: 'Bike lights', stage: 'Bought', lane: 'Alex' });
-core.setBoardPassword('ui', gifts.id, 'sleigh');
+core.setBoardPassword('ui', gifts.id, 'password');
 
-if (!core.loginState().setUp) core.setupLogin({ login: 'demo', password: 'demo-password' });
-console.log(`demo-seed: 5 example boards with made-up cards created in ${dir}. Log in as demo / demo-password; Presents has the password "sleigh".`);
+if (!core.loginState().setUp) core.setupLogin({ login: 'demo', password: 'password' });
+console.log(`demo-seed: 5 example boards with made-up cards created in ${dir}. Log in as demo / password; the locked board, Presents, has the same password.`);
 closeDb(db);

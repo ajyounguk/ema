@@ -10,7 +10,7 @@ import { createApp } from '../src/app.js';
 import { PICTURES } from './seed.js';
 
 export { expect };
-export const LOGIN = { login: 'demo', password: 'demo-password' };
+export const LOGIN = { login: 'demo', password: 'password' };
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
 
 export const test = base.extend({
