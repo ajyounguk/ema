@@ -1,9 +1,6 @@
 # Ema
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-  <img src="docs/logo.svg" alt="Ema: a smiling wooden plaque beside the name" width="260">
-</picture>
+<img src="docs/logo.svg" alt="Ema: a smiling wooden plaque beside the name" width="260">
 
 **See everything you're keeping track of at a glance: what's waiting, what's under way and what's done.**
 
