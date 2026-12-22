@@ -5,17 +5,8 @@ Open items, next first. Remove an item when it's done (log it in `changelogs/`).
 Build plan (agreed 18 Dec 2026, [design.md](design.md) → Build plan): M0 mockups + scaffold → M1 board app by hand,
 first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwords done in 0.8.0) → M4 real boards + first clients.
 
-- **Refactor order (22 Dec):** 1. split `public/js/app.js`; 2. the settings sidebar, splitting `pages.js` as part of it.
-  The browser tests (`e2e/`) are the safety net for both: add a journey first for anything a split touches that they
-  don't cover (e.g. unlocking a board, the archive, show more, the lane filter). Left alone: `src/mcp.js` (look again
-  if M3 adds many tools), `src/app.js`, `card.js`, `auth.js`, `tokens.js`.
-
-- **1. Next, own branch (22 Dec): split `public/js/app.js`**, no behaviour change: state, router, page frame, board view
-  and drag and drop in their own modules, so imports go one way (today `card.js`, `pages.js` and `tokens.js` import from
-  `app.js` while it imports them, directly or through `auth.js`). Share the `$` helper and the palette constants, which
-  are copied between files.
-
-- **2. Then (UI, 20 Dec): board settings get a sidebar**, with `pages.js` split into a module per section. The settings page is one long scroll (board, labels, stages, lanes,
+- **Next, own branch (UI, 20 Dec): board settings get a sidebar**, with `pages.js` split into a module per section (the browser
+  tests in `e2e/` are the safety net: add a journey first for anything it touches that they don't cover). The settings page is one long scroll (board, labels, stages, lanes,
   fields, password, history, archive/delete) and is getting hard to find your way round. Modelled on the BirdNET-Go
   settings design (screenshots, open and folded: `docs/local/references/`): a collapsible left sidebar (`«` folds
   it to a narrow rail of icons only, active one on a tinted square, `»` opens it again), groups that expand, Settings
@@ -32,7 +23,7 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   - M3: automations point at stages; settle what removing a stage does to its automations.
 
 - **Then M3:** automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP),
-  live updates (board passwords shipped early, in 0.8.0).
+  live updates (board passwords shipped early, in 0.8.0). Look at splitting `src/mcp.js` if it adds many tools.
 - **Next after export (19 Dec): `import_board`** over MCP and in the UI, reading the export format
   ([design.md](design.md) → Export). Settle first: new board vs into an existing one, cards matched on external id
   (cards without one: added, or skipped?), what happens to fields and stages the target lacks, comments and their

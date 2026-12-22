@@ -1,6 +1,6 @@
 // The Tokens page: named, scoped MCP tokens, one per MCP client. The secret is shown once, right after creation.
 import { api, esc, I, when, toast, fail, dialog, confirmDialog } from './util.js';
-import { state } from './app.js';
+import { state } from './state.js';
 
 const ACCESS = {
   read: 'Read: boards, cards, activity',

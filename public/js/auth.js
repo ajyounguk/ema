@@ -1,8 +1,6 @@
 // The login (and first-run setup), unlocking a board with a password, and the app settings page (account, MCP tokens).
-import { api, esc, I, toast, fail } from './util.js';
+import { $, api, esc, I, toast, fail } from './util.js';
 import { renderTokens } from './tokens.js';
-
-const $ = (s, el = document) => el.querySelector(s);
 
 // The login page, or the first-run setup when no login exists yet. Resolves when logged in.
 export function renderLogin(app, { setUp }) {

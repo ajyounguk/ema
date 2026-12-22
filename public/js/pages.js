@@ -1,12 +1,13 @@
 // Board settings, the board's archive, and the archived boards list.
-import { api, esc, I, when, actorHtml, toast, fail, dialog, confirmDialog } from './util.js';
-import { state, shell, go, boardHash, chip } from './app.js';
+import { $, api, esc, I, when, actorHtml, toast, fail, dialog, confirmDialog } from './util.js';
+import { state } from './state.js';
+import { go, boardHash } from './nav.js';
+import { shell } from './frame.js';
+import { chip, PALETTE } from './face.js';
 import { openCard } from './card.js';
 
-const $ = (s, el = document) => el.querySelector(s);
 const TYPES = { text: 'Text', longtext: 'Long text', number: 'Number', date: 'Date', select: 'Select', multiselect: 'Multi-select', url: 'Link', image: 'Image', checkbox: 'Checkbox', checklist: 'Checklist' };
 const splitOpts = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
-const PALETTE = 6; // a field's colours: --c1 … --c6 (--c7, grey, is no colour)
 
 // A stage's colour: grey (none) or one of the six, the same swatches as a field's.
 const stageSwatches = (x) => `<span class="swatches" role="group" aria-label="Stage colour">${[0, ...Array.from({ length: PALETTE }, (_, i) => i + 1)].map((c) => {

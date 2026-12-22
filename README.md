@@ -255,11 +255,11 @@ Spec: [docs/design.md](docs/design.md). Plan and open items: [docs/backlog.md](d
 | `src/app.js` | Express: `/health`, `/mcp`, the private `/api` (login, board locks), static files |
 | `src/mcp.js` | The MCP server: token check, board scope, tools per access level, names instead of internal ids |
 | `public/` | The web UI: plain HTML/JS/CSS, ES modules, no build step |
-| `public/js/` | `app.js` (routes, board view, drag and drop), `card.js` (card panel), `pages.js` (settings, archive), `auth.js` (login, unlock, app settings), `tokens.js` (MCP tokens) |
+| `public/js/` | `app.js` (entry point: which page to show), `board.js` (board view), `drag.js` (drag and drop), `face.js` (a card's look, colours), `card.js` (card panel), `pages.js` (settings, archive), `auth.js` (login, unlock, app settings), `tokens.js` (MCP tokens), `frame.js` (top bar, board switcher). Shared: `nav.js` (addresses), `state.js`, `util.js`. Imports go one way: a module never imports one that uses it |
 | `bin/` | Admin scripts run on the server: `reset-login.js`, `clear-board-password.js` |
 | `scripts/` | `demo-seed.js`: made-up example boards for `npm run demo`; `screenshots.js`: retakes the docs' screenshots |
 | `test/` | Tests of the core, the REST API and MCP (`npm test`) |
-| `e2e/` | Browser tests (Playwright, `npm run test:e2e`): a few journeys through the UI, each on its own server with a fresh copy of the demo boards |
+| `e2e/` | Browser tests (Playwright, `npm run test:e2e`): journeys through the UI, each on its own server with a fresh copy of the demo boards |
 | `migrations/` | `009-baseline.sql` (the whole schema as of 0.8.0; earlier migrations are in the git history up to v0.8.0), then numbered changes. Never edit one that has shipped; add the next number |
 | `docs/` | The user guide, spec, backlog and changelogs; `screenshots/` (made-up demo data) |
 
