@@ -42,6 +42,9 @@ const GROUPS = [
     { key: 'tokens', label: 'Access tokens', icon: 'key', render: renderTokens },
   ] },
 ];
+// The guide on GitHub as it was at a release, so it matches the version that's running.
+const guide = (ref) => `https://github.com/ajyounguk/ema/blob/${ref}/docs/guide.md`;
+
 const PAGES = GROUPS.flatMap((g) => g.pages);
 
 // route = { board?, section? }. Without a section, a wide screen shows the first page and a phone shows the list. On an
@@ -61,11 +64,16 @@ export async function renderSettings(route, lastId) {
   $('#app').innerHTML = `<div class="app">${topBar({ kind: 'insettings', title: `<h1>Settings</h1>${board ? `<a class="btn back" href="${boardHash(board.id)}">Back to board</a>` : ''}` })}
     <div class="settings${listed ? ' listed' : ''}">
       <nav class="snav" aria-label="Settings">${groups.map((g) => `<h2>${g.title}</h2>${g.picker ? picker() : ''}${g.pages.map(link).join('')}`).join('')}
+        <h2>Help</h2><a id="guide" href="${guide('main')}" target="_blank" rel="noopener noreferrer" title="Opens on GitHub, in a new tab">${icons.help}<span>User guide</span></a>
         <p class="ver">Ema <span id="version"></span> <span class="alpha" title="Alpha: everything is subject to change, and upgrades won't be backwards compatible until the beta">alpha</span></p></nav>
       <main class="main"><a class="allsettings" href="${settingsHash(route.board)}">‹ All settings</a><div class="page"></div></main>
     </div></div>`;
   wireFrame();
-  version().then((v) => { const el = $('#version'); if (el) el.textContent = v; });
+  version().then((v) => {
+    if (!v || !$('#version')) return;
+    $('#version').textContent = v;
+    $('#guide').href = guide(`v${v}`);
+  });
   const pick = $('#settings-board');
   if (pick) {
     pick.onchange = () => {

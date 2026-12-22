@@ -21,6 +21,15 @@ test('the cog opens the first page for the board on screen, and every page opens
   }
 });
 
+test('the user guide link is last, opens in a new tab and matches the version running', async ({ page, ema }) => {
+  await ema.open('Tasks', '/settings/stages');
+  const { version } = await (await page.request.get(`${ema.url}/health`)).json();
+  const guide = link(page, 'User guide');
+  await expect(guide).toHaveAttribute('href', `https://github.com/ajyounguk/ema/blob/v${version}/docs/guide.md`);
+  await expect(guide).toHaveAttribute('target', '_blank');
+  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link').last()).toHaveText('User guide');
+});
+
 test('the board picker keeps the page and changes the board', async ({ page, ema }) => {
   await ema.open('Issues: web app', '/settings/stages');
   await expect.poll(() => names(page)).toContain('In review');

@@ -313,7 +313,8 @@ automations, M3) and `import_board` (backlog).
   `#/settings/tokens`). On a phone the list is a screen of its own. A board picker at the top of the list, so nobody has to go to a
   board to change its settings. Three groups, what people change most first: **Board settings** (name & appearance, stages, card
   fields, lanes, archived cards, password, backup & history, archive or delete), **App settings** (account, archived boards) and
-  **AI access over MCP** (AI rules for this board, access tokens). The version, marked alpha, is at the foot of the list.
+  **AI access over MCP** (AI rules for this board, access tokens). Then **Help**: a link
+  to the user guide on GitHub, at the tag of the version running. The version, marked alpha, is at the foot of the list.
 - **Settings only MCP clients use stay in the last group**, marked optional, so someone using Ema without one can ignore them: the
   rules, and the finished flag on stages (`done` over MCP), which doesn't change how the board looks. Each page says what it is for in a line or two.
 - Login page (first visit: set up the login), unlock page for a board with a password, a Lock button on an unlocked one.

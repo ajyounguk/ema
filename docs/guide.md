@@ -129,6 +129,8 @@ the board in the picker. On a phone the list is a screen of its own: tap a page,
   finished. **Who has access** lists the tokens that reach this board.
 - **Access tokens:** see [Connecting an AI assistant](mcp.md).
 
+**Help:** **User guide** opens this guide on GitHub, as it was at the version you're running, in a new tab.
+
 **Reorder** stages, lanes and fields by dragging the grip at the left, with a mouse or a finger, or with the up and down
 buttons. The name, purpose, card size and rules have a **Save** button, and leaving the page with unsaved edits asks first;
 everything else saves at once.
