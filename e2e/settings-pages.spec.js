@@ -124,7 +124,8 @@ test('Esc keeps its other jobs in the settings: an open card, a search, a new to
   const found = page.locator('#list').getByText('Put away for later'), search = page.getByLabel('Search archived cards');
   await found.click();
   await expect(page.locator('.drawer')).toBeVisible();
-  await page.keyboard.press('Escape');
+  // Closing the card draws the page again: typing in the search before that would be lost.
+  await Promise.all([page.waitForResponse((r) => r.url().includes('archived=1')), page.keyboard.press('Escape')]);
   await expect(page.locator('.drawer')).toHaveCount(0);
   await expect(heading(page, 'Archived cards')).toBeVisible();
 
