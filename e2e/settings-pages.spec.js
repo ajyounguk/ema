@@ -82,6 +82,70 @@ test('saving the name shows it everywhere; leaving with unsaved edits asks first
   await expect(name).toHaveValue('Jobs');
 });
 
+test('Esc goes back to the board, asking first if there are unsaved edits', async ({ page, ema }) => {
+  await ema.open('Tasks', '/settings/name');
+  const name = page.locator('#board-form [name=name]'), ask = page.getByRole('dialog'), onBoard = page.getByTitle('Switch board');
+  await name.fill('Chores');
+  await page.keyboard.press('Escape');
+  await expect(ask).toBeVisible();
+  await page.keyboard.press('Escape'); // closes the question, not the settings
+  await expect(ask).toBeHidden();
+  await expect(name).toHaveValue('Chores');
+  await page.keyboard.press('Escape');
+  await ask.getByRole('button', { name: 'Discard' }).click();
+  await expect(onBoard).toHaveText('Tasks');
+
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await link(page, 'Access tokens').click(); // an app page goes back to the same board
+  await expect(heading(page, 'Access tokens')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(onBoard).toHaveText('Tasks');
+});
+
+test('Esc in a box that saves by itself puts the old text back; the next one leaves', async ({ page, ema }) => {
+  await ema.open('Tasks', '/settings/stages');
+  const stage = page.locator('.items .input').first();
+  await stage.fill('Half a na');
+  await page.keyboard.press('Escape');
+  await expect(stage).toHaveValue('To do');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTitle('Switch board')).toHaveText('Tasks');
+  await expect(page.locator('.board')).toContainText('To do');
+  await expect(page.locator('.board')).not.toContainText('Half a na');
+});
+
+test('Esc keeps its other jobs in the settings: an open card, a search, a new token', async ({ page, ema }) => {
+  await ema.open('Tasks');
+  const { id } = ema.core.listBoards('ui').find((b) => b.name === 'Tasks');
+  const c = ema.core.createCard('ui', id, { title: 'Put away for later' });
+  ema.core.archiveCard('ui', c.id, { version: c.version });
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await link(page, 'Archived cards').click();
+  const found = page.locator('#list').getByText('Put away for later'), search = page.getByLabel('Search archived cards');
+  await found.click();
+  await expect(page.locator('.drawer')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.drawer')).toHaveCount(0);
+  await expect(heading(page, 'Archived cards')).toBeVisible();
+
+  await search.fill('nothing like this');
+  await expect(found).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(found).toBeVisible();
+
+  await link(page, 'Access tokens').click();
+  await page.locator('#new-token [name=name]').fill('a-script');
+  await page.getByRole('button', { name: 'Create token' }).click();
+  await expect(page.locator('.secret')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  await expect(page.locator('.secret')).toBeVisible();
+  await page.getByRole('button', { name: 'Done, hide it' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTitle('Switch board')).toHaveText('Tasks');
+});
+
 test('AI rules: ticking a finished stage saves at once and keeps rules being written', async ({ page, ema }) => {
   await ema.open('Tasks', '/settings/ai-rules');
   const rules = page.getByRole('textbox', { name: 'Rules' }), doing = page.getByRole('checkbox', { name: 'Doing' });
@@ -112,6 +176,7 @@ test('dragging reorders stages, down and up, and Esc gives up', async ({ page, e
   const before = await names(page);
   await dragRow(page, rows, 0, 2, false);
   await expect(page.locator('li.dragging')).toHaveCount(0);
+  await expect(heading(page, 'Stages')).toBeVisible(); // gives up the drag, not the settings
   expect(await names(page)).toEqual(before);
   await dragRow(page, rows, 0, 2);
   await expect.poll(() => names(page)).toEqual([before[1], before[2], before[0], before[3], before[4]]);
