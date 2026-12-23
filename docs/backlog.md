@@ -10,12 +10,6 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 - **Then M3:** automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP).
   Live updates are built (22 Dec), and board passwords shipped early, in 0.8.0. Look at splitting `src/mcp.js` if it adds many tools.
 - **Small, over MCP (22 Dec):** no search across boards; no sort order; one card per call. Add one when an MCP client needs it.
-- **Small, over MCP (22 Dec): a card looked up by `client_card_id` should skip archived boards** unless `board` names one. Now a
-  copy on an archived board makes the id ambiguous ("is on more than one board"). With no `board`: active boards only, and if the
-  only match is on an archived board, say so and name it. Archived cards on an active board are still found (`restore_card` needs
-  it). In `cardId` (`src/mcp.js`) and `findCard` (`src/core/cards.js`); update `docs/mcp.md`.
-- **Small (22 Dec): Esc to leave the settings**, back to the board, like **Back to board**. It has to ask first if there are unsaved edits, and leave Esc
-  alone where it already means something: a dialog, an open card (archived cards), giving up a drag.
 - **Small, from M1 (18 Dec):** no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
 
 - **Later (19 Dec): users and sharing** ([design.md](design.md) → Users and sharing): logins, each user owns

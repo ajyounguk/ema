@@ -318,7 +318,7 @@ and fields too; card fields are read and written **by name** (Ema stores them by
 | settings | `create_board`, `update_board` (name, purpose, rules, card size), `archive_board`, `restore_board`, `add_/update_/remove_stage`, `add_/update_/remove_lane`, `add_field`, `update_field` (incl. retire, `rename_options`), `delete_field` (retired only, `confirm: true`) |
 
 Tools that take a card take Ema's id (a number) or the client's own (`client_card_id`, text; with `board` if it's on more than one
-board the token sees).
+active board the token sees). Without `board`, a client's own id skips archived boards; if the only match is on one, the error names it.
 
 A parameter a tool doesn't have is refused, not ignored (0.14), so a client still using an old name finds out at once.
 

@@ -13,8 +13,8 @@ transition, e.g. Backlog → Done) and in one lane (a group or kind of card, e.g
 least one lane; a board with one ("Main" unless renamed) is a plain kanban, and its lane can be left out.
 Each board has its own fields. Before adding or changing cards on a board, call get_board and follow its purpose and rules: they say how the
 board is meant to be used. Stages, lanes and fields can be given by name or id; card fields are read and written by
-name. To avoid duplicates, give cards an client_card_id (your own key, one you can work out again, e.g. an issue key):
-create_card with an client_card_id that is already on the board updates that card instead, and every tool that takes a
+name. To avoid duplicates, give cards a client_card_id (your own key, one you can work out again, e.g. an issue key):
+create_card with a client_card_id that is already on the board updates that card instead, and every tool that takes a
 card takes that id too. If that card is archived it
 stays archived (the reply says archived: true): call restore_card if it should come back. update_card needs the card's
 version as you last read it; if someone changed it since, the call is refused: read the card again and retry. Stages
@@ -28,7 +28,7 @@ something, whether a card should come back) is yours.`;
 const ref = z.union([z.number().int().positive(), z.string().min(1)]);
 const boardArg = ref.describe('Board id or name');
 const cardArg = z.union([z.number().int().positive(), z.string().min(1)]).describe("The card: Ema's id (a number), or your own client_card_id (text)");
-const cardOn = { card: cardArg, board: boardArg.optional().describe('Only needed if the same client_card_id is on more than one board') };
+const cardOn = { card: cardArg, board: boardArg.optional().describe('Only needed with a client_card_id that is on more than one active board, or only on an archived one') };
 const fieldsArg = z.record(z.string(), z.any()).describe('Field values by field name, e.g. {"Priority": "High"}; null clears one. A checklist is the whole list, e.g. {"Steps": [{"text": "Buy hinges", "done": true}, "Hang door"]} (a plain string is an item not done): to tick one, send the list back with it changed');
 
 export function createMcpHandler({ core, version }) {
@@ -75,11 +75,17 @@ export function buildServer({ core, token, version }) {
     if (!id || !sees(id)) throw new CoreError('not_found', `no board ${key}`);
     return id;
   }
-  // Ema's id of the card meant: a number is that id, text is a client's own id. Only among the boards this token sees.
+  // Ema's id of the card meant: a number is that id, text is a client's own id. Only among the boards this token sees, and
+  // for a client's own id without a board, only the active ones: a copy on an archived board isn't the one meant.
   function cardId({ card, board }) {
     const on = board == null ? null : boardId(board);
-    const hits = core.findCard(card).filter((c) => sees(c.boardId) && (on == null || c.boardId === on));
-    if (!hits.length) throw new CoreError('not_found', `no card ${card}`);
+    const found = core.findCard(card).filter((c) => sees(c.boardId) && (on == null || c.boardId === on));
+    if (!found.length) throw new CoreError('not_found', `no card ${card}`);
+    const hits = on == null && typeof card === 'string' ? found.filter((c) => !c.boardArchived) : found;
+    if (!hits.length) {
+      const names = found.map((c) => `"${c.boardName}" (id ${c.boardId})`).join(', ');
+      throw new CoreError('not_found', `no card ${card} on an active board, only on an archived one: ${names}. To use that card, say which board with board`);
+    }
     if (hits.length > 1) throw new CoreError('invalid', `client_card_id ${card} is on more than one board: say which with board`);
     return hits[0].id;
   }
@@ -180,7 +186,7 @@ export function buildServer({ core, token, version }) {
     });
 
   // write
-  tool('create_card', 'write', 'Add a card (to the top of the first stage and lane unless told otherwise). With an client_card_id already on the board, updates that card instead (and moves it if stage or lane is given, unless it is archived: then it stays archived and the reply says so; restore_card brings it back).',
+  tool('create_card', 'write', 'Add a card (to the top of the first stage and lane unless told otherwise). With a client_card_id already on the board, updates that card instead (and moves it if stage or lane is given, unless it is archived: then it stays archived and the reply says so; restore_card brings it back).',
     {
       board: boardArg, title: z.string().min(1), stage: ref.optional(), lane: ref.optional(), description: z.string().optional().describe('Markdown'),
       fields: fieldsArg.optional(), client_card_id: z.string().optional().describe('Your own key for this card, unique per board'),

@@ -216,3 +216,27 @@ test('mcp: a card can be named by the client\'s own id, within the boards the to
   assert.equal((await call(client, 'get_card', { card: 'disk-1' })).id, a.id);
   await client.close();
 });
+
+test('mcp: a client\'s own id skips archived boards, unless the board is named', async () => {
+  const [old, now, hidden] = ['Last year', 'This year', 'Not theirs'].map((name) => core.createBoard('ui', { name, stages: ['New', 'Closed'] }));
+  const client = await connect(core.createToken('ui', { name: 'skips-archived', access: 'write', boards: [old.id, now.id] }).secret);
+  const [a, b] = [old, now].map((x) => core.createCard('ui', x.id, { title: 'Disk', clientCardId: 'disk-2' }));
+  const only = core.createCard('ui', old.id, { title: 'Fan', clientCardId: 'fan-2' });
+  core.createCard('ui', hidden.id, { title: 'Secret', clientCardId: 'secret-2' });
+  core.archiveBoard('ui', old.id);
+  core.archiveBoard('ui', hidden.id);
+
+  assert.equal((await call(client, 'move_card', { card: 'disk-2', stage: 'Closed' })).id, b.id, 'the copy on the archived board is left out');
+  assert.equal((await call(client, 'get_card', { card: 'disk-2', board: 'Last year' })).id, a.id);
+  const { error } = await call(client, 'get_card', { card: 'fan-2' });
+  assert.match(error, /not_found/);
+  assert.match(error, /archived/);
+  assert.ok(error.includes(`"Last year" (id ${old.id})`), 'names the board');
+  assert.equal((await call(client, 'get_card', { card: only.id })).id, only.id, 'Ema\'s own id is never ambiguous');
+  const secret = (await call(client, 'get_card', { card: 'secret-2' })).error;
+  assert.ok(/not_found/.test(secret) && !/archived|Not theirs/.test(secret), 'says nothing about a board the token does not see');
+
+  await call(client, 'archive_card', { card: 'disk-2' });
+  assert.equal((await call(client, 'restore_card', { card: 'disk-2' })).id, b.id, 'an archived card on an active board is still found');
+  await client.close();
+});

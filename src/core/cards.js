@@ -294,11 +294,12 @@ export function cardsApi({ db, now, ts, live, q, tx, log, boardRow, boardOut, it
       return api.getCard(actor, c.id);
     },
 
-    // The cards a client could mean, as { id, boardId }: a number is Ema's id, text is a client's own id, which is only
-    // unique per board.
+    // The cards a client could mean, with the board each is on: a number is Ema's id, text is a client's own id, which is
+    // only unique per board.
     findCard(key) {
       const [column, value] = typeof key === 'number' ? ['id', key] : ['client_card_id', String(key).trim()];
-      return db.prepare(`SELECT id, board_id AS boardId FROM card WHERE ${column} = ?`).all(value);
+      return db.prepare(`SELECT c.id, c.board_id AS boardId, b.name AS boardName, b.archived_at IS NOT NULL AS boardArchived
+        FROM card c JOIN board b ON b.id = c.board_id WHERE c.${column} = ? ORDER BY c.id`).all(value);
     },
 
     // Which board a card is on (for board lock checks), without the rest of the card.

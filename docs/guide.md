@@ -134,6 +134,9 @@ the board in the picker. On a phone the list is a screen of its own: tap a page,
 buttons. The name, purpose, card size and rules have a **Save** button, and leaving the page with unsaved edits asks first;
 everything else saves at once.
 
+**Esc** goes back to the board, like **Back to board**. In a box you've started changing that has no Save button, such as a
+stage's name, the first Esc puts the old text back.
+
 Every change, by hand or by an MCP client, goes into the history with who made it.
 
 ## Fields

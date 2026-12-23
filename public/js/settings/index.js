@@ -115,3 +115,18 @@ async function draw(main, page, b) {
 export const unsaved = () => [...document.querySelectorAll('.settings form[data-save]')].some(edited);
 export const askToDiscard = () => confirmDialog('Discard changes?', 'Your edits on this page haven’t been saved.', 'Discard');
 addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
+
+// ---------- Esc goes back to the board ----------
+// The same as clicking Back to board, so it asks about unsaved edits too. Not where Esc has another job: a dialog, an open
+// card, a drag (which keeps the key to itself), a drop-down; nor over a new token, which is only shown once.
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.defaultPrevented || e.repeat || e.isComposing) return;
+  const back = $('.insettings .back'), box = document.activeElement;
+  if (!back || document.querySelector('dialog[open], .drawer, .settings .secret') || box.matches('select')) return;
+  e.preventDefault(); // or the same key press also dismisses the question it opens
+  // Halfway through a box that has no Save button (a stage's name, a search): puts back what it held, and stays.
+  if ('defaultValue' in box && !box.closest('form[data-save]') && box.value !== box.defaultValue) {
+    box.value = box.defaultValue;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  } else back.click();
+});

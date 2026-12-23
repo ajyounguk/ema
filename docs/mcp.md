@@ -80,7 +80,8 @@ The server's instructions tell the MCP client this too.
 - **Your own ids stop duplicates.** Give each card one (`client_card_id`), one you can work out again, such as
   an issue key or a finding id, rather than a random one. Creating a card with an id that's already on the board updates
   that card instead, so a job can re-send what it found. The other card tools take it too, in place of Ema's own id, so closing a
-  finding is one call: `move_card` with `{"card": "WEB-231", "stage": "Done"}` (add `board` if the same id is on more than one). An archived card stays archived when its id is re-sent (the
+  finding is one call: `move_card` with `{"card": "WEB-231", "stage": "Done"}` (add `board` if the same id is on more than one).
+  Without `board`, only active boards are searched; if the card is only on an archived board, the reply names that board. An archived card stays archived when its id is re-sent (the
   reply says so); call `restore_card` to bring it back. Cards made by hand have none: matching those (say, by title)
   is the MCP client's job.
 - **Ask only for the cards you need.** `list_cards` filters by stage, lane, text, last change and field values, and a card has to
