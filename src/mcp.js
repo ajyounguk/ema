@@ -6,7 +6,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { CoreError, ACCESS, FIELD_TYPES, CARD_SIZES, PICTURE_SIZES, COLOUR_MODES, PALETTE, withVersion } from './core.js';
+import { CoreError, ACCESS, FIELD_TYPES, CARD_SIZES, CARDS_PER_ROW, PICTURE_SIZES, COLOUR_MODES, PALETTE, withVersion } from './core.js';
 
 const INSTRUCTIONS = `Ema holds kanban boards. A card sits in one stage (its state: moving it to another stage is a
 transition, e.g. Backlog → Done) and in one lane (a group or kind of card, e.g. Expedite / Normal). Every board has at
@@ -114,7 +114,7 @@ export function buildServer({ core, token, version }) {
   function boardView(b, { counts = false } = {}) {
     const out = {
       id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.cardSize, archived: b.archived || undefined,
-      stages: b.stages.map((x) => ({ name: x.name, ...(x.finished ? { finished: true } : {}), ...(x.colour ? { colour: x.colour } : {}), ...(x.cardSize ? { cardSize: x.cardSize } : {}) })),
+      stages: b.stages.map((x) => ({ name: x.name, ...(x.finished ? { finished: true } : {}), ...(x.colour ? { colour: x.colour } : {}), ...(x.cardSize ? { cardSize: x.cardSize } : {}), ...(x.cardsPerRow > 1 ? { cardsPerRow: x.cardsPerRow } : {}) })),
       lanes: b.lanes.map((x) => x.name),
       fields: b.fields.filter((f) => !f.retired).map((f) => ({
         name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}),
@@ -217,8 +217,14 @@ export function buildServer({ core, token, version }) {
     .describe(`The stage's colour on the board (its title and a bar across the top): a palette colour 1-${PALETTE}, or "none" (the default)`);
   const stageSizeArg = z.union([z.enum(CARD_SIZES), z.literal('board'), z.null()])
     .describe('This stage\'s own card size, e.g. small for a long Done stage; "board" follows the board\'s card_size (the default)');
-  const stageInput = z.union([z.string(), z.strictObject({ name: z.string(), finished: z.boolean().optional(), colour: stageColourArg.optional(), card_size: stageSizeArg.optional() })]);
-  const stageIn = ({ card_size, ...x }) => ({ ...x, ...(card_size !== undefined ? { cardSize: card_size } : {}) });
+  const perRowArg = z.number().int().min(1).max(CARDS_PER_ROW)
+    .describe(`How many cards this stage shows side by side, 1-${CARDS_PER_ROW} (default 1). It makes the stage that much wider, and is a maximum: fewer show where there's no room, and a phone shows 1. Not a limit on how many cards the stage holds`);
+  const stageInput = z.union([z.string(), z.strictObject({
+    name: z.string(), finished: z.boolean().optional(), colour: stageColourArg.optional(), card_size: stageSizeArg.optional(), cards_per_row: perRowArg.optional(),
+  })]);
+  const stageIn = ({ card_size, cards_per_row, ...x }) => ({
+    ...x, ...(card_size !== undefined ? { cardSize: card_size } : {}), ...(cards_per_row !== undefined ? { cardsPerRow: cards_per_row } : {}),
+  });
   const colourArgs = {
     colour_mode: z.enum(COLOUR_MODES).optional().describe("select and multiselect only: how the field's chips are coloured on the card face. none: grey (the default); option: each option its own palette colour, by its place in the option list; field: every chip of this field in the field's one colour (field_colour), so you can tell the fields apart at a glance"),
     field_colour: z.number().int().min(1).max(PALETTE).optional().describe(`select and multiselect only: the field's palette colour, 1-${PALETTE}, used when colour_mode is field. A new select field gets the first colour no other field on the board has`),
@@ -239,7 +245,7 @@ export function buildServer({ core, token, version }) {
   tool('create_board', 'settings', 'Make a board. Write a purpose (what it is for) and rules (how clients should use it).',
     {
       name: z.string().min(1), purpose: z.string().optional(), rules: z.string().optional(), card_size: sizeArg.optional(),
-      stages: z.array(stageInput).min(1).optional().describe('The states a card moves through. Default: To do, Doing, Done. {name, finished: true} marks a stage where work ends; colour (1-6) colours it; card_size gives it its own card size'),
+      stages: z.array(stageInput).min(1).optional().describe('The states a card moves through. Default: To do, Doing, Done. {name, finished: true} marks a stage where work ends; colour (1-6) colours it; card_size gives it its own card size; cards_per_row (1-5) shows its cards side by side'),
       lanes: z.array(z.string()).optional().describe('Groups or kinds of card, across the board. Default: one lane, "Main" (a plain kanban)'),
       fields: z.array(z.strictObject(fieldDef)).optional(),
     },
@@ -257,11 +263,11 @@ export function buildServer({ core, token, version }) {
   tool('restore_board', 'settings', 'Bring an archived board back.', { board: boardArg },
     ({ board }) => boardView(core.restoreBoard(actor, boardId(board))));
   for (const [kind, Kind] of [['stage', 'Stage'], ['lane', 'Lane']]) {
-    const extra = kind === 'stage' ? { finished: z.boolean().optional().describe('Work ends here (Done, Won\'t do)'), colour: stageColourArg.optional(), card_size: stageSizeArg.optional() } : {};
+    const extra = kind === 'stage' ? { finished: z.boolean().optional().describe('Work ends here (Done, Won\'t do)'), colour: stageColourArg.optional(), card_size: stageSizeArg.optional(), cards_per_row: perRowArg.optional() } : {};
     tool(`add_${kind}`, 'settings', `Add a ${kind} to a board${kind === 'lane' ? ' (it starts empty)' : ''}.`,
       { board: boardArg, name: z.string().min(1), position: z.number().int().min(0).optional().describe('0 = first'), ...extra },
       ({ board, ...input }) => { const b = boardId(board); core[`add${Kind}`](actor, b, stageIn(input)); return changed(b); });
-    tool(`update_${kind}`, 'settings', `Rename or move a ${kind}${kind === 'stage' ? ', mark it finished, or set its colour or card size' : ''}.`,
+    tool(`update_${kind}`, 'settings', `Rename or move a ${kind}${kind === 'stage' ? ', mark it finished, or set its colour, card size or cards per row' : ''}.`,
       { board: boardArg, [kind]: ref, name: z.string().min(1).optional(), position: z.number().int().min(0).optional(), ...extra },
       ({ board, [kind]: key, ...input }) => { const b = boardId(board); core[`update${Kind}`](actor, b, key, stageIn(input)); return changed(b); });
     tool(`remove_${kind}`, 'settings', `Remove a ${kind}. If it holds cards, say where they go with move_to (no undo: save an export_board first). A board keeps at least one ${kind}.`,

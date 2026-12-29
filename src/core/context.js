@@ -13,7 +13,7 @@ export function createContext({ db, now }) {
     history: db.prepare(`INSERT INTO history (at, actor, user_id, board_id, card_id, action, detail)
       VALUES (@at, @actor, @userId, @boardId, @cardId, @action, @detail)`),
     board: db.prepare('SELECT * FROM board WHERE id = ?'),
-    stages: db.prepare('SELECT id, name, position, finished, colour, card_size AS cardSize FROM stage WHERE board_id = ? ORDER BY position, id'),
+    stages: db.prepare('SELECT id, name, position, finished, colour, card_size AS cardSize, cards_per_row AS cardsPerRow FROM stage WHERE board_id = ? ORDER BY position, id'),
     lanes: db.prepare('SELECT id, name, position FROM lane WHERE board_id = ? ORDER BY position, id'),
     fields: db.prepare('SELECT * FROM field WHERE board_id = ? ORDER BY position, id'),
     card: db.prepare('SELECT * FROM card WHERE id = ?'),

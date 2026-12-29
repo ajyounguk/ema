@@ -48,7 +48,7 @@ test('dragging with the mouse: Esc gives up, and a drop between filtered cards k
   await ema.open('Issues: web app');
   const done = cell(page, 3, 'Normal');
   const titles = () => done.locator('.card .title').allTextContents();
-  await expect(done.locator('.card')).toHaveCount(25);
+  await expect(done.locator('.card')).toHaveCount(60);
   const before = await titles();
   const panel = page.getByRole('complementary', { name: 'Card' });
   const grab = async (el) => { await el.scrollIntoViewIfNeeded(); await el.hover(); await page.mouse.down(); };
@@ -71,6 +71,49 @@ test('dragging with the mouse: Esc gives up, and a drop between filtered cards k
   await page.mouse.move(fifth.x + 40, fifth.y + fifth.height - 3, { steps: 4 });
   await page.mouse.up();
   await expect.poll(titles).toEqual([...before.slice(1, 5), before[0], ...before.slice(5)]);
+});
+
+test('dragging among cards side by side: the line stands between two cards, and the card lands there', async ({ page, ema }) => {
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await ema.open('Tasks');
+  const id = (await (await page.request.get(`${ema.url}/api/boards`)).json()).find((b) => b.name === 'Tasks').id;
+  for (let i = 5; i > 0; i--) ema.core.createCard('some-client', id, { title: `Card ${i}`, stage: 'Done' });
+  ema.core.updateStage('ui', id, 'Done', { cardsPerRow: 3 });
+  const done = cell(page, 3), cards = done.locator('.card'), line = done.locator('.dropline.between');
+  const titles = () => done.locator('.card .title').allTextContents();
+  const [a, b, c, d, e] = [1, 2, 3, 4, 5].map((i) => `Card ${i}`), alarm = 'Replace the smoke alarm battery';
+  await expect.poll(titles).toEqual([a, b, c, d, e, alarm]);
+  await expect(done).toHaveClass(/\bacross\b/);
+  const at = async (title) => cards.filter({ has: page.getByRole('heading', { name: title, exact: true }) }).boundingBox();
+  // Drags a card to a place on another one, from its left (0) to its right (1), and gives where the line stood.
+  async function drag(from, title, x) {
+    await card(page, from).hover();
+    await page.mouse.down();
+    const to = await at(title);
+    await page.mouse.move(to.x + to.width * x, to.y + to.height / 2, { steps: 6 });
+    await expect(line).toBeVisible();
+    const box = await line.boundingBox();
+    expect(box.height).toBeCloseTo(to.height, 0);
+    await page.mouse.up();
+    return { line: box.x + box.width / 2, to };
+  }
+  let r = await drag(e, b, 0.2); // up a row, left of the 2nd
+  expect(Math.abs(r.line - r.to.x)).toBeLessThan(6);
+  await expect.poll(titles).toEqual([a, e, b, c, d, alarm]);
+  r = await drag(a, b, 0.9); // to the end of its own row: the line is there, not at the start of the next
+  expect(Math.abs(r.line - r.to.x - r.to.width)).toBeLessThan(6);
+  await expect.poll(titles).toEqual([e, b, a, c, d, alarm]);
+  await drag('Clear the gutters', alarm, 0.9); // from another stage, after the last
+  await expect.poll(titles).toEqual([e, b, a, c, d, alarm, 'Clear the gutters']);
+
+  await card(page, e).hover(); // and out to a stage with one per row: the line lies flat again
+  await page.mouse.down();
+  const shed = await card(page, 'Paint the shed').boundingBox();
+  await page.mouse.move(shed.x + 40, shed.y + 5, { steps: 6 });
+  const flat = await cell(page, 2).locator('.dropline').boundingBox();
+  expect(flat.width).toBeGreaterThan(10 * flat.height);
+  await page.mouse.up();
+  await expect.poll(() => cell(page, 2).locator('.card .title').allTextContents()).toEqual([e, 'Paint the shed']);
 });
 
 test('a card opens to be read: formatted text, no empty fields, and ticks and moves save straight away', async ({ page, ema }) => {

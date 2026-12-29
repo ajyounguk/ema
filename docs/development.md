@@ -86,6 +86,7 @@ erDiagram
     int position
     bool finished
     text card_size
+    int cards_per_row
   }
   lane {
     text name

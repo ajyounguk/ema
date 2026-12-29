@@ -1,5 +1,5 @@
 // Cards and their comments, and the board view made of them.
-import { CoreError, invalid, notFound, PAGE } from './rules.js';
+import { CoreError, invalid, notFound, PAGE, BOARD_PAGE } from './rules.js';
 import { who, checkActor, text, fieldValue } from './checks.js';
 import { contains, fieldFilter } from './filter.js';
 
@@ -86,7 +86,7 @@ export function cardsApi({ db, now, ts, live, q, tx, log, boardRow, boardOut, it
   const api = {
     // The board as the UI shows it: each cell (stage × lane) with its first `perCell` cards and its total. `shown` asks for
     // more in some cells: { "stageId:laneId": how many }. `rev` is the board's revision (live.js).
-    boardView(actor, boardId, { perCell = PAGE, shown = {} } = {}) {
+    boardView(actor, boardId, { perCell = BOARD_PAGE, shown = {} } = {}) {
       checkActor(actor);
       const board = boardOut(boardId);
       const cards = db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM comment m WHERE m.card_id = c.id) AS n_comments

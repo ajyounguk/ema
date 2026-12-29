@@ -114,11 +114,11 @@ test('"show more" stays as it was, and a card moved out of it is not shown twice
   await open(page, ema, 'Issues: web app');
   const done = cell(page, 3, 'Normal');
   await done.getByRole('button', { name: /^Show 5 more/ }).click();
-  await expect(done.locator('.card')).toHaveCount(30);
+  await expect(done.locator('.card')).toHaveCount(65);
   const id = Number(await done.locator('.card').last().getAttribute('data-id'));
   ema.core.moveCard('some-client', id, { stage: 'Backlog' });
   await expect(cell(page, 0, 'Normal').locator(`.card[data-id="${id}"]`)).toBeVisible();
-  await expect(done.locator('.card')).toHaveCount(29);
+  await expect(done.locator('.card')).toHaveCount(64);
   await expect(page.locator(`.card[data-id="${id}"]`)).toHaveCount(1);
 });
 

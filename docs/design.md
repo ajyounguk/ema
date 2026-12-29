@@ -105,7 +105,7 @@ flowchart LR
   types (a board can be exported as a template to reuse its settings).
 - **Card size** (19 Dec 2026; reworked 29 Dec 2026): small, medium (the default) or large, for everyone who opens the board. A size is
   **which fields a card shows**, picked per board in one table (**What cards show**: a row per field, a column per size), and nothing
-  else: stages are as wide and text as big at every size. The title always shows.
+  else: it doesn't change how wide stages are or how big text is. The title always shows.
   - **A stage can have its own card size**, or follow the board's: a long Watched or Done stage in small cards, the rest in medium.
   - **Small cards with one short field or none are a list**, one line each (short: not a picture or long text). That is a rule, not a
     fourth size: a separate List size and the **View: Cards | List** switch per browser were both dropped for it.
@@ -114,6 +114,15 @@ flowchart LR
   - Sizes per lane were left out: something would have to say which wins where a stage and a lane differ.
   - Until then a size was how big cards, pictures and stages were, for the whole board, and each field had one "show on card" tick. The
     upgrade shows those fields at every size, and moves small boards to medium so that none turns into a list by surprise.
+- **Cards per row** (29 Dec 2026): how many cards a stage shows side by side, 1 (the default) to 5, for everyone who opens the board. It's for
+  a long stage, such as Watched or Done, on a wide screen.
+  - **The stage gets wider**: it takes that many shares of the board's width, so cards stay about as wide in every stage. A stage is never
+    narrower than one card, and keeps its width when it's empty.
+  - **It's a maximum**: a stage shows fewer before the board has to scroll sideways. The phone layout (760px and under) always shows 1.
+  - Cards read left to right, then down, and the cards in a row are as tall as the tallest, so the order stays plain.
+  - Set on stages only: a default for the board was left out, as it would widen every stage alike. "Cards per stage" was avoided as a name: on a
+    kanban board that is a limit on how many cards a stage may hold.
+  - The board loads 60 cards per stage and lane at a time (25 before), which fills whole rows at 1 to 5.
 - **Automations**, **password**: see below (Login and passwords).
 - Archive a board (hidden, kept) or delete it (UI only; asks for the user's login password,
   checked on the server, wrong guesses slowed).
@@ -179,7 +188,7 @@ flowchart LR
 
 ### Long stages and the archive
 
-- A stage shows its first 25 cards and "show 25 more (n left)". Nothing moves.
+- A stage shows its first 60 cards and "show 60 more (n left)". Nothing moves.
 - **Archive per board:** archived cards leave the board but stay in the board's archive view (search, restore).
   Archiving is done by hand (a card, or "archive cards in this stage older than N days" as a button) or by an MCP client
   over MCP. Ema never archives by itself.
@@ -197,8 +206,8 @@ settings only as a template). In the UI there is one export, of everything, on t
 
 - `format: "ema-board"`, `formatVersion` (the export's own, independent of the database schema; changes only when
   the export's shape does), `emaVersion`, `exportedAt`.
-- `board`: name, purpose, rules, card size, stages (with finished, colour and their own card size), lanes, fields
-  (type, options, required, showOn, pictureSize, colourMode, fieldColour, retired). `formatVersion` 5 since 0.18 (`showOn` for `onCard`, `pictureSize`, a stage's `cardSize`; 4, 0.14: one name for each idea: `clientCardId`, `finished`, `onCard`, type `link`; 3, 0.9: colour modes; 2,
+- `board`: name, purpose, rules, card size, stages (with finished, colour, their own card size and cards per row), lanes, fields
+  (type, options, required, showOn, pictureSize, colourMode, fieldColour, retired). `formatVersion` 5 since 0.18 (0.19 added a stage's `cardsPerRow`, given when it's over 1; `showOn` for `onCard`, `pictureSize`, a stage's `cardSize`; 4, 0.14: one name for each idea: `clientCardId`, `finished`, `onCard`, type `link`; 3, 0.9: colour modes; 2,
   since 0.8, had stages and lanes and a `colour` switch; 1 had columns and rows).
 - `cards` (unless the settings only): every card, archived ones flagged, in board order (stage, lane, position;
   archived last): id, title, stage, lane, description, fields **by name**, the client's own id, created / updated / archived

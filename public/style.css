@@ -130,7 +130,7 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .board { --minw: calc(var(--ncols) * var(--colw) + (var(--ncols) - 1) * var(--gap)); }
 /* Each stage is a panel: its title row (sticky) and its cell share one tint, rounded top and bottom, with gaps between
    stages, so it's plain which cards are in which stage. */
-.colheads, .cells { display: grid; grid-template-columns: repeat(var(--ncols), minmax(var(--colw), 1fr)); column-gap: var(--gap); min-width: var(--minw); }
+.colheads, .cells { display: grid; grid-template-columns: var(--cols); column-gap: var(--gap); min-width: var(--minw); }
 .colheads { position: sticky; top: 0; z-index: 3; background: var(--bg); padding-top: 8px; }
 .colhead { display: flex; align-items: center; gap: 8px; padding: 9px 10px 7px; font-size: 15px; font-weight: 650; min-width: 0;
   background: var(--panel); border-radius: var(--pr) var(--pr) 0 0; border: 1px solid var(--line); } /* a faint outline round the panel, and a line where the cards start */
@@ -147,12 +147,19 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .lanehead { position: sticky; left: 0; display: inline-flex; align-items: center; gap: 8px; padding: 16px 6px 6px; font-size: 17px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; color: var(--lane); }
 .has-lanes .colhead { padding: 6px 10px 5px; font-size: 12.5px; font-weight: 600; } /* in a lane the stage names step back so the lane leads */
 .lanehead .n, .colhead .n { background: var(--chip-bg); color: var(--muted); border-radius: 4px; padding: 0 6px; font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; } /* every count is the same pill */
-.cell { display: flex; flex-direction: column; gap: 6px; padding: 3px 8px 8px; min-height: 52px; min-width: 0;
+.cell { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 3px 8px 8px; min-height: 52px; min-width: 0;
   background: var(--panel); border-radius: 0 0 var(--pr) var(--pr); border: 1px solid var(--line); border-top: 0; }
 .board:not(.has-lanes) .cell { min-height: calc(100dvh - 116px); } /* a panel runs to the foot, empty or not */
+/* A stage with several cards per row is that many shares of the board wide (--cols). It shows as many as fit, up to its
+   number; a phone always shows one. The cards in a row are as tall as the tallest. */
+@media (min-width: 761px) {
+  .cell.across { display: grid; align-content: start; grid-template-columns: repeat(auto-fill, minmax(max(var(--colw) - 18px, (100% - (var(--per) - 1) * 6px) / var(--per) - .1px), 1fr)); } /* 18px: the cell's own edges */
+  .cell.across > :not(.card, .dropline) { grid-column: 1 / -1; }
+}
 .cell .nocards { margin: 6px 2px; font-size: 12px; color: var(--muted); }
 .cell.drop { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
 .dropline { height: 3px; border-radius: 2px; background: var(--accent); margin: -2px 0; }
+.dropline.between { position: absolute; width: 3px; height: auto; margin: 0; } /* side by side: upright, between two cards (drag.js) */
 
 /* cards */
 .card { position: relative; background: var(--card, var(--surface)); border: 1px solid var(--line); border-left: 3px solid var(--stripe, var(--line)); border-radius: var(--r);
@@ -334,14 +341,14 @@ li.dragging { opacity: .4; }
 .items li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .items li .input { flex: 1 1 180px; width: auto; }
 .items li .select { flex: none; width: auto; }
-/* a list with a heading over each column (the stages); on a narrow screen a row wraps, and names its card size itself */
+/* a list with a heading over each column (the stages); on a narrow screen a row wraps, and names its choices itself */
 .titles { display: none; }
 .stagesize { display: inline-flex; align-items: center; gap: 8px; }
 .titles, .rowtitle { color: var(--muted); font-size: 12px; }
 .titles small, .rowtitle small { font-size: inherit; opacity: .85; }
 .titles small::before, .rowtitle small::before { content: "("; } .titles small::after, .rowtitle small::after { content: ")"; }
 @media (min-width: 1100px) {
-  .titled { display: grid; grid-template-columns: auto minmax(180px, 1fr) repeat(5, auto); column-gap: 8px; }
+  .titled { display: grid; grid-template-columns: auto minmax(180px, 1fr) repeat(6, auto); column-gap: 8px; }
   .titled > *, .titled li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
   .titles { padding-bottom: 5px; } .titles > :first-child, .titled li .input { grid-column: 2; }
   .rowtitle { display: none; } .stagesize .select { width: 100%; }

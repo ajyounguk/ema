@@ -15,7 +15,7 @@ import { historyApi } from './core/history.js';
 import { liveApi } from './core/live.js';
 
 export {
-  CoreError, DEFAULT_USER, FIELD_TYPES, CARD_SIZES, PICTURE_SIZES, CHECKLIST_MAX, EXPORT_FORMAT, EXPORT_ALL_FORMAT, EXPORT_VERSION, COLOUR_MODES,
+  CoreError, DEFAULT_USER, FIELD_TYPES, CARD_SIZES, CARDS_PER_ROW, PICTURE_SIZES, CHECKLIST_MAX, EXPORT_FORMAT, EXPORT_ALL_FORMAT, EXPORT_VERSION, COLOUR_MODES,
   PALETTE, PAGE, DEFAULT_LANE, ACCESS, SESSION_DAYS, LOGIN_MIN, BOARD_PASSWORD_MIN,
 } from './core/rules.js';
 export { hashPassword, checkPassword } from './core/secrets.js';
