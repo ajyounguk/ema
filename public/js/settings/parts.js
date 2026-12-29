@@ -27,6 +27,9 @@ export const icons = {
   help: svg('<circle cx="8" cy="8" r="6"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.6.3-.8.6-.8 1.2M8 11.4h.1"/>'),
 };
 
+// The card sizes, as they're called on screen.
+export const SIZE_NAMES = { small: 'Small', medium: 'Medium', large: 'Large' };
+
 // The colour swatches: grey (none), then the palette. `attrs(c)` are a swatch's data attributes, `on` the one picked.
 export const COLOURS = Array.from({ length: PALETTE }, (_, i) => i + 1);
 export const swatch = ({ label, on, attrs, kind = '', colour }) => `<button type="button" class="swatch${kind ? ` ${kind}` : ''}" ${attrs}${colour ? ` style="--sw:var(--c${colour})"` : ''} title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${on}"></button>`;

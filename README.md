@@ -57,8 +57,8 @@ Start with a name and a few columns, and add the rest when you need it.
   with one and you have a plain kanban board.
 - **Fields** are the details a card holds: text, numbers, dates, pick lists, links, pictures, tick boxes and
   checklists. You decide which ones show on the front of the card.
-- **The look** is yours too: coloured labels, small, medium or large cards, a compact list view, and light and dark
-  themes.
+- **The look** is yours too: choose what cards show at each size, give a long Done stage small ones so it shrinks to a
+  list, colour the labels and stages, and pick a light or dark theme.
 
 A card holds whatever fields you give it:
 

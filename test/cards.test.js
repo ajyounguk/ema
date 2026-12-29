@@ -12,7 +12,7 @@ function setup() {
     stages: ['New', 'Looking', 'Done'],
     lanes: ['Warnings', 'Info'],
     fields: [
-      { name: 'Area', type: 'select', options: ['Storage', 'Network'], onCard: true, required: true },
+      { name: 'Area', type: 'select', options: ['Storage', 'Network'], required: true },
       { name: 'Times seen', type: 'number' },
       { name: 'First seen', type: 'date' },
       { name: 'Report', type: 'link' },

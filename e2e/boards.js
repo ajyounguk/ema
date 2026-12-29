@@ -2,6 +2,7 @@
 // picked for variety: every field type, one lane and several, required fields, each colour mode, stages with and
 // without a colour, an archived card, comments, cards from MCP clients, and a stage long enough for "Show more".
 const A = 'e2e-seed';
+const ON = ['small', 'medium', 'large']; // a field shown at every card size
 
 // pic(name) gives the address of a picture in public/demo.
 export function seedBoards(core, pic) {
@@ -17,13 +18,13 @@ export function seedBoards(core, pic) {
     lanes: ['City weekend', 'Highlands road trip', 'Spring in the mountains'],
     cardSize: 'medium',
     fields: [
-      { name: 'Type', type: 'select', options: ['Stay', 'Food', 'Activity', 'Transport'], onCard: true, required: true, colourMode: 'option' },
-      { name: 'Photo', type: 'image', onCard: true },
-      { name: 'Date', type: 'date', onCard: true },
-      { name: 'Cost', type: 'number', onCard: true },
-      { name: 'Paid', type: 'checkbox', onCard: true },
-      { name: 'Packing', type: 'checklist', onCard: true },
-      { name: 'Notes', type: 'longtext', onCard: true },
+      { name: 'Type', type: 'select', options: ['Stay', 'Food', 'Activity', 'Transport'], showOn: ON, required: true, colourMode: 'option' },
+      { name: 'Photo', type: 'image', showOn: ON },
+      { name: 'Date', type: 'date', showOn: ON },
+      { name: 'Cost', type: 'number', showOn: ON },
+      { name: 'Paid', type: 'checkbox', showOn: ON },
+      { name: 'Packing', type: 'checklist', showOn: ON },
+      { name: 'Notes', type: 'longtext', showOn: ON },
       { name: 'Booking link', type: 'link' },
       { name: 'Suggested by', type: 'text' },
     ],
@@ -64,12 +65,12 @@ export function seedBoards(core, pic) {
     stages: ['Backlog', { name: 'In progress', colour: 1 }, { name: 'In review', colour: 3 }, { name: 'Done', finished: true, colour: 2 }, { name: "Won't do", finished: true }],
     lanes: ['Expedite', 'Normal'],
     fields: [
-      { name: 'Priority', type: 'select', options: ['P1', 'P2', 'P3'], onCard: true, required: true, colourMode: 'option' },
-      { name: 'Kind', type: 'multiselect', options: ['bug', 'feature', 'chore'], onCard: true, colourMode: 'option' },
-      { name: 'Component', type: 'select', options: ['API', 'Web', 'Auth', 'Billing'], onCard: true, colourMode: 'field' },
-      { name: 'Estimate', type: 'number', onCard: true },
-      { name: 'Due', type: 'date', onCard: true },
-      { name: 'Acceptance', type: 'checklist', onCard: true },
+      { name: 'Priority', type: 'select', options: ['P1', 'P2', 'P3'], showOn: ON, required: true, colourMode: 'option' },
+      { name: 'Kind', type: 'multiselect', options: ['bug', 'feature', 'chore'], showOn: ON, colourMode: 'option' },
+      { name: 'Component', type: 'select', options: ['API', 'Web', 'Auth', 'Billing'], showOn: ON, colourMode: 'field' },
+      { name: 'Estimate', type: 'number', showOn: ON },
+      { name: 'Due', type: 'date', showOn: ON },
+      { name: 'Acceptance', type: 'checklist', showOn: ON },
       { name: 'PR', type: 'link' },
       { name: 'Details', type: 'longtext' },
     ],
@@ -109,10 +110,10 @@ export function seedBoards(core, pic) {
     purpose: 'Jobs around the house.',
     stages: ['To do', 'This week', 'Doing', { name: 'Done', finished: true }],
     fields: [
-      { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], onCard: true, colourMode: 'option' },
-      { name: 'Due', type: 'date', onCard: true },
-      { name: 'Effort', type: 'select', options: ['S', 'M', 'L'], onCard: true, colourMode: 'option' },
-      { name: 'Steps', type: 'checklist', onCard: true },
+      { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], showOn: ON, colourMode: 'option' },
+      { name: 'Due', type: 'date', showOn: ON },
+      { name: 'Effort', type: 'select', options: ['S', 'M', 'L'], showOn: ON, colourMode: 'option' },
+      { name: 'Steps', type: 'checklist', showOn: ON },
     ],
   });
   const task = (stage, title, f) => core.createCard(A, tasks.id, { title, stage, index: 999, fields: f });
@@ -131,10 +132,10 @@ export function seedBoards(core, pic) {
     stages: ['New', 'Looking at it', 'Waiting', { name: 'Resolved', finished: true }, { name: "Won't fix", finished: true }],
     lanes: ['Warnings', 'Info', 'Recommendations'],
     fields: [
-      { name: 'Source', type: 'select', options: ['Nightly', 'Weekly review', 'Storage review', 'Network review', 'Security review'], onCard: true },
-      { name: 'Area', type: 'select', options: ['Storage', 'Backups', 'Network', 'Security', 'Power', 'Containers', 'Monitoring'], onCard: true, colourMode: 'field' },
-      { name: 'Last seen', type: 'date', onCard: true },
-      { name: 'Times seen', type: 'number', onCard: true },
+      { name: 'Source', type: 'select', options: ['Nightly', 'Weekly review', 'Storage review', 'Network review', 'Security review'], showOn: ON },
+      { name: 'Area', type: 'select', options: ['Storage', 'Backups', 'Network', 'Security', 'Power', 'Containers', 'Monitoring'], showOn: ON, colourMode: 'field' },
+      { name: 'Last seen', type: 'date', showOn: ON },
+      { name: 'Times seen', type: 'number', showOn: ON },
       { name: 'First seen', type: 'date' },
       { name: 'Report', type: 'link' },
     ],

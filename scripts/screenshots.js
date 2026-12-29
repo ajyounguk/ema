@@ -33,7 +33,7 @@ const SHOTS = {
   } },
   issue: { height: 900, steps: () => openCard(ISSUES, 'Checkout fails') },
   settings: { height: 810, steps: () => open(TRIPS, '/settings/stages', '[data-kind=stages]') },
-  fields: { height: 900, steps: async () => {
+  fields: { height: 1330, steps: async () => {
     await open(TRIPS, '/settings/fields', '[data-kind=fields] .frow');
     await run(`document.querySelector('[data-kind=fields] .frow').click()`);
     await wait('.fedit:not([hidden])');

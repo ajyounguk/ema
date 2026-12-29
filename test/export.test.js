@@ -11,7 +11,7 @@ const PHOTO = 'https://images.example.com/trips/tram-28.jpg';
 
 test('image fields hold a web address, like links', () => {
   const core = createCore({ db: openDb(':memory:') });
-  const b = core.createBoard('ui', { name: 'Trips', fields: [{ name: 'Photo', type: 'image', onCard: true }] });
+  const b = core.createBoard('ui', { name: 'Trips', fields: [{ name: 'Photo', type: 'image' }] });
   assert.equal(b.fields[0].type, 'image');
   const c = core.createCard('ui', b.id, { title: 'Tram 28 ride', fields: { Photo: PHOTO } });
   assert.equal(c.fields[b.fields[0].id], PHOTO);
@@ -26,8 +26,8 @@ function tripsBoard(core) {
     purpose: 'Trips and days out',
     stages: ['Ideas', { name: 'Done', finished: true }],
     fields: [
-      { name: 'Type', type: 'select', options: ['Activity', 'Stay'], onCard: true, required: true },
-      { name: 'Photo', type: 'image', onCard: true },
+      { name: 'Type', type: 'select', options: ['Activity', 'Stay'], required: true },
+      { name: 'Photo', type: 'image' },
       { name: 'Note', type: 'text' },
     ],
   });
@@ -56,14 +56,14 @@ test('export: the setup by name, and every card in board order with comments, ar
   assert.equal(setup.exportedAt, '2026-12-19T12:00:00.000Z');
   assert.equal(setup.cards, undefined);
   assert.deepEqual(setup.board, {
-    name: 'Trips & days out', purpose: 'Trips and days out', rules: '', cardSize: 'small', archived: undefined,
+    name: 'Trips & days out', purpose: 'Trips and days out', rules: '', cardSize: 'medium', archived: undefined,
     stages: [{ name: 'Ideas' }, { name: 'Done', finished: true }],
     lanes: ['Main'],
     fields: [
-      { name: 'Type', type: 'select', options: ['Activity', 'Stay'], required: true, onCard: true, fieldColour: 1 },
-      { name: 'Photo', type: 'image', onCard: true },
-      { name: 'Note (retired)', type: 'text', retired: true }, // a retired field keeps its place
-      { name: 'Note', type: 'longtext' },
+      { name: 'Type', type: 'select', options: ['Activity', 'Stay'], required: true, showOn: ['small', 'medium', 'large'], fieldColour: 1 },
+      { name: 'Photo', type: 'image', showOn: ['medium', 'large'], pictureSize: 'medium' },
+      { name: 'Note (retired)', type: 'text', showOn: ['medium', 'large'], retired: true }, // a retired field keeps its place
+      { name: 'Note', type: 'longtext', showOn: ['medium', 'large'] },
     ],
   });
 

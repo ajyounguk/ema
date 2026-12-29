@@ -3,15 +3,12 @@ import { api, esc, I, when, toast, fail, dialog, confirmDialog } from '../util.j
 import { state } from '../state.js';
 import { panel, field } from './parts.js';
 
-const ACCESS = {
-  read: 'Read: see boards, cards and their history',
-  write: 'Write: also add, change, move, comment on, archive and delete cards',
-  settings: 'Settings: also create boards and change their settings',
-};
+const ACCESS = { read: 'Read', write: 'Write', settings: 'Settings' };
+const ACCESS_HELP = '<b>Read</b> sees boards, cards and their history. <b>Write</b> also adds, changes, moves, comments on, archives and deletes cards. <b>Settings</b> also creates boards and changes their settings.';
 
 const boardNames = (ids) => (ids ? ids.map((id) => state.boards.find((b) => b.id === id)?.name ?? `board ${id} (archived or deleted)`).join(', ') : 'every board');
 function scopeFields(t = { access: 'write', boards: null }) {
-  return `${field('Access', `<select class="select" name="access">${Object.entries(ACCESS).map(([k, v]) => `<option value="${k}"${k === t.access ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`)}
+  return `${field('Access', `<select class="select" name="access">${Object.entries(ACCESS).map(([k, v]) => `<option value="${k}"${k === t.access ? ' selected' : ''}>${v}</option>`).join('')}</select>`, ACCESS_HELP)}
     <fieldset class="scope"><legend><b>Boards</b></legend>
       <label class="check"><input type="radio" name="all" value="1"${t.boards ? '' : ' checked'}> Every board (and new ones)</label>
       <label class="check"><input type="radio" name="all" value="0"${t.boards ? ' checked' : ''}> Only these:</label>

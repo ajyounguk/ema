@@ -5,9 +5,20 @@ const COLOURS = 7; // lanes and options: --c1 … --c7, then round again
 export const PALETTE = 6; // a field's or stage's own colour: --c1 … --c6 (--c7, grey, is no colour)
 export const colour = (i) => `var(--c${(i % COLOURS) + 1})`;
 
+// Whether cards of this size show a field ("any": whether cards of some size do).
+const shows = (f, size) => !f.retired && (size === 'any' ? f.showOn.length > 0 : f.showOn.includes(size));
+// The card size in a stage: its own, or the board's.
+export const sizeIn = (board, stage) => stage.cardSize ?? board.cardSize;
+// Small cards with nothing but the title and at most one short field are a list: one line each.
+function oneLine(board, size) {
+  if (size !== 'small') return false;
+  const on = board.fields.filter((f) => shows(f, size));
+  return on.length < 2 && !on.some((f) => f.type === 'image' || f.type === 'longtext');
+}
+
 export function stripeFor(board) {
   if (board.lanes.length > 1) return { lane: (laneId) => colour(board.lanes.findIndex((l) => l.id === laneId)) };
-  const f = board.fields.find((x) => x.onCard && !x.retired && x.type === 'select');
+  const f = board.fields.find((x) => shows(x, 'any') && x.type === 'select');
   // The lead select follows its colour mode: the field's colour, a colour per option, or none (a plain stripe and label).
   const of = (v) => (f.colourMode === 'field' ? colour((f.fieldColour ?? 1) - 1) : f.colourMode === 'option' ? colour(f.options.indexOf(v)) : null);
   return f ? { field: f, of: (card) => (card.fields[f.id] != null ? of(card.fields[f.id]) : null) } : {};
@@ -16,9 +27,9 @@ export function stripeFor(board) {
 // One card's stripe colour, or nothing (a grey stripe).
 export const stripeOf = (stripe, card) => (stripe.lane ? stripe.lane(card.laneId) : stripe.of?.(card));
 
-// The card's thumbnail: the first image field on the card face that has a value. The browser loads it straight from
-// its address (Ema stores no files), without sending a referrer.
-const thumbField = (board, card) => board.fields.find((f) => f.type === 'image' && f.onCard && !f.retired && card.fields[f.id] != null);
+// The card's picture: the first image field its size shows that has a value, as big as that field says. The browser loads
+// it straight from its address (Ema stores no files), without sending a referrer.
+const thumbField = (board, card, size) => board.fields.find((f) => f.type === 'image' && shows(f, size) && card.fields[f.id] != null);
 export const imgHtml = (src, cls) => `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false">`;
 
 // An option chip: tinted with the field's one colour, or its option's colour by its place in the list, or grey.
@@ -27,8 +38,8 @@ export function chip(f, v) {
   return i < 0 ? `<span class="chip">${esc(v)}</span>` : `<span class="chip tint" style="--chip:${colour(i)}">${esc(v)}</span>`;
 }
 
-function faceHtml(board, card, stripe) {
-  return board.fields.filter((f) => f.onCard && !f.retired && f.type !== 'image' && f.type !== 'longtext' && card.fields[f.id] != null).map((f) => {
+function faceHtml(board, card, stripe, size) {
+  return board.fields.filter((f) => shows(f, size) && f.type !== 'image' && f.type !== 'longtext' && card.fields[f.id] != null).map((f) => {
     const v = card.fields[f.id];
     switch (f.type) {
       case 'select': return stripe.field?.id === f.id ? `<span class="chip lead">${esc(v)}</span>` : chip(f, v);
@@ -43,7 +54,7 @@ function faceHtml(board, card, stripe) {
   }).join('');
 }
 
-// Long text on the card face: a paragraph under the chips, Markdown dropped, cut to a few lines by the card size (CSS);
+// Long text on the card face: a paragraph under the chips, Markdown dropped, cut to a few lines (CSS);
 // the whole text shows on hover.
 const plainText = (src) => String(src ?? '')
   .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -51,22 +62,33 @@ const plainText = (src) => String(src ?? '')
   .replace(/(^|\W)(\*\*|__|\*|_|~~|`)(?=\S)([^]*?\S)\2(?!\w)/g, '$1$3')
   .replace(/\s+/g, ' ')
   .trim();
-function blurbHtml(board, card) {
-  return board.fields.filter((f) => f.onCard && !f.retired && f.type === 'longtext' && card.fields[f.id] != null).map((f) => {
+function blurbHtml(board, card, size) {
+  return board.fields.filter((f) => shows(f, size) && f.type === 'longtext' && card.fields[f.id] != null).map((f) => {
     const t = plainText(card.fields[f.id]);
     return t ? `<p class="blurb" title="${esc(t)}">${esc(t)}</p>` : '';
   }).join('');
 }
 
-export function cardHtml(board, card, stripe) {
+export function cardHtml(board, card, stripe, size) {
   const c = stripeOf(stripe, card);
-  const thumb = thumbField(board, card);
-  return `<article class="card${thumb ? ' withthumb' : ''}" tabindex="0" data-id="${card.id}" data-version="${card.version}"${c ? ` style="--stripe:${c}"` : ''}>
+  const thumb = thumbField(board, card, size);
+  return `<article class="card${oneLine(board, size) ? ' line' : ''}${thumb ? ` withthumb pic-${thumb.pictureSize}` : ''}" tabindex="0" data-id="${card.id}" data-version="${card.version}"${c ? ` style="--stripe:${c}"` : ''}>
     ${thumb ? imgHtml(card.fields[thumb.id], 'thumb') : ''}
     <h3 class="title">${esc(card.title)}</h3>
     ${card.clientCardId ? `<code class="xid">${esc(card.clientCardId)}</code>` : ''}
-    <div class="face">${faceHtml(board, card, stripe)}</div>
-    ${blurbHtml(board, card)}
+    <div class="face">${faceHtml(board, card, stripe, size)}</div>
+    ${blurbHtml(board, card, size)}
     ${card.comments ? `<div class="foot"><span>${I.comment} ${card.comments}</span></div>` : ''}
   </article>`;
+}
+
+// What the filter looks through: everything a card shows at any size, so it finds the same cards whatever size they are.
+const texts = new WeakMap(); // card → its text, worked out once
+export function cardText(board, card) {
+  if (!texts.has(card)) {
+    const t = document.createElement('template');
+    t.innerHTML = cardHtml(board, card, {}, 'any');
+    texts.set(card, t.content.textContent.toLowerCase());
+  }
+  return texts.get(card);
 }

@@ -1,9 +1,9 @@
-// The board view: stages, lanes and cards, live updates, the filters, "show more" and the view choices. A card's look: face.js.
-import { $, api, esc, I, toast, fail, store, pointerDown } from './util.js';
+// The board view: stages, lanes and cards, live updates, the filters, and "show more". A card's look: face.js.
+import { $, api, esc, I, toast, fail, pointerDown } from './util.js';
 import { state } from './state.js';
 import { go } from './nav.js';
 import { topBar, switcher, wireFrame } from './frame.js';
-import { colour, stripeFor, cardHtml } from './face.js';
+import { colour, stripeFor, cardHtml, cardText, sizeIn } from './face.js';
 import { wireDrag } from './drag.js';
 import { newCard, refreshCard, editingCard } from './card.js';
 import { listen } from './live.js';
@@ -65,10 +65,11 @@ function renderBoard() {
     const laneId = lane.id;
     if (only && laneId !== only) return '';
     const cellsHtml = stages.map((stage) => {
+      const size = sizeIn(board, stage);
       const cell = byKey.get(cellKey(stage.id, laneId)) ?? { cards: [], total: 0 };
       const left = cell.total - cell.cards.length;
       return `<div class="cell${stage.finished ? ' finished' : ''}${stage.colour ? ' tinted' : ''}"${stage.colour ? ` style="--stage:var(--c${stage.colour})"` : ''} data-stage="${stage.id}" data-lane="${laneId ?? ''}">
-        ${cell.cards.map((c) => cardHtml(board, c, stripe)).join('')}
+        ${cell.cards.map((c) => cardHtml(board, c, stripe, size)).join('')}
         ${!cell.total ? '<p class="nocards">No cards</p>' : ''}
         ${left > 0 ? `<button class="cellbtn more" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-offset="${cell.cards.length}">Show ${Math.min(25, left)} more (${left} left)</button>` : ''}
       </div>`;
@@ -84,11 +85,10 @@ function renderBoard() {
 
   const tools = `
         ${board.lanes.length > 1 ? `<label class="tool lanepick" title="Show one lane or all ( [ and ] )"><span>Lane:</span><select class="lanejump"><option value="">All</option>${board.lanes.map((l) => `<option value="${l.id}"${l.id === only ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>` : ''}
-        <div class="tool viewpick" role="group" aria-label="View" title="Cards, or one line per card (L), in this browser"><span>View:</span><span class="seg"><button data-view="cards" aria-pressed="false">Cards</button><button data-view="list" aria-pressed="false">List</button></span></div>
         <label class="tool filter"><span class="narrow">Filter:</span>${I.search}<input type="search" placeholder="Filter" aria-label="Filter cards"></label>
         ${board.locked ? `<button class="btn" id="lock" title="Lock this board in this browser now">${I.lock} Lock</button>` : ''}`;
   const top = topBar({ title: switcher(board.id, board.name), note: board.purpose, tools });
-  const html = `<div class="board size-${board.cardSize}${single ? '' : ' has-lanes'}" data-id="${board.id}" style="--ncols:${stages.length}">
+  const html = `<div class="board${single ? '' : ' has-lanes'}" data-id="${board.id}" style="--ncols:${stages.length}">
       ${single ? `<div class="colheads">${stages.map((c) => head(c, lanes[0].id, stageTotal(c.id))).join('')}</div>` : ''}
       ${lanesHtml}
     </div>`;
@@ -133,7 +133,9 @@ function swapBoard(old, html) {
 
 function applyFilter() {
   const q = state.filter.toLowerCase();
-  document.querySelectorAll('.board .card').forEach((el) => { el.hidden = !!q && !el.textContent.toLowerCase().includes(q); });
+  const { board, cells } = state.view;
+  const cards = new Map(cells.flatMap((c) => c.cards).map((c) => [String(c.id), c]));
+  document.querySelectorAll('.board .card[data-id]').forEach((el) => { el.hidden = !!q && !cardText(board, cards.get(el.dataset.id)).includes(q); });
   showHiding();
 }
 
@@ -144,7 +146,6 @@ function wireTop() {
   wireFold(() => { state.filter = ''; filter.value = ''; applyFilter(); });
   const jump = $('.lanejump');
   if (jump) jump.onchange = () => setLane(jump.value ? Number(jump.value) : null);
-  document.querySelectorAll('.viewpick button').forEach((b) => { b.onclick = () => setList(b.dataset.view === 'list'); });
   const lock = $('#lock');
   if (lock) {
     lock.onclick = async () => {
@@ -155,7 +156,6 @@ function wireTop() {
 
 function wireBoard() {
   const board = $('.board');
-  showList(store.get(`ema-list-${state.view.board.id}`) === '1');
   applyFilter(); // before the scroll position is put back, so the height is right
 
   board.addEventListener('click', (e) => {
@@ -212,16 +212,7 @@ function showHiding() {
   line.innerHTML = `Only showing${lane ? clear('lane', lane.name) : ''}${text ? clear('text', `“${text}”`) : ''}`;
 }
 
-// ---------- view choices kept in this browser: list (one line per card) or the board's card size; the lane filter (this tab) ----------
-function showList(on) {
-  $('.board').classList.toggle('list', on);
-  document.querySelectorAll('.viewpick button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.view === 'list') === on)));
-}
-function setList(on) {
-  showList(on);
-  store.set(`ema-list-${state.view.board.id}`, on ? '1' : '');
-}
-const toggleList = () => setList(!$('.board').classList.contains('list'));
+// ---------- the lane filter, in this tab ----------
 function setLane(id) {
   state.lane[state.view.board.id] = id;
   renderBoard();
@@ -238,5 +229,4 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || state.route.page !== 'board' || !$('.board')) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('.drawer, dialog[open]')) return;
   if (e.key === '[' || e.key === ']') { e.preventDefault(); stepLane(e.key === ']' ? 1 : -1); }
-  else if (e.key === 'l' || e.key === 'L') toggleList();
 });

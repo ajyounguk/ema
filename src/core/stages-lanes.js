@@ -1,6 +1,6 @@
 // A board's stages and lanes: two ordered lists of names that share one implementation. What differs is in KINDS.
 import { CoreError, invalid } from './rules.js';
-import { checkActor, text, stageColour } from './checks.js';
+import { checkActor, text, stageColour, stageCardSize } from './checks.js';
 
 export function stagesLanesApi({ db, q, tx, boardRow, boardOut, settingsChanged, item, reorder, renumber }) {
   // Per kind (also its table's name): `rows` lists a board's, `columns` are its own columns for a new one, `edits` its
@@ -9,13 +9,17 @@ export function stagesLanesApi({ db, q, tx, boardRow, boardOut, settingsChanged,
     // The states a card moves through, left to right. At least one per board; "finished" ones are where work ends.
     stage: {
       rows: q.stages,
-      columns: ({ finished, colour }) => ({ finished: finished ? 1 : 0, colour: stageColour(colour) }),
-      edits(stage, { finished, colour }) {
+      columns: ({ finished, colour, cardSize }) => ({ finished: finished ? 1 : 0, colour: stageColour(colour), card_size: stageCardSize(cardSize) }),
+      edits(stage, { finished, colour, cardSize }) {
         const out = [];
         if (finished !== undefined && (finished ? 1 : 0) !== stage.finished) out.push(['finished', finished ? 1 : 0, finished ? 'marked finished' : 'not finished']);
         if (colour !== undefined) {
           const c = stageColour(colour);
           if (c !== (stage.colour ?? null)) out.push(['colour', c, c ? `colour ${c}` : 'no colour']);
+        }
+        if (cardSize !== undefined) {
+          const s = stageCardSize(cardSize);
+          if (s !== (stage.cardSize ?? null)) out.push(['card_size', s, s ? `${s} cards` : 'the board’s card size']);
         }
         return out;
       },

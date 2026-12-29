@@ -16,7 +16,7 @@ export function topBar({ title = '', note = '', tools = '', kind = '' } = {}) {
     <a class="brand" href="#/" title="Ema" aria-label="Ema">${mark}</a>
     ${title}
     <p class="note" title="${esc(note)}">${esc(note)}</p>
-    ${tools ? `<button class="toplink fold" aria-expanded="false" aria-controls="tools" title="Filter and view" aria-label="Filter and view">${I.sliders}</button>
+    ${tools ? `<button class="toplink fold" aria-expanded="false" aria-controls="tools" title="Filter and theme" aria-label="Filter and theme">${I.sliders}</button>
     <div class="tools" id="tools">${tools}
       <div class="tool narrow" role="group" aria-label="Theme"><span>Theme:</span><span class="seg"><button data-theme-is="light">Light</button><button data-theme-is="dark">Dark</button></span></div>
       ${note ? `<p class="narrow">${esc(note)}</p>` : ''}</div>` : ''}

@@ -1,6 +1,6 @@
 // A board's fields, and carrying card values along when a select field's options change.
 import { CoreError, invalid } from './rules.js';
-import { checkActor, text, names, checkFieldDef, isSelect, nextColour } from './checks.js';
+import { checkActor, text, names, checkFieldDef, defaultShowOn, isSelect, nextColour } from './checks.js';
 
 export function fieldsApi({ db, ts, q, tx, log, boardRow, boardOut, settingsChanged, item, reorder, renumber }) {
   const usedColours = (boardId, exceptId) => q.fields.all(boardId)
@@ -79,9 +79,10 @@ export function fieldsApi({ db, ts, q, tx, log, boardRow, boardOut, settingsChan
       if (defs.some((f) => !f.retired_at && f.name.toLowerCase() === def.name.toLowerCase())) throw invalid(`there's already a field called ${def.name}`);
       tx(() => {
         const fieldColour = def.field_colour ?? (isSelect(def) ? nextColour(usedColours(b.id)) : null);
-        const newId = Number(db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_card, colour_mode, field_colour, position)
-          VALUES (@board, @name, @type, @required, @options, @on_card, @colour_mode, @field_colour, 0)`)
-          .run({ board: b.id, required: 0, options: null, on_card: 0, colour_mode: 'none', ...def, field_colour: fieldColour }).lastInsertRowid);
+        const newId = Number(db.prepare(`INSERT INTO field (board_id, name, type, required, options, show_on, picture_size, colour_mode, field_colour, position)
+          VALUES (@board, @name, @type, @required, @options, @show_on, @picture_size, @colour_mode, @field_colour, 0)`)
+          .run({ board: b.id, required: 0, options: null, show_on: defaultShowOn(def, defs.filter((f) => !f.retired_at)), picture_size: null,
+            colour_mode: 'none', ...def, field_colour: fieldColour }).lastInsertRowid);
         reorder('field', b.id, newId, input.position ?? defs.length);
         settingsChanged(actor, b.id, { change: 'field.added', name: def.name, type: def.type });
       })();
@@ -114,7 +115,8 @@ export function fieldsApi({ db, ts, q, tx, log, boardRow, boardOut, settingsChan
         for (const [k, v] of Object.entries(def)) {
           if (v === f[k]) continue;
           db.prepare(`UPDATE field SET ${k} = ? WHERE id = ?`).run(v, f.id);
-          const label = k === 'name' ? `renamed ${f.name} → ${v}` : { on_card: 'show on card', colour_mode: 'colour', field_colour: 'colour' }[k] ?? k;
+          const label = k === 'name' ? `renamed ${f.name} → ${v}` : {
+            show_on: `shows on ${JSON.parse(def.show_on ?? '[]').join(', ') || 'no'} cards`, picture_size: `${v} picture`, colour_mode: 'colour', field_colour: 'colour' }[k] ?? k;
           if (!what.includes(label)) what.push(label);
         }
         if (input.position !== undefined) { reorder('field', b.id, f.id, input.position); what.push('moved'); }
