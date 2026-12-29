@@ -14,6 +14,8 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 - **Bug, small (23 Dec):** search the archived cards, open a result and close it: the search is cleared, because closing the card draws the page again.
 - **Bug, small (29 Dec):** on a phone, scrolled right on a board with lanes, cards show beside the lane's name as they scroll under it: the
   heading is only as wide as the stages are on a computer (`--minw` in `style.css`).
+- **Small (29 Dec): create a new board from Settings.** Today **New board** is only in the board title dropdown. Add it to Settings too, for
+  example beside the board picker or under App settings, opening the same form.
 
 - **Later (19 Dec): users and sharing** ([design.md](design.md) → Users and sharing): logins, each user owns
   boards, the owner shares and takes back, a receiver works the cards but can't change the board's settings or share it
@@ -31,6 +33,8 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 - **Later (18 Dec): card housekeeping automations.** Set a completed date, recurring tasks (recreate on Done),
   auto-archive after N days in a stage, move to another board. Out of v1 under the dumb-boards principle; revisit
   when reviewing it.
+- **Later (29 Dec): calendar integration.** Get cards with a date into a calendar, for example an iCal feed per board or an .ics file per card.
+  To settle: which date field counts, which stages are included, and how a feed is protected.
 - **Parked (18 Dec): shared ticket types.** v1 has one field list per board (plus export/import as a template).
   Revisit only if keeping copies in step becomes a chore.
 - **Parked (18 Dec): access from outside the LAN for non-Claude-Code clients** (e.g. claude.ai or the phone app needs a

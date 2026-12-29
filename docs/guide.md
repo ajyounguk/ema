@@ -158,7 +158,8 @@ Fields are what a card holds besides its title and description.
   editor underneath, one field at a time. Retired fields are folded away at the bottom.
 - **Required** means a new card can't be added without it.
 - **What cards show**, under the fields, has a tick for each field at each card size. The title always shows, and opening a card shows
-  everything. With one short field or none, small cards are a list: one line each. A new field starts on large cards, on medium
+  everything. A card on the board shows its fields in the order they're listed here; drag a long text to the bottom of the list to keep it
+  under the rest. With one short field or none, small cards are a list: one line each. A new field starts on large cards, on medium
   if it's one of the first three, and on small if it's the first (pictures and long text don't count there).
 - **Images:** Ema stores only the address; your browser loads the picture from it. **Picture size** sets how big it is on the board: small,
   medium, or large (up to half the card). An open card shows the whole picture.

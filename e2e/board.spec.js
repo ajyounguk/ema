@@ -136,6 +136,31 @@ test('the picture is as big as its field says, whatever the card size', async ({
   expect(await width()).toBeLessThanOrEqual(Math.min(160, card50));
 });
 
+test('a card shows its fields in the board\'s order, with a long text between the short ones', async ({ page, ema }) => {
+  await ema.open('Trip planning');
+  const soup = card(page, 'Dumpling soup by the harbour');
+  const blocks = () => soup.locator('.face, .blurb').evaluateAll((els) => els.map((el) => [...(el.matches('.face') ? el.children : [el])].map((x) => x.textContent.split(/[ :]/)[0]).join(' ')));
+  await expect.poll(blocks).toEqual(['Food Date Cost', 'Small']);
+
+  await page.goto(page.url().replace(/(\/b\/\d+).*/, '$1/settings/fields'));
+  const order = () => page.locator('.flist .fname').allTextContents();
+  await page.locator('.frow').filter({ hasText: 'Notes' }).click();
+  for (const at of [5, 4, 3]) { // above Packing, Paid, then Cost
+    await page.locator('.flist > li').filter({ hasText: 'Notes' }).getByRole('button', { name: 'Move up' }).click();
+    await expect.poll(async () => (await order()).indexOf('Notes')).toBe(at);
+  }
+  await page.getByRole('link', { name: 'Back to board' }).click();
+  await expect.poll(blocks).toEqual(['Food Date', 'Small', 'Cost']);
+
+  // The picture stays beside it all, and its height doesn't push the lines apart.
+  const box = (sel) => soup.locator(sel).first().boundingBox();
+  const [pic, title, first, notes] = [await box('.thumb'), await box('.title'), await box('.face'), await box('.blurb')];
+  expect(title.x).toBeGreaterThan(pic.x + pic.width);
+  expect(notes.x).toBe(title.x);
+  expect(Math.round(first.y - title.y - title.height)).toBe(4);
+  expect(Math.round(notes.y - first.y - first.height)).toBe(4);
+});
+
 test('archiving a card takes it off the board; the archive opens it and restores it', async ({ page, ema }) => {
   await ema.open('Tasks');
   await card(page, 'Fix the dripping tap').click();
