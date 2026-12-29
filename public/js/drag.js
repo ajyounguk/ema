@@ -84,10 +84,32 @@ export function wireDrag(board, reload) {
     if (!cell || !board.contains(cell)) { drag.target = null; line.remove(); return; }
     const all = [...cell.querySelectorAll('.card')].filter((c) => c !== press.card);
     const shown = all.filter((c) => !c.hidden); // the text filter hides cards, which still count in the order
-    const next = shown.find((c) => { const r = c.getBoundingClientRect(); return press.y < r.top + r.height / 2; });
+    // One card per row: above its middle. Side by side: in a row further down, or in this one and left of its middle.
+    const across = getComputedStyle(cell).gridTemplateColumns.split(' ').length > 1;
+    const next = shown.find((c) => {
+      const r = c.getBoundingClientRect();
+      return across ? press.y < r.top || (press.y < r.bottom && press.x < r.left + r.width / 2) : press.y < r.top + r.height / 2;
+    });
     drag.target = { cell, index: next ? all.indexOf(next) : all.indexOf(shown.at(-1)) + 1 };
+    line.classList.toggle('between', across);
+    if (across) { between(cell, shown[shown.indexOf(next) - 1] ?? (next ? null : shown.at(-1)), next); return; }
+    line.removeAttribute('style');
+    line.hidden = false;
     const before = next ?? cell.querySelector('.cellbtn');
     if (line.parentNode !== cell || line.nextElementSibling !== before) cell.insertBefore(line, before);
+  }
+
+  // The upright line between two cards side by side: left of the next one, or right of the one before if the pointer is
+  // still in that one's row.
+  function between(cell, prev, next) {
+    if (line.parentNode !== cell) cell.append(line);
+    const box = cell.getBoundingClientRect();
+    const at = next?.getBoundingClientRect(), was = prev?.getBoundingClientRect();
+    const r = at && (!was || press.y >= at.top) ? at : was;
+    line.hidden = !r; // no other card in the stage
+    if (!r) return;
+    const x = r === at ? r.left - 4.5 : r.right + 1.5; // in the middle of the gap
+    Object.assign(line.style, { left: `${x - box.left - cell.clientLeft}px`, top: `${r.top - box.top - cell.clientTop}px`, height: `${r.height}px` });
   }
 
   // Each frame of a drag: scrolls the board while the card is held at an edge.

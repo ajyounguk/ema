@@ -1,4 +1,4 @@
-// Stages and Lanes: the same list (rename, reorder, remove, add), with a card size and a colour on stages.
+// Stages and Lanes: the same list (rename, reorder, remove, add), with a card size, cards per row and a colour on stages.
 import { $, api, esc, I, toast, fail, dialog } from '../util.js';
 import { panel, grip, sortable, saver, swatch, COLOURS, SIZE_NAMES } from './parts.js';
 
@@ -10,10 +10,13 @@ const stageColours = (x) => `<span class="swatches" role="group" aria-label="Sta
 const sizeTitle = (b) => `Card size <small>board: ${SIZE_NAMES[b.cardSize]}</small>`;
 const stageSize = (x, b) => `<span class="stagesize"><span class="rowtitle">${sizeTitle(b)}</span><select class="select" data-act="size" aria-label="Card size in ${esc(x.name)}"><option value="">Same as board</option>${
   Object.entries(SIZE_NAMES).map(([v, t]) => `<option value="${v}"${x.cardSize === v ? ' selected' : ''}>${t}</option>`).join('')}</select></span>`;
-const stageTitles = (b) => `<div class="titles" aria-hidden="true"><span>Name</span><span>${sizeTitle(b)}</span><span>Colour</span></div>`;
+const PER_ROW = [1, 2, 3, 4, 5];
+const stagePerRow = (x) => `<span class="stagesize"><span class="rowtitle">Cards per row</span><select class="select" data-act="perrow" aria-label="Cards per row in ${esc(x.name)}">${
+  PER_ROW.map((n) => `<option${x.cardsPerRow === n ? ' selected' : ''}>${n}</option>`).join('')}</select></span>`;
+const stageTitles = (b) => `<div class="titles" aria-hidden="true"><span>Name</span><span>${sizeTitle(b)}</span><span>Cards per row</span><span>Colour</span></div>`;
 
-export const renderStages = (main, ctx) => render(main, ctx, { kind: 'stages', one: 'stage', title: 'Stages', extra: (x, b) => stageSize(x, b) + stageColours(x), titles: stageTitles,
-  hint: 'The steps a card moves through, left to right, such as To do, Doing, Done. Each stage is a column on the board. Pick a colour to make one stand out, and a card size if its cards should show more or less than the rest of the board.' });
+export const renderStages = (main, ctx) => render(main, ctx, { kind: 'stages', one: 'stage', title: 'Stages', extra: (x, b) => stageSize(x, b) + stagePerRow(x) + stageColours(x), titles: stageTitles,
+  hint: 'The steps a card moves through, left to right, such as To do, Doing, Done. Each stage is a column on the board. Pick a colour to make one stand out, and a card size if its cards should show more or less than the rest of the board. More cards per row puts them side by side and makes the stage wider: that many where there’s room, and always one on a phone.' });
 export const renderLanes = (main, ctx) => render(main, ctx, { kind: 'lanes', one: 'lane', title: 'Lanes (optional)', extra: () => '',
   hint: ['Rows that group cards across the board, such as Urgent and Normal, or one per trip. A card usually stays in its lane while it moves through the stages.',
     'If you don’t need groups, keep a single lane and the board shows no rows.'] });
@@ -42,7 +45,11 @@ function render(main, { b, redraw }, { kind, one, title, hint, extra, titles }) 
     if (!name) e.target.value = x.name;
     else if (name !== x.name) run(() => api('PATCH', url(x.id), { name }));
   });
-  list.addEventListener('change', (e) => { if (e.target.dataset.act === 'size') run(() => api('PATCH', url(item(e.target).id), { cardSize: e.target.value || null })); });
+  list.addEventListener('change', (e) => {
+    const { act } = e.target.dataset;
+    if (act === 'size') run(() => api('PATCH', url(item(e.target).id), { cardSize: e.target.value || null }));
+    if (act === 'perrow') run(() => api('PATCH', url(item(e.target).id), { cardsPerRow: Number(e.target.value) }));
+  });
   list.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;

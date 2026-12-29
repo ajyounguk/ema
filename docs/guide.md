@@ -56,8 +56,8 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
 - **Move a card** by dragging it to another stage or lane, or within a stage to reorder. On a phone, press and hold a
   card to pick it up (a quick swipe still scrolls), and hold it at the edge of the screen to bring in the next stage. Esc puts
   a card back. Or open the card and pick another stage or lane under its title.
-- **Filter** (in the top bar) narrows the cards on screen by text. It finds what small cards leave out too. A stage shows 25 cards at a time; **Show more** loads
-  the next 25.
+- **Filter** (in the top bar) narrows the cards on screen by text. It finds what small cards leave out too. A stage shows 60 cards at a time; **Show more** loads
+  the next 60.
 - **Changes made elsewhere** (in another browser, on your phone, by an MCP client) show on the open board by themselves, within a second or so.
 - **Open a card** by clicking it: a panel slides in from the right, with the card laid out to read.
 - **Edit a card** with the **Edit** button at the foot of that panel.
@@ -104,7 +104,9 @@ the board in the picker. On a phone the list is a screen of its own: tap a page,
 - **Stages:** rename, reorder, add, remove. Give a stage a **colour** (grey
   for none, or one of six): its title shows in it, with a bar of it across the top and a faint wash of it behind the
   stage. Uncoloured stages have a grey bar. Give it a **card size** of its own if its cards should show more or less than
-  the rest of the board, such as small for a long Done stage. Removing a
+  the rest of the board, such as small for a long Done stage. **Cards per row** (1 to 5)
+  puts its cards side by side and makes the stage wider, to see more of a long stage at once. It's the most a row holds: a stage shows fewer when there
+  isn't room, and a phone always shows one. Removing a
   stage that holds cards asks where to move them.
 - **Card fields:** see [Fields](#fields).
 - **Lanes:** one or more. A new lane starts empty; with two or more, each lane gets its header. Removing a lane that

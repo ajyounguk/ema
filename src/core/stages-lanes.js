@@ -1,6 +1,6 @@
 // A board's stages and lanes: two ordered lists of names that share one implementation. What differs is in KINDS.
 import { CoreError, invalid } from './rules.js';
-import { checkActor, text, stageColour, stageCardSize } from './checks.js';
+import { checkActor, text, stageColour, stageCardSize, cardsPerRow } from './checks.js';
 
 export function stagesLanesApi({ db, q, tx, boardRow, boardOut, settingsChanged, item, reorder, renumber }) {
   // Per kind (also its table's name): `rows` lists a board's, `columns` are its own columns for a new one, `edits` its
@@ -9,8 +9,8 @@ export function stagesLanesApi({ db, q, tx, boardRow, boardOut, settingsChanged,
     // The states a card moves through, left to right. At least one per board; "finished" ones are where work ends.
     stage: {
       rows: q.stages,
-      columns: ({ finished, colour, cardSize }) => ({ finished: finished ? 1 : 0, colour: stageColour(colour), card_size: stageCardSize(cardSize) }),
-      edits(stage, { finished, colour, cardSize }) {
+      columns: ({ finished, colour, cardSize, cardsPerRow: n }) => ({ finished: finished ? 1 : 0, colour: stageColour(colour), card_size: stageCardSize(cardSize), cards_per_row: cardsPerRow(n) }),
+      edits(stage, { finished, colour, cardSize, cardsPerRow: n }) {
         const out = [];
         if (finished !== undefined && (finished ? 1 : 0) !== stage.finished) out.push(['finished', finished ? 1 : 0, finished ? 'marked finished' : 'not finished']);
         if (colour !== undefined) {
@@ -21,6 +21,7 @@ export function stagesLanesApi({ db, q, tx, boardRow, boardOut, settingsChanged,
           const s = stageCardSize(cardSize);
           if (s !== (stage.cardSize ?? null)) out.push(['card_size', s, s ? `${s} cards` : 'the board’s card size']);
         }
+        if (n !== undefined && cardsPerRow(n) !== stage.cardsPerRow) out.push(['cards_per_row', n, n === 1 ? '1 card per row' : `${n} cards per row`]);
         return out;
       },
       only: () => 'a board needs at least one stage',

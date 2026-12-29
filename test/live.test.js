@@ -49,11 +49,11 @@ test('whoever watches a board is told of every kind of change to it, once per ca
 test('a board view holds more cards in the cells it is asked to', () => {
   const core = createCore({ db: openDb(':memory:') });
   const b = core.createBoard('ui', { name: 'Long', stages: ['To do', 'Done'] });
-  for (let i = 0; i < 60; i++) core.createCard('ui', b.id, { title: `${i}`, stage: i % 2 ? 'Done' : 'To do' });
+  for (let i = 0; i < 140; i++) core.createCard('ui', b.id, { title: `${i}`, stage: i % 2 ? 'Done' : 'To do' });
   const [todo] = b.stages;
   const count = (view, stage) => view.cells.find((c) => c.stageId === stage.id).cards.length;
-  const view = core.boardView('ui', b.id, { shown: { [`${todo.id}:${b.lanes[0].id}`]: 28 } });
-  assert.deepEqual(b.stages.map((s) => count(view, s)), [28, 25]);
+  const view = core.boardView('ui', b.id, { shown: { [`${todo.id}:${b.lanes[0].id}`]: 65 } });
+  assert.deepEqual(b.stages.map((s) => count(view, s)), [65, 60]);
 });
 
 // Opens a live update stream and hands over its messages one by one; null when it has ended.

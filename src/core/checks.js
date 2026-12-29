@@ -1,5 +1,5 @@
 // Input checks that need no database: each returns the clean value or throws `invalid`.
-import { invalid, ACTOR, DEFAULT_USER, FIELD_TYPES, CARD_SIZES, MEDIUM_FIELDS, PICTURE_SIZES, DEFAULT_PICTURE_SIZE, CHECKLIST_MAX, COLOUR_MODES, PALETTE } from './rules.js';
+import { invalid, ACTOR, DEFAULT_USER, FIELD_TYPES, CARD_SIZES, CARDS_PER_ROW, MEDIUM_FIELDS, PICTURE_SIZES, DEFAULT_PICTURE_SIZE, CHECKLIST_MAX, COLOUR_MODES, PALETTE } from './rules.js';
 
 // The actor as { client, userId }: a bare client name acts for the default user.
 export function who(actor) {
@@ -44,6 +44,12 @@ export function stageColour(v) {
 
 // A stage's own card size, or null / "board" to follow the board's.
 export const stageCardSize = (v) => (v == null || v === 'board' ? null : cardSize(v));
+
+// How many cards a stage shows side by side, at most.
+export function cardsPerRow(v = 1) {
+  if (!Number.isInteger(v) || v < 1 || v > CARDS_PER_ROW) throw invalid(`cards per row must be a whole number from 1 to ${CARDS_PER_ROW}`);
+  return v;
+}
 
 // ---------- fields ----------
 export function checkFieldDef(input, existing) {

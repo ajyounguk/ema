@@ -30,7 +30,7 @@ export function exportApi({ db, ts, boardOut }) {
         format: EXPORT_FORMAT, formatVersion: EXPORT_VERSION, exportedAt: ts(),
         board: {
           name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.cardSize, archived: b.archived || undefined,
-          stages: b.stages.map((x) => ({ name: x.name, ...(x.finished ? { finished: true } : {}), ...(x.colour ? { colour: x.colour } : {}), ...(x.cardSize ? { cardSize: x.cardSize } : {}) })),
+          stages: b.stages.map((x) => ({ name: x.name, ...(x.finished ? { finished: true } : {}), ...(x.colour ? { colour: x.colour } : {}), ...(x.cardSize ? { cardSize: x.cardSize } : {}), ...(x.cardsPerRow > 1 ? { cardsPerRow: x.cardsPerRow } : {}) })),
           lanes: b.lanes.map((x) => x.name),
           fields: b.fields.map((f) => ({
             name: fieldName.get(String(f.id)), type: f.type, ...(f.options ? { options: f.options } : {}),

@@ -142,13 +142,13 @@ test('comments are kept with their actor; delete needs confirm', () => {
 
 test('the board view gives each cell its first cards and its total', () => {
   const { core, board, col, row } = setup();
-  for (let i = 0; i < 30; i++) core.createCard('ui', board.id, { title: `c${i}`, fields: { Area: 'Storage' } });
+  for (let i = 0; i < 65; i++) core.createCard('ui', board.id, { title: `c${i}`, fields: { Area: 'Storage' } });
   core.createCard('ui', board.id, { title: 'info', fields: { Area: 'Storage' }, lane: row.Info });
   const { cells } = core.boardView('ui', board.id);
   const warn = cells.find((c) => c.stageId === col.New && c.laneId === row.Warnings);
-  assert.equal(warn.total, 30);
-  assert.equal(warn.cards.length, 25);
-  assert.equal(warn.cards[0].title, 'c29');
-  const page2 = core.listCards('ui', board.id, { stage: col.New, lane: row.Warnings, offset: 25 });
+  assert.equal(warn.total, 65);
+  assert.equal(warn.cards.length, 60, 'whole rows at 1 to 5 cards per row');
+  assert.equal(warn.cards[0].title, 'c64');
+  const page2 = core.listCards('ui', board.id, { stage: col.New, lane: row.Warnings, offset: 60 });
   assert.deepEqual(page2.cards.map((c) => c.title), ['c4', 'c3', 'c2', 'c1', 'c0']);
 });

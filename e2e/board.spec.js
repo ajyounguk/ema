@@ -3,9 +3,9 @@ import { test, expect, card, cell, laneOf } from './fixtures.js';
 test('show more: loads the rest of a long stage, and keeps it when the board redraws', async ({ page, ema }) => {
   await ema.open('Issues: web app');
   const done = cell(page, 3, 'Normal');
-  await expect(done.locator('.card')).toHaveCount(25);
+  await expect(done.locator('.card')).toHaveCount(60);
   await done.getByRole('button', { name: 'Show 5 more (5 left)' }).click();
-  await expect(done.locator('.card')).toHaveCount(30);
+  await expect(done.locator('.card')).toHaveCount(65);
   await expect(done.getByRole('button', { name: /^Show/ })).toHaveCount(0);
 
   await card(page, 'Upgrade the database driver').click(); // saving a card redraws the board under the panel
@@ -14,7 +14,7 @@ test('show more: loads the rest of a long stage, and keeps it when the board red
   await panel.getByLabel('Title').fill('Upgrade the database driver again');
   await panel.getByRole('button', { name: 'Save' }).click();
   await expect(card(page, 'Upgrade the database driver again')).toBeVisible();
-  await expect(done.locator('.card')).toHaveCount(30);
+  await expect(done.locator('.card')).toHaveCount(65);
 });
 
 test('the lane filter: one lane or all, from the picker and with [ and ]', async ({ page, ema }) => {
@@ -79,6 +79,41 @@ test('card sizes: a stage of small cards is a list, and the filter still finds w
   await page.getByRole('link', { name: 'Back to board' }).click();
   await expect(gutters).toBeVisible();
   await expect(gutters).not.toHaveClass(/\bline\b/);
+});
+
+test('cards per row: side by side in a wider stage, fewer when there is no room, one on a phone', async ({ page, ema }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await ema.open('Issues: web app', '/settings/stages');
+  const per = page.getByLabel('Cards per row in Done');
+  await expect(per).toHaveValue('1');
+  await per.selectOption('3');
+  await expect(per).toHaveValue('3');
+  await page.getByRole('link', { name: 'Back to board' }).click();
+
+  const done = cell(page, 3, 'Normal'), cards = done.locator('.card');
+  await expect(cards).toHaveCount(60);
+  // How many cards are level with the first, and whether each row is one height.
+  const row = () => cards.evaluateAll((els) => {
+    const at = els.map((el) => el.getBoundingClientRect()), first = at.filter((r) => r.top === at[0].top);
+    return { n: first.length, level: new Set(first.map((r) => Math.round(r.height))).size === 1, min: Math.min(...first.map((r) => r.width)) };
+  });
+  const width = (c) => c.evaluate((el) => el.getBoundingClientRect().width);
+  const fits = () => page.locator('.main').evaluate((el) => el.scrollWidth <= el.clientWidth);
+  expect(await row()).toMatchObject({ n: 3, level: true });
+  expect((await row()).min).toBeGreaterThanOrEqual(219);
+  expect(await width(done)).toBeGreaterThan(2.5 * await width(cell(page, 0, 'Normal')));
+  expect(await width(page.locator('.lane').last().locator('.colhead').nth(3))).toBeCloseTo(await width(done), 0);
+  expect(await fits()).toBe(true);
+  const more = await done.getByRole('button', { name: 'Show 5 more (5 left)' }).boundingBox();
+  expect(more.width).toBeGreaterThan(2 * (await row()).min); // on a line of its own
+
+  await page.setViewportSize({ width: 1520, height: 900 }); // room for two
+  await expect.poll(async () => (await row()).n).toBe(2);
+  expect(await fits()).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect.poll(async () => (await row()).n).toBe(1);
+  await page.setViewportSize({ width: 740, height: 900 }); // the phone layout: one, though two would fit
+  await expect.poll(async () => (await row()).n).toBe(1);
 });
 
 test('the picture is as big as its field says, whatever the card size', async ({ page, ema }) => {

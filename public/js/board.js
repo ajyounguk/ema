@@ -9,6 +9,7 @@ import { newCard, refreshCard, editingCard } from './card.js';
 import { listen } from './live.js';
 
 const app = $('#app');
+const MORE = 60; // cards "Show more" adds to a cell: BOARD_PAGE in src/core/rules.js
 
 let loads = 0;
 // `live`: the page is keeping itself up to date, nobody asked.
@@ -68,10 +69,11 @@ function renderBoard() {
       const size = sizeIn(board, stage);
       const cell = byKey.get(cellKey(stage.id, laneId)) ?? { cards: [], total: 0 };
       const left = cell.total - cell.cards.length;
-      return `<div class="cell${stage.finished ? ' finished' : ''}${stage.colour ? ' tinted' : ''}"${stage.colour ? ` style="--stage:var(--c${stage.colour})"` : ''} data-stage="${stage.id}" data-lane="${laneId ?? ''}">
+      const across = stage.cardsPerRow > 1;
+      return `<div class="cell${across ? ' across' : ''}${stage.finished ? ' finished' : ''}${stage.colour ? ' tinted' : ''}"${stage.colour || across ? ` style="${stage.colour ? `--stage:var(--c${stage.colour});` : ''}${across ? `--per:${stage.cardsPerRow}` : ''}"` : ''} data-stage="${stage.id}" data-lane="${laneId ?? ''}">
         ${cell.cards.map((c) => cardHtml(board, c, stripe, size)).join('')}
         ${!cell.total ? '<p class="nocards">No cards</p>' : ''}
-        ${left > 0 ? `<button class="cellbtn more" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-offset="${cell.cards.length}">Show ${Math.min(25, left)} more (${left} left)</button>` : ''}
+        ${left > 0 ? `<button class="cellbtn more" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-offset="${cell.cards.length}">Show ${Math.min(MORE, left)} more (${left} left)</button>` : ''}
       </div>`;
     }).join('');
     if (single) return `<section class="lane"><div class="cells">${cellsHtml}</div></section>`;
@@ -88,7 +90,7 @@ function renderBoard() {
         <label class="tool filter"><span class="narrow">Filter:</span>${I.search}<input type="search" placeholder="Filter" aria-label="Filter cards"></label>
         ${board.locked ? `<button class="btn" id="lock" title="Lock this board in this browser now">${I.lock} Lock</button>` : ''}`;
   const top = topBar({ title: switcher(board.id, board.name), note: board.purpose, tools });
-  const html = `<div class="board${single ? '' : ' has-lanes'}" data-id="${board.id}" style="--ncols:${stages.length}">
+  const html = `<div class="board${single ? '' : ' has-lanes'}" data-id="${board.id}" style="--ncols:${stages.length};--cols:${stages.map((s) => `minmax(var(--colw), ${s.cardsPerRow}fr)`).join(' ')}">
       ${single ? `<div class="colheads">${stages.map((c) => head(c, lanes[0].id, stageTotal(c.id))).join('')}</div>` : ''}
       ${lanesHtml}
     </div>`;
@@ -169,7 +171,7 @@ function wireBoard() {
       return newCard(state.view.board, { stage, lane, index: t.dataset.at === 'end' ? (cell?.total ?? 0) : 0 });
     }
     if (t.classList.contains('more')) {
-      state.extra[cellKey(stage, lane)] = Number(t.dataset.offset) + 25;
+      state.extra[cellKey(stage, lane)] = Number(t.dataset.offset) + MORE;
       loadBoard().catch(fail);
     }
   });

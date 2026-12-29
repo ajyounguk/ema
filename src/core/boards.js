@@ -1,6 +1,6 @@
 // Boards: list, create, change, archive, delete.
 import { invalid, DEFAULT_STAGES, DEFAULT_LANE, DEFAULT_CARD_SIZE } from './rules.js';
-import { who, checkActor, text, cardSize, names, stageColour, stageCardSize, checkFieldDef, defaultShowOn, isSelect, nextColour } from './checks.js';
+import { who, checkActor, text, cardSize, names, stageColour, stageCardSize, cardsPerRow, checkFieldDef, defaultShowOn, isSelect, nextColour } from './checks.js';
 
 export function boardsApi({ db, ts, tx, log, boardRow, boardOut, settingsChanged }) {
   return {
@@ -29,6 +29,7 @@ export function boardsApi({ db, ts, tx, log, boardRow, boardOut, settingsChanged
       const finishedStages = stageInput.map((x) => (x && typeof x === 'object' && x.finished ? 1 : 0));
       const stageColours = stageInput.map((x) => (x && typeof x === 'object' ? stageColour(x.colour) : null));
       const stageSizes = stageInput.map((x) => (x && typeof x === 'object' ? stageCardSize(x.cardSize) : null));
+      const stagePerRow = stageInput.map((x) => cardsPerRow(x?.cardsPerRow));
       const given = names(input.lanes ?? [], 'Lanes');
       const lanes = given.length ? given : [DEFAULT_LANE]; // every board has a lane
       const fields = (input.fields ?? []).map((f) => checkFieldDef(f ?? {}));
@@ -38,8 +39,8 @@ export function boardsApi({ db, ts, tx, log, boardRow, boardOut, settingsChanged
         const position = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM board').get().p;
         const boardId = Number(db.prepare(`INSERT INTO board (name, purpose, rules, card_size, owner_id, position, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(name, purpose, rules, size, who(actor).userId, position, at, at).lastInsertRowid);
-        const st = db.prepare('INSERT INTO stage (board_id, name, position, finished, colour, card_size) VALUES (?, ?, ?, ?, ?, ?)');
-        stages.forEach((n, i) => st.run(boardId, n, i + 1, finishedStages[i], stageColours[i], stageSizes[i]));
+        const st = db.prepare('INSERT INTO stage (board_id, name, position, finished, colour, card_size, cards_per_row) VALUES (?, ?, ?, ?, ?, ?, ?)');
+        stages.forEach((n, i) => st.run(boardId, n, i + 1, finishedStages[i], stageColours[i], stageSizes[i], stagePerRow[i]));
         const ln = db.prepare('INSERT INTO lane (board_id, name, position) VALUES (?, ?, ?)');
         lanes.forEach((n, i) => ln.run(boardId, n, i + 1));
         const fld = db.prepare(`INSERT INTO field (board_id, name, type, required, options, show_on, picture_size, colour_mode, field_colour, position)

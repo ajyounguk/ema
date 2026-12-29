@@ -99,8 +99,8 @@ export function seedBoards(core, pic) {
   const verbs = ['Fix', 'Tidy', 'Speed up', 'Document', 'Test', 'Log'];
   const things = ['the profile form', 'search paging', 'invoice emails', 'session expiry', 'the health check', 'image uploads', 'the audit log', 'error pages'];
   const comps = ['API', 'Web', 'Auth', 'Billing'];
-  for (let i = 0; i < 30; i++) {
-    issue('Normal', 'Done', `WEB-${110 + i}`, `${verbs[i % verbs.length]} ${things[(i * 3) % things.length]}`,
+  for (let i = 0; i < 65; i++) {
+    issue('Normal', 'Done', `WEB-${20 + i}`, `${verbs[i % verbs.length]} ${things[(i * 3) % things.length]}`,
       { Priority: ['P2', 'P3'][i % 2], Kind: [['bug', 'feature', 'chore'][i % 3]], Component: comps[i % 4], Estimate: (i % 5) + 1 });
   }
 
