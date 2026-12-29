@@ -49,17 +49,56 @@ test('the text filter hides other cards, and still holds after the board redraws
   await expect(page.locator('.board .card:visible')).toHaveCount(1);
 });
 
-test('list view: from the button or L, remembered for that board', async ({ page, ema }) => {
-  await ema.open('Tasks');
-  const board = page.locator('.board'), list = page.getByRole('button', { name: 'List', exact: true });
-  await list.click();
-  await expect(board).toHaveClass(/\blist\b/);
-  await page.reload();
-  await expect(list).toHaveAttribute('aria-pressed', 'true');
-  await expect(board).toHaveClass(/\blist\b/);
-  await page.keyboard.press('l');
-  await expect(board).not.toHaveClass(/\blist\b/);
-  await expect(list).toHaveAttribute('aria-pressed', 'false');
+test('card sizes: a stage of small cards is a list, and the filter still finds what they leave out', async ({ page, ema }) => {
+  await ema.open('Tasks', '/settings/fields');
+  const small = (field) => page.getByRole('checkbox', { name: `${field} on small cards` });
+  for (const field of ['Due', 'Effort', 'Steps']) {
+    await small(field).uncheck();
+    await expect(small(field)).not.toBeChecked();
+  }
+  await page.getByRole('link', { name: 'Stages' }).click();
+  const size = page.getByLabel('Card size in To do');
+  await expect(page.locator('.titles')).toContainText('Card size board: Medium');
+  await size.selectOption('Small');
+  await expect(size).toHaveValue('small');
+  await page.getByRole('link', { name: 'Back to board' }).click();
+
+  const gutters = card(page, 'Clear the gutters'), shed = card(page, 'Paint the shed'); // the shed is in Doing: the board's size
+  await expect(gutters).toHaveClass(/\bline\b/);
+  await expect(gutters.locator('.face')).toHaveText('Garden');
+  expect(await gutters.evaluate((el) => el.offsetHeight)).toBeLessThan(35);
+  await expect(shed).not.toHaveClass(/\bline\b/);
+  await expect(shed.locator('.face')).toContainText('2/4');
+  await page.getByLabel('Filter cards').fill('m'); // its Effort, which small cards leave out here
+  await expect(gutters).toBeVisible();
+
+  await page.goBack(); // a second field, and small cards are cards again
+  await page.getByRole('link', { name: 'Card fields' }).click();
+  await small('Effort').check();
+  await expect(small('Effort')).toBeFocused(); // the page is redrawn, but the keyboard stays where it was
+  await page.getByRole('link', { name: 'Back to board' }).click();
+  await expect(gutters).toBeVisible();
+  await expect(gutters).not.toHaveClass(/\bline\b/);
+});
+
+test('the picture is as big as its field says, whatever the card size', async ({ page, ema }) => {
+  await ema.open('Trip planning', '/settings/fields');
+  await page.locator('.frow').filter({ hasText: 'Photo' }).click();
+  const size = page.getByLabel('Picture size'), thumb = card(page, 'Wild swim at the loch').locator('.thumb');
+  const width = () => thumb.evaluate((el) => el.offsetWidth);
+  await size.selectOption('small');
+  await expect(size).toHaveValue('small');
+  await page.getByRole('link', { name: 'Back to board' }).click();
+  await expect(thumb).toBeVisible();
+  expect(await width()).toBe(40);
+  await page.goBack();
+  await size.selectOption('large');
+  await expect(size).toHaveValue('large');
+  await page.getByRole('link', { name: 'Back to board' }).click();
+  await expect(thumb).toBeVisible();
+  const card50 = await card(page, 'Wild swim at the loch').evaluate((el) => el.clientWidth / 2);
+  expect(await width()).toBeGreaterThan(72);
+  expect(await width()).toBeLessThanOrEqual(Math.min(160, card50));
 });
 
 test('archiving a card takes it off the board; the archive opens it and restores it', async ({ page, ema }) => {

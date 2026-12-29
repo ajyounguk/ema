@@ -1,7 +1,7 @@
 // The one bar at the top: the board's controls are in it on a wide screen, and fold behind a button on a narrow one.
 import { test, expect, card, laneOf } from './fixtures.js';
 
-const fold = (page) => page.getByRole('button', { name: 'Filter and view' });
+const fold = (page) => page.getByRole('button', { name: 'Filter and theme' });
 const height = (page) => page.locator('.top').evaluate((el) => el.offsetHeight);
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.top').scrollWidth <= innerWidth);
 
@@ -46,8 +46,6 @@ test.describe('on a phone', () => {
     await page.getByLabel('Lane:').selectOption('City weekend');
     await expect(laneOf(page, 'Highlands road trip')).toHaveCount(0);
     await expect(page.getByLabel('Lane:')).toBeVisible();
-    await page.getByRole('button', { name: 'List' }).tap();
-    await expect(page.locator('.board')).toHaveClass(/\blist\b/);
     await fold(page).tap();
     await expect(page.getByLabel('Lane:')).toBeHidden();
   });

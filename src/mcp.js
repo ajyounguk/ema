@@ -6,7 +6,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { CoreError, ACCESS, FIELD_TYPES, CARD_SIZES, COLOUR_MODES, PALETTE, withVersion } from './core.js';
+import { CoreError, ACCESS, FIELD_TYPES, CARD_SIZES, PICTURE_SIZES, COLOUR_MODES, PALETTE, withVersion } from './core.js';
 
 const INSTRUCTIONS = `Ema holds kanban boards. A card sits in one stage (its state: moving it to another stage is a
 transition, e.g. Backlog → Done) and in one lane (a group or kind of card, e.g. Expedite / Normal). Every board has at
@@ -114,11 +114,11 @@ export function buildServer({ core, token, version }) {
   function boardView(b, { counts = false } = {}) {
     const out = {
       id: b.id, name: b.name, purpose: b.purpose, rules: b.rules, cardSize: b.cardSize, archived: b.archived || undefined,
-      stages: b.stages.map((x) => ({ name: x.name, ...(x.finished ? { finished: true } : {}), ...(x.colour ? { colour: x.colour } : {}) })),
+      stages: b.stages.map((x) => ({ name: x.name, ...(x.finished ? { finished: true } : {}), ...(x.colour ? { colour: x.colour } : {}), ...(x.cardSize ? { cardSize: x.cardSize } : {}) })),
       lanes: b.lanes.map((x) => x.name),
       fields: b.fields.filter((f) => !f.retired).map((f) => ({
         name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}),
-        ...(f.required ? { required: true } : {}), ...(f.onCard ? { onCard: true } : {}),
+        ...(f.required ? { required: true } : {}), showOn: f.showOn, ...(f.pictureSize ? { pictureSize: f.pictureSize } : {}),
         ...(f.colourMode && f.colourMode !== 'none' ? { colourMode: f.colourMode } : {}), ...(f.fieldColour != null ? { fieldColour: f.fieldColour } : {}),
       })),
       retiredFields: b.fields.some((f) => f.retired) ? b.fields.filter((f) => f.retired).map((f) => f.name) : undefined,
@@ -215,30 +215,36 @@ export function buildServer({ core, token, version }) {
   // settings
   const stageColourArg = z.union([z.number().int().min(1).max(PALETTE), z.literal('none'), z.null()])
     .describe(`The stage's colour on the board (its title and a bar across the top): a palette colour 1-${PALETTE}, or "none" (the default)`);
-  const stageInput = z.union([z.string(), z.strictObject({ name: z.string(), finished: z.boolean().optional(), colour: stageColourArg.optional() })]);
+  const stageSizeArg = z.union([z.enum(CARD_SIZES), z.literal('board'), z.null()])
+    .describe('This stage\'s own card size, e.g. small for a long Done stage; "board" follows the board\'s card_size (the default)');
+  const stageInput = z.union([z.string(), z.strictObject({ name: z.string(), finished: z.boolean().optional(), colour: stageColourArg.optional(), card_size: stageSizeArg.optional() })]);
+  const stageIn = ({ card_size, ...x }) => ({ ...x, ...(card_size !== undefined ? { cardSize: card_size } : {}) });
   const colourArgs = {
     colour_mode: z.enum(COLOUR_MODES).optional().describe("select and multiselect only: how the field's chips are coloured on the card face. none: grey (the default); option: each option its own palette colour, by its place in the option list; field: every chip of this field in the field's one colour (field_colour), so you can tell the fields apart at a glance"),
     field_colour: z.number().int().min(1).max(PALETTE).optional().describe(`select and multiselect only: the field's palette colour, 1-${PALETTE}, used when colour_mode is field. A new select field gets the first colour no other field on the board has`),
   };
-  const fieldDef = {
-    name: z.string().min(1), type: z.enum(FIELD_TYPES).describe('link: a web address; image: a picture\'s web address (e.g. a photo), shown as a thumbnail on the card when on_card; checklist: a list of items to tick, shown as done/total on the card when on_card'), options: z.array(z.string()).optional().describe('select and multiselect only'),
-    required: z.boolean().optional(), on_card: z.boolean().optional().describe('Show on the card face'),
-    ...colourArgs,
+  const faceArgs = {
+    show_on: z.array(z.enum(CARD_SIZES)).optional().describe('The card sizes that show this field on the board, e.g. ["medium", "large"]; [] for none (it still shows when the card is opened). Left out for a new field: large shows every field, medium the first 3, small the first short one'),
+    picture_size: z.enum(PICTURE_SIZES).optional().describe('image only: how big the picture is on the card, whatever the card size. medium unless told'),
   };
-  const fieldIn = ({ on_card, colour_mode, field_colour, ...f }) => ({
-    ...f, ...(on_card !== undefined ? { onCard: on_card } : {}),
+  const fieldDef = {
+    name: z.string().min(1), type: z.enum(FIELD_TYPES).describe('link: a web address; image: a picture\'s web address (e.g. a photo), shown on the card at picture_size; checklist: a list of items to tick, shown on the card as done/total'), options: z.array(z.string()).optional().describe('select and multiselect only'),
+    required: z.boolean().optional(), ...faceArgs, ...colourArgs,
+  };
+  const fieldIn = ({ show_on, picture_size, colour_mode, field_colour, ...f }) => ({
+    ...f, ...(show_on !== undefined ? { showOn: show_on } : {}), ...(picture_size !== undefined ? { pictureSize: picture_size } : {}),
     ...(colour_mode !== undefined ? { colourMode: colour_mode } : {}), ...(field_colour !== undefined ? { fieldColour: field_colour } : {}),
   });
-  const sizeArg = z.enum(CARD_SIZES).describe('How big cards are for everyone: small (compact, a small thumbnail beside the title), medium (a bigger thumbnail, wider stages) or large (the image across the top of the card, e.g. a photo wall)');
+  const sizeArg = z.enum(CARD_SIZES).describe('How much cards show, for everyone: each size shows the fields that have it in their show_on. Small cards with one short field or none are a list, one line each. Default medium. A stage can have its own');
   tool('create_board', 'settings', 'Make a board. Write a purpose (what it is for) and rules (how clients should use it).',
     {
       name: z.string().min(1), purpose: z.string().optional(), rules: z.string().optional(), card_size: sizeArg.optional(),
-      stages: z.array(stageInput).min(1).optional().describe('The states a card moves through. Default: To do, Doing, Done. {name, finished: true} marks a stage where work ends; colour (1-6) colours it'),
+      stages: z.array(stageInput).min(1).optional().describe('The states a card moves through. Default: To do, Doing, Done. {name, finished: true} marks a stage where work ends; colour (1-6) colours it; card_size gives it its own card size'),
       lanes: z.array(z.string()).optional().describe('Groups or kinds of card, across the board. Default: one lane, "Main" (a plain kanban)'),
       fields: z.array(z.strictObject(fieldDef)).optional(),
     },
-    ({ fields, card_size, ...input }) => {
-      const b = core.createBoard(actor, { ...input, cardSize: card_size, fields: fields?.map(fieldIn) });
+    ({ fields, stages, card_size, ...input }) => {
+      const b = core.createBoard(actor, { ...input, stages: stages?.map((x) => (typeof x === 'string' ? x : stageIn(x))), cardSize: card_size, fields: fields?.map(fieldIn) });
       core.grantBoard(token.id, b.id);
       token.boards?.push(b.id);
       return boardView(b);
@@ -251,13 +257,13 @@ export function buildServer({ core, token, version }) {
   tool('restore_board', 'settings', 'Bring an archived board back.', { board: boardArg },
     ({ board }) => boardView(core.restoreBoard(actor, boardId(board))));
   for (const [kind, Kind] of [['stage', 'Stage'], ['lane', 'Lane']]) {
-    const extra = kind === 'stage' ? { finished: z.boolean().optional().describe('Work ends here (Done, Won\'t do)'), colour: stageColourArg.optional() } : {};
+    const extra = kind === 'stage' ? { finished: z.boolean().optional().describe('Work ends here (Done, Won\'t do)'), colour: stageColourArg.optional(), card_size: stageSizeArg.optional() } : {};
     tool(`add_${kind}`, 'settings', `Add a ${kind} to a board${kind === 'lane' ? ' (it starts empty)' : ''}.`,
       { board: boardArg, name: z.string().min(1), position: z.number().int().min(0).optional().describe('0 = first'), ...extra },
-      ({ board, ...input }) => { const b = boardId(board); core[`add${Kind}`](actor, b, input); return changed(b); });
-    tool(`update_${kind}`, 'settings', `Rename or move a ${kind}${kind === 'stage' ? ', mark it finished or set its colour' : ''}.`,
+      ({ board, ...input }) => { const b = boardId(board); core[`add${Kind}`](actor, b, stageIn(input)); return changed(b); });
+    tool(`update_${kind}`, 'settings', `Rename or move a ${kind}${kind === 'stage' ? ', mark it finished, or set its colour or card size' : ''}.`,
       { board: boardArg, [kind]: ref, name: z.string().min(1).optional(), position: z.number().int().min(0).optional(), ...extra },
-      ({ board, [kind]: key, ...input }) => { const b = boardId(board); core[`update${Kind}`](actor, b, key, input); return changed(b); });
+      ({ board, [kind]: key, ...input }) => { const b = boardId(board); core[`update${Kind}`](actor, b, key, stageIn(input)); return changed(b); });
     tool(`remove_${kind}`, 'settings', `Remove a ${kind}. If it holds cards, say where they go with move_to (no undo: save an export_board first). A board keeps at least one ${kind}.`,
       { board: boardArg, [kind]: ref, move_to: ref.optional() },
       ({ board, [kind]: key, move_to }) => { const b = boardId(board); core[`remove${Kind}`](actor, b, key, { moveTo: move_to }); return changed(b); },
@@ -266,13 +272,13 @@ export function buildServer({ core, token, version }) {
   tool('add_field', 'settings', 'Add a field to a board. Its type is fixed once created.',
     { board: boardArg, ...fieldDef, position: z.number().int().min(0).optional() },
     ({ board, ...input }) => { const b = boardId(board); core.addField(actor, b, fieldIn(input)); return changed(b); });
-  tool('update_field', 'settings', 'Rename a field, change its options, required or on-card flags, colour or position, or retire it (hidden, values kept) and bring it back. The type cannot change. To rename a select option, use rename_options: cards holding the old value get the new one. Leaving out an option that cards still hold needs confirm: true, and clears it from those cards: no undo, so save an export_board first.',
+  tool('update_field', 'settings', 'Rename a field, change its options, whether it is required, the card sizes that show it, its picture size, colour or position, or retire it (hidden, values kept) and bring it back. The type cannot change. To rename a select option, use rename_options: cards holding the old value get the new one. Leaving out an option that cards still hold needs confirm: true, and clears it from those cards: no undo, so save an export_board first.',
     {
       board: boardArg, field: ref, name: z.string().min(1).optional(), options: z.array(z.string()).optional(),
       rename_options: z.record(z.string(), z.string()).optional()
         .describe('Old option → new option, e.g. {"Disney+": "Disney Plus"}. Alone it renames in place; with options, each new value must be in that list (so options can be merged)'),
       confirm: z.boolean().optional().describe('Needed to drop options that cards still hold (their values are cleared)'),
-      required: z.boolean().optional(), on_card: z.boolean().optional(), ...colourArgs, position: z.number().int().min(0).optional(), retired: z.boolean().optional(),
+      required: z.boolean().optional(), ...faceArgs, ...colourArgs, position: z.number().int().min(0).optional(), retired: z.boolean().optional(),
     },
     ({ board, field, rename_options, ...input }) => {
       const b = boardId(board);

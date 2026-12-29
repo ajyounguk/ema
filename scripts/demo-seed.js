@@ -24,8 +24,10 @@ const pic = (name) => `${BASE}/demo/${name}.jpg`;
 
 // Stage colours, used much the same way on every board: blue for under way, teal for settled (booked, done, resolved).
 const BLUE = 2, VIOLET = 3, TEAL = 4, AMBER = 5;
+// The card sizes that show a field. Small shows just the first one, so stages of small cards (where work has ended) are a list.
+const ALL = ['small', 'medium', 'large'], MORE = ['medium', 'large'], OPENED = [];
 
-// ---------- Trip planning (the lead example, and the one in the README: pictures, lanes, checklists; medium cards) ----------
+// ---------- Trip planning (the lead example, and the one in the README: pictures, lanes, checklists) ----------
 const trips = core.createBoard(A, {
   name: 'Trip planning',
   purpose: 'Three trips in the making: ideas, plans, bookings and what to pack.',
@@ -34,19 +36,18 @@ const trips = core.createBoard(A, {
     + '- Never move a card into **Booked**: only people book.\n'
     + '- Costs are per person, in the local currency.',
   stages: [{ name: 'Ideas', colour: VIOLET }, { name: 'Planned', colour: BLUE }, { name: 'Booked', colour: TEAL },
-    { name: 'Done', finished: true }, { name: 'Skipped', finished: true }],
+    { name: 'Done', finished: true, cardSize: 'small' }, { name: 'Skipped', finished: true, cardSize: 'small' }],
   lanes: ['Highlands road trip', 'City weekend', 'Spring in the mountains'],
-  cardSize: 'medium',
   fields: [
-    { name: 'Type', type: 'select', options: ['Stay', 'Food', 'Activity', 'Transport'], onCard: true, required: true, colourMode: 'option' },
-    { name: 'Photo', type: 'image', onCard: true },
-    { name: 'Date', type: 'date', onCard: true },
-    { name: 'Cost', type: 'number', onCard: true },
-    { name: 'Paid', type: 'checkbox', onCard: true },
-    { name: 'Packing', type: 'checklist', onCard: true },
-    { name: 'Notes', type: 'longtext', onCard: true },
-    { name: 'Booking link', type: 'link' },
-    { name: 'Suggested by', type: 'text' },
+    { name: 'Type', type: 'select', options: ['Stay', 'Food', 'Activity', 'Transport'], showOn: ALL, required: true, colourMode: 'option' },
+    { name: 'Photo', type: 'image', showOn: MORE },
+    { name: 'Date', type: 'date', showOn: MORE },
+    { name: 'Cost', type: 'number', showOn: MORE },
+    { name: 'Paid', type: 'checkbox', showOn: MORE },
+    { name: 'Packing', type: 'checklist', showOn: MORE },
+    { name: 'Notes', type: 'longtext', showOn: MORE },
+    { name: 'Booking link', type: 'link', showOn: OPENED },
+    { name: 'Suggested by', type: 'text', showOn: OPENED },
   ],
 });
 const trip = (lane, stage, title, f, extra = {}) => core.createCard(extra.actor ?? A, trips.id, { title, lane, stage, index: 999, fields: f, description: extra.description });
@@ -88,17 +89,17 @@ const issues = core.createBoard(A, {
     + '- CI failures: Kind bug, Component from the failing suite, Priority P2; P1 and the Expedite lane if main is red.\n'
     + '- Put the failing test and a link to the run in Details.\n'
     + '- Never close a card: people move cards to Done.',
-  stages: ['Backlog', { name: 'In progress', colour: BLUE }, { name: 'In review', colour: VIOLET }, { name: 'Done', finished: true, colour: TEAL }, { name: "Won't do", finished: true }],
+  stages: ['Backlog', { name: 'In progress', colour: BLUE }, { name: 'In review', colour: VIOLET }, { name: 'Done', finished: true, colour: TEAL, cardSize: 'small' }, { name: "Won't do", finished: true, cardSize: 'small' }],
   lanes: ['Expedite', 'Normal'],
   fields: [
-    { name: 'Priority', type: 'select', options: ['P1', 'P2', 'P3'], onCard: true, required: true, colourMode: 'option' },
-    { name: 'Kind', type: 'multiselect', options: ['bug', 'feature', 'chore'], onCard: true, colourMode: 'option' },
-    { name: 'Component', type: 'select', options: ['API', 'Web', 'Auth', 'Billing'], onCard: true, colourMode: 'field' },
-    { name: 'Estimate', type: 'number', onCard: true },
-    { name: 'Due', type: 'date', onCard: true },
-    { name: 'Acceptance', type: 'checklist', onCard: true },
-    { name: 'PR', type: 'link' },
-    { name: 'Details', type: 'longtext' },
+    { name: 'Priority', type: 'select', options: ['P1', 'P2', 'P3'], showOn: ALL, required: true, colourMode: 'option' },
+    { name: 'Kind', type: 'multiselect', options: ['bug', 'feature', 'chore'], showOn: MORE, colourMode: 'option' },
+    { name: 'Component', type: 'select', options: ['API', 'Web', 'Auth', 'Billing'], showOn: MORE, colourMode: 'field' },
+    { name: 'Estimate', type: 'number', showOn: MORE },
+    { name: 'Due', type: 'date', showOn: MORE },
+    { name: 'Acceptance', type: 'checklist', showOn: MORE },
+    { name: 'PR', type: 'link', showOn: OPENED },
+    { name: 'Details', type: 'longtext', showOn: OPENED },
   ],
 });
 const issue = (lane, stage, key, title, f, extra = {}) => core.createCard(extra.actor ?? A, issues.id, {
@@ -136,10 +137,10 @@ const tasks = core.createBoard(A, {
   purpose: 'Jobs around the house.',
   stages: ['To do', { name: 'This week', colour: AMBER }, { name: 'Doing', colour: BLUE }, { name: 'Done', finished: true, colour: TEAL }],
   fields: [
-    { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], onCard: true, colourMode: 'option' },
-    { name: 'Due', type: 'date', onCard: true },
-    { name: 'Effort', type: 'select', options: ['S', 'M', 'L'], onCard: true, colourMode: 'option' },
-    { name: 'Steps', type: 'checklist', onCard: true },
+    { name: 'Area', type: 'select', options: ['Inside', 'Garden', 'Car'], showOn: ALL, colourMode: 'option' },
+    { name: 'Due', type: 'date', showOn: MORE },
+    { name: 'Effort', type: 'select', options: ['S', 'M', 'L'], showOn: MORE, colourMode: 'option' },
+    { name: 'Steps', type: 'checklist', showOn: MORE },
   ],
 });
 const task = (stage, title, f) => core.createCard(A, tasks.id, { title, stage, index: 999, fields: f });
@@ -162,12 +163,12 @@ const fb = core.createBoard(A, {
   stages: [{ name: 'New', colour: AMBER }, { name: 'Looking at it', colour: BLUE }, { name: 'Waiting', colour: VIOLET }, { name: 'Resolved', finished: true, colour: TEAL }, { name: "Won't fix", finished: true }],
   lanes: ['Warnings', 'Info', 'Recommendations'],
   fields: [
-    { name: 'Source', type: 'select', options: ['Nightly', 'Weekly review', 'Storage review', 'Network review', 'Security review'], onCard: true },
-    { name: 'Area', type: 'select', options: ['Storage', 'Backups', 'Network', 'Security', 'Power', 'Containers', 'Monitoring'], onCard: true, colourMode: 'field' },
-    { name: 'Last seen', type: 'date', onCard: true },
-    { name: 'Times seen', type: 'number', onCard: true },
-    { name: 'First seen', type: 'date' },
-    { name: 'Report', type: 'link' },
+    { name: 'Source', type: 'select', options: ['Nightly', 'Weekly review', 'Storage review', 'Network review', 'Security review'], showOn: ALL },
+    { name: 'Area', type: 'select', options: ['Storage', 'Backups', 'Network', 'Security', 'Power', 'Containers', 'Monitoring'], showOn: MORE, colourMode: 'field' },
+    { name: 'Last seen', type: 'date', showOn: MORE },
+    { name: 'Times seen', type: 'number', showOn: MORE },
+    { name: 'First seen', type: 'date', showOn: OPENED },
+    { name: 'Report', type: 'link', showOn: OPENED },
   ],
 });
 const finding = (stage, lane, clientCardId, title, [source, area, first, last, times], extra = {}) => core.createCard('monitoring', fb.id, {
@@ -201,10 +202,10 @@ const gifts = core.createBoard(A, {
   stages: [{ name: 'Ideas', colour: VIOLET }, { name: 'Bought', colour: BLUE }, { name: 'Wrapped', finished: true, colour: TEAL }],
   lanes: ['Sam', 'Alex', 'Grandma'],
   fields: [
-    { name: 'For', type: 'select', options: ['Birthday', 'Holidays', 'Thank you'], onCard: true, colourMode: 'option' },
-    { name: 'Price', type: 'number', onCard: true },
-    { name: 'Notes', type: 'longtext', onCard: true },
-    { name: 'Shop', type: 'link' },
+    { name: 'For', type: 'select', options: ['Birthday', 'Holidays', 'Thank you'], showOn: ALL, colourMode: 'option' },
+    { name: 'Price', type: 'number', showOn: MORE },
+    { name: 'Notes', type: 'longtext', showOn: MORE },
+    { name: 'Shop', type: 'link', showOn: OPENED },
   ],
 });
 const gift = (lane, stage, title, f) => core.createCard(A, gifts.id, { title, lane, stage, index: 999, fields: f });

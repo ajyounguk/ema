@@ -103,11 +103,17 @@ flowchart LR
   already say what they are, and the purpose and rules say the rest.
 - **Fields**: the board's ticket type. One kind of ticket per board; a field list per board rather than shared ticket
   types (a board can be exported as a template to reuse its settings).
-- **Card size** (19 Dec 2026): small, medium or large, for everyone who opens the board
-  (since 0.9.2 a viewer can switch **View: Cards | List**, List being one line per card, in the board header: per board, in that browser). Small is the
-  compact look (a 40px thumbnail beside the title); medium has a 72px thumbnail and wider stages (at least 280px);
-  large puts the image across the top of the card (a poster wall) with stages of at least 320px. Part of the settings,
-  and exported with it.
+- **Card size** (19 Dec 2026; reworked 29 Dec 2026): small, medium (the default) or large, for everyone who opens the board. A size is
+  **which fields a card shows**, picked per board in one table (**What cards show**: a row per field, a column per size), and nothing
+  else: stages are as wide and text as big at every size. The title always shows.
+  - **A stage can have its own card size**, or follow the board's: a long Watched or Done stage in small cards, the rest in medium.
+  - **Small cards with one short field or none are a list**, one line each (short: not a picture or long text). That is a rule, not a
+    fourth size: a separate List size and the **View: Cards | List** switch per browser were both dropped for it.
+  - **A new field** shows on large cards, on medium if it is one of the first three, and on small if it is the first short one.
+  - The text filter looks through every field that shows at some size, so it finds the same cards whatever size they are.
+  - Sizes per lane were left out: something would have to say which wins where a stage and a lane differ.
+  - Until then a size was how big cards, pictures and stages were, for the whole board, and each field had one "show on card" tick. The
+    upgrade shows those fields at every size, and moves small boards to medium so that none turns into a list by surprise.
 - **Automations**, **password**: see below (Login and passwords).
 - Archive a board (hidden, kept) or delete it (UI only; asks for the user's login password,
   checked on the server, wrong guesses slowed).
@@ -123,11 +129,12 @@ flowchart LR
 
 - Types: text, long text (Markdown), number, date, select (fixed options), multi-select / tags, link, image, checkbox,
   checklist.
-  Each field: name, type, required or not, options (selects), shown on the card face or only in the card detail.
-- **Long text on the card face** (20 Dec 2026): a paragraph under the chips, Markdown dropped, cut to 2 / 3 / 4 lines
-  for small / medium / large cards, with the whole text on hover (e.g. a film's synopsis).
+  Each field: name, type, required or not, options (selects), the card sizes that show it (none: only when the card is opened).
+- **Long text on the card face** (20 Dec 2026): a paragraph under the chips, Markdown dropped, cut to 3 lines,
+  with the whole text on hover (e.g. a film's synopsis).
 - **Image** (19 Dec 2026): a picture's web address (http/https), e.g. a film poster. On the card face
-  the first image field with a value is a portrait thumbnail (its size follows the board's card size); an open card shows the whole picture.
+  the first image field with a value is a portrait picture beside the title. Its **picture size** is the field's own setting (29 Dec 2026), the
+  same at every card size: small (40px wide), medium (72px, the default) or large (half the card, at most 160px). An open card shows the whole picture.
   Ema stores the address only, never the file; the browser loads it directly, with no referrer. Getting the address
   (e.g. from a film database) is the MCP client's job.
 - **Checklist** (20 Dec 2026): a list of items to tick, each with its text (up to 300 characters) and
@@ -190,8 +197,8 @@ settings only as a template). In the UI there is one export, of everything, on t
 
 - `format: "ema-board"`, `formatVersion` (the export's own, independent of the database schema; changes only when
   the export's shape does), `emaVersion`, `exportedAt`.
-- `board`: name, purpose, rules, card size, stages (with finished), lanes, fields
-  (type, options, required, onCard, colourMode, fieldColour, retired). `formatVersion` 4 since 0.14 (one name for each idea: `clientCardId`, `finished`, `onCard`, type `link`; 3, 0.9: colour modes; 2,
+- `board`: name, purpose, rules, card size, stages (with finished, colour and their own card size), lanes, fields
+  (type, options, required, showOn, pictureSize, colourMode, fieldColour, retired). `formatVersion` 5 since 0.18 (`showOn` for `onCard`, `pictureSize`, a stage's `cardSize`; 4, 0.14: one name for each idea: `clientCardId`, `finished`, `onCard`, type `link`; 3, 0.9: colour modes; 2,
   since 0.8, had stages and lanes and a `colour` switch; 1 had columns and rows).
 - `cards` (unless the settings only): every card, archived ones flagged, in board order (stage, lane, position;
   archived last): id, title, stage, lane, description, fields **by name**, the client's own id, created / updated / archived
@@ -330,7 +337,7 @@ automations, M3) and `import_board` (backlog).
 - Board view with stages as columns across and lanes as bands down (one lane = one band, no lane header); cards show the title and the
   fields marked for the card face; drag and drop between cells, with a mouse or (press and hold) a finger; adding a card per stage opens the card panel
   as a new card (every field, required ones marked; made on Save, nothing on cancel); filter on the board.
-- **One bar at the top** (22 Dec 2026; picked from mockups, over two rows): the plaque, the board title, its purpose, the lane, view and text
+- **One bar at the top** (22 Dec 2026; picked from mockups, over two rows): the plaque, the board title, its purpose, the lane and text
   filters, then account, light/dark and the cog. Under 960px wide the controls fold behind a sliders button, with light/dark and the purpose,
   and a line says what a filter is showing, so cards don't seem to be missing. The settings have the same bar.
 - Switching boards: the board title is a dropdown listing the boards (locked ones with a lock), plus New board and

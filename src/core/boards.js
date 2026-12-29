@@ -1,6 +1,6 @@
 // Boards: list, create, change, archive, delete.
-import { invalid, DEFAULT_STAGES, DEFAULT_LANE } from './rules.js';
-import { who, checkActor, text, cardSize, names, stageColour, checkFieldDef, isSelect, nextColour } from './checks.js';
+import { invalid, DEFAULT_STAGES, DEFAULT_LANE, DEFAULT_CARD_SIZE } from './rules.js';
+import { who, checkActor, text, cardSize, names, stageColour, stageCardSize, checkFieldDef, defaultShowOn, isSelect, nextColour } from './checks.js';
 
 export function boardsApi({ db, ts, tx, log, boardRow, boardOut, settingsChanged }) {
   return {
@@ -22,12 +22,13 @@ export function boardsApi({ db, ts, tx, log, boardRow, boardOut, settingsChanged
       const name = text(input.name, 'Name', { required: true, max: 80 });
       const purpose = text(input.purpose, 'Purpose', { max: 500 });
       const rules = text(input.rules, 'Rules', { max: 10000 });
-      const size = input.cardSize === undefined ? 'small' : cardSize(input.cardSize);
+      const size = input.cardSize === undefined ? DEFAULT_CARD_SIZE : cardSize(input.cardSize);
       const stageInput = input.stages ?? DEFAULT_STAGES;
       if (!Array.isArray(stageInput)) throw invalid('Stages must be a list of names');
       const stages = names(stageInput.map((x) => (x && typeof x === 'object' ? x.name : x)), 'Stages', { min: 1 });
       const finishedStages = stageInput.map((x) => (x && typeof x === 'object' && x.finished ? 1 : 0));
       const stageColours = stageInput.map((x) => (x && typeof x === 'object' ? stageColour(x.colour) : null));
+      const stageSizes = stageInput.map((x) => (x && typeof x === 'object' ? stageCardSize(x.cardSize) : null));
       const given = names(input.lanes ?? [], 'Lanes');
       const lanes = given.length ? given : [DEFAULT_LANE]; // every board has a lane
       const fields = (input.fields ?? []).map((f) => checkFieldDef(f ?? {}));
@@ -37,17 +38,17 @@ export function boardsApi({ db, ts, tx, log, boardRow, boardOut, settingsChanged
         const position = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM board').get().p;
         const boardId = Number(db.prepare(`INSERT INTO board (name, purpose, rules, card_size, owner_id, position, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(name, purpose, rules, size, who(actor).userId, position, at, at).lastInsertRowid);
-        const st = db.prepare('INSERT INTO stage (board_id, name, position, finished, colour) VALUES (?, ?, ?, ?, ?)');
-        stages.forEach((n, i) => st.run(boardId, n, i + 1, finishedStages[i], stageColours[i]));
+        const st = db.prepare('INSERT INTO stage (board_id, name, position, finished, colour, card_size) VALUES (?, ?, ?, ?, ?, ?)');
+        stages.forEach((n, i) => st.run(boardId, n, i + 1, finishedStages[i], stageColours[i], stageSizes[i]));
         const ln = db.prepare('INSERT INTO lane (board_id, name, position) VALUES (?, ?, ?)');
         lanes.forEach((n, i) => ln.run(boardId, n, i + 1));
-        const fld = db.prepare(`INSERT INTO field (board_id, name, type, required, options, on_card, colour_mode, field_colour, position)
-          VALUES (@board, @name, @type, @required, @options, @on_card, @colour_mode, @field_colour, @position)`);
+        const fld = db.prepare(`INSERT INTO field (board_id, name, type, required, options, show_on, picture_size, colour_mode, field_colour, position)
+          VALUES (@board, @name, @type, @required, @options, @show_on, @picture_size, @colour_mode, @field_colour, @position)`);
         const used = fields.filter((f) => f.field_colour != null).map((f) => f.field_colour);
         fields.forEach((f, i) => {
           const fc = f.field_colour ?? (isSelect(f) ? nextColour(used) : null);
           if (f.field_colour == null && fc != null) used.push(fc);
-          fld.run({ board: boardId, required: 0, options: null, on_card: 0, colour_mode: 'none', ...f, field_colour: fc, position: i + 1 });
+          fld.run({ board: boardId, required: 0, options: null, show_on: defaultShowOn(f, fields.slice(0, i)), picture_size: null, colour_mode: 'none', ...f, field_colour: fc, position: i + 1 });
         });
         log(actor, 'board.created', { boardId, detail: { name, stages, lanes } });
         settingsChanged(actor, boardId, { change: 'created' });

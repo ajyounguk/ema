@@ -1,7 +1,8 @@
-// Card fields: one line each, opening its editor underneath, one at a time. Retired fields are folded away at the bottom.
+// Card fields: one line each, opening its editor underneath, one at a time, with retired fields folded away below them.
+// Then what cards show: which fields at each card size.
 import { $, api, esc, I, fail, dialog, confirmDialog } from '../util.js';
 import { chip } from '../face.js';
-import { panel, field, action, grip, sortable, saver, swatch, COLOURS } from './parts.js';
+import { panel, field, action, grip, sortable, saver, swatch, COLOURS, SIZE_NAMES } from './parts.js';
 
 const TYPES = { text: 'Text', longtext: 'Long text', number: 'Number', date: 'Date', select: 'Select', multiselect: 'Multi-select', link: 'Link', image: 'Image', checkbox: 'Checkbox', checklist: 'Checklist' };
 const splitOpts = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
@@ -21,9 +22,13 @@ const dot = (f) => {
   if (!f.options) return '<span class="dot"></span>';
   return f.colourMode === 'field' ? `<span class="dot" style="background:var(--c${f.fieldColour ?? 1})"></span>` : `<span class="dot ${f.colourMode}"></span>`;
 };
-const summary = (f) => [f.required && 'Required', f.onCard && 'On card',
+const summary = (f) => [f.required && 'Required',
   f.options && `${f.options.length} option${f.options.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
 const tick = (act, label, on, help) => `<label class="check"><input type="checkbox" data-act="${act}"${on ? ' checked' : ''}> ${label}</label><span class="help">${help}</span>`;
+
+// A row per field, a column per card size, a tick where that size shows the field.
+const showTable = (fields) => `<table class="shows"><thead><tr><td></td>${Object.values(SIZE_NAMES).map((t) => `<th scope="col">${t}</th>`).join('')}</tr></thead>
+  <tbody>${fields.map((f) => `<tr data-id="${f.id}"><th scope="row">${esc(f.name)}</th>${Object.entries(SIZE_NAMES).map(([v, t]) => `<td><label><input type="checkbox" value="${v}" aria-label="${esc(f.name)} on ${t.toLowerCase()} cards"${f.showOn.includes(v) ? ' checked' : ''}></label></td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
 const fieldRow = (f, i, n) => {
   const open = f.id === openField;
@@ -36,8 +41,8 @@ const fieldRow = (f, i, n) => {
       ${f.options ? `${field('Options', `<input class="input" data-act="options" value="${esc(f.options.join(', '))}">`, 'Separate them with commas.')}
       <div class="line"><b>Colour</b>${colourPicker(f)}</div>
       <div class="line chips"><b>Preview</b>${f.options.map((o) => chip(f, o)).join('')}</div>` : ''}
-      <div class="ticklist">${tick('face', 'Show on card', f.onCard, 'Otherwise you only see it when you open the card.')}
-        ${tick('required', 'Required', f.required, 'New cards can’t be added without it.')}</div>
+      ${f.type === 'image' ? field('Picture size', `<select class="select" data-act="picture">${Object.entries(SIZE_NAMES).map(([v, t]) => `<option value="${v}"${f.pictureSize === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`, 'On every card that shows it: 40 pixels wide, 72, or up to half the card (160 at most).') : ''}
+      <div class="ticklist">${tick('required', 'Required', f.required, 'New cards can’t be added without it.')}</div>
       <div class="line"><button type="button" class="btn small" data-act="up"${i === 0 ? ' disabled' : ''}>Move up</button>
         <button type="button" class="btn small" data-act="down"${i === n - 1 ? ' disabled' : ''}>Move down</button></div>
       ${action('<button type="button" class="btn small danger" data-act="retire">Retire field</button>', 'Hides the field but keeps its values. You can bring it back.')}
@@ -51,7 +56,7 @@ export function renderFields(main, { b, redraw }) {
     `${live.length ? `<ul class="flist">${live.map((f, i) => fieldRow(f, i, live.length)).join('')}</ul>` : ''}
     <form class="addrow" id="add-field">
       <input class="input" name="name" placeholder="New field" maxlength="60" required>
-      <select class="select" name="type" aria-label="Type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+      <label>Type <select class="select" name="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
       <input class="input" name="options" placeholder="Options, separated by commas" hidden>
       <button class="btn">${I.plus} Add field</button>
     </form>
@@ -59,7 +64,9 @@ export function renderFields(main, { b, redraw }) {
     ${retired.length ? `<details class="retired"${retiredOpen ? ' open' : ''}><summary>Retired fields (${retired.length})</summary>
       <p class="help">Hidden, with their values kept. Deleting one removes its values from every card.</p>
       <ul class="items">${retired.map((f) => `<li data-id="${f.id}"><span class="rname">${esc(f.name)}</span><span class="type">${TYPES[f.type]}</span>
-        <button class="btn small" data-act="unretire">Bring back</button><button class="btn small danger" data-act="delete">Delete</button></li>`).join('')}</ul></details>` : ''}`, 'data-kind="fields"');
+        <button class="btn small" data-act="unretire">Bring back</button><button class="btn small danger" data-act="delete">Delete</button></li>`).join('')}</ul></details>` : ''}`, 'data-kind="fields"')
+    + (live.length ? panel('What cards show', ['Tick the fields to show on the board at each card size. The title always shows, and opening a card shows everything.',
+      'When Small has one short field or none, small cards are a list: one line each.'], showTable(live), 'data-kind="shows"') : '');
 
   const run = saver(redraw);
   const url = (f) => `boards/${b.id}/fields/${f.id}`;
@@ -81,7 +88,7 @@ export function renderFields(main, { b, redraw }) {
   section.addEventListener('change', (e) => {
     const f = of(e.target), act = e.target.dataset.act;
     if (act === 'required') patch(f, { required: e.target.checked });
-    if (act === 'face') patch(f, { onCard: e.target.checked });
+    if (act === 'picture') patch(f, { pictureSize: e.target.value });
     if (act === 'options') changeOptions(f, splitOpts(e.target.value), url(f), run);
   });
   section.addEventListener('click', async (e) => {
@@ -106,6 +113,15 @@ export function renderFields(main, { b, redraw }) {
       run(() => api('DELETE', `${url(f)}?confirm=1`), `${f.name} deleted`);
     }
   });
+  const shows = $('.shows', main);
+  if (shows) {
+    shows.onchange = (e) => {
+      const row = e.target.closest('tr');
+      const at = `tr[data-id="${row.dataset.id}"] [value="${e.target.value}"]`;
+      patch(b.fields.find((f) => f.id === Number(row.dataset.id)), { showOn: [...row.querySelectorAll(':checked')].map((x) => x.value) })
+        .then(() => { if (document.activeElement === document.body) $(at, main)?.focus({ preventScroll: true }); }); // redrawn: carry on from the same tick
+    };
+  }
   const folded = $('details.retired', main);
   if (folded) folded.ontoggle = () => { retiredOpen = folded.open; };
 
@@ -113,7 +129,7 @@ export function renderFields(main, { b, redraw }) {
   add.type.onchange = () => { add.options.hidden = !['select', 'multiselect'].includes(add.type.value); add.options.required = !add.options.hidden; };
   $('#add-field', main).onsubmit = (e) => {
     e.preventDefault();
-    run(() => api('POST', `boards/${b.id}/fields`, { name: add.name.value, type: add.type.value, onCard: true, ...(add.options.hidden ? {} : { options: splitOpts(add.options.value) }) }));
+    run(() => api('POST', `boards/${b.id}/fields`, { name: add.name.value, type: add.type.value, ...(add.options.hidden ? {} : { options: splitOpts(add.options.value) }) }));
   };
 }
 

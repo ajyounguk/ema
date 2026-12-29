@@ -1,5 +1,5 @@
 // Input checks that need no database: each returns the clean value or throws `invalid`.
-import { invalid, ACTOR, DEFAULT_USER, FIELD_TYPES, CARD_SIZES, CHECKLIST_MAX, COLOUR_MODES, PALETTE } from './rules.js';
+import { invalid, ACTOR, DEFAULT_USER, FIELD_TYPES, CARD_SIZES, MEDIUM_FIELDS, PICTURE_SIZES, DEFAULT_PICTURE_SIZE, CHECKLIST_MAX, COLOUR_MODES, PALETTE } from './rules.js';
 
 // The actor as { client, userId }: a bare client name acts for the default user.
 export function who(actor) {
@@ -42,6 +42,9 @@ export function stageColour(v) {
   return v;
 }
 
+// A stage's own card size, or null / "board" to follow the board's.
+export const stageCardSize = (v) => (v == null || v === 'board' ? null : cardSize(v));
+
 // ---------- fields ----------
 export function checkFieldDef(input, existing) {
   const out = {};
@@ -53,7 +56,16 @@ export function checkFieldDef(input, existing) {
   }
   if (!existing) out.type = type;
   if (input.required !== undefined) out.required = input.required ? 1 : 0;
-  if (input.onCard !== undefined) out.on_card = input.onCard ? 1 : 0;
+  if (input.showOn !== undefined) {
+    if (!Array.isArray(input.showOn)) throw invalid(`showOn must be a list of card sizes: ${CARD_SIZES.join(', ')}`);
+    const sizes = input.showOn.map(cardSize);
+    out.show_on = JSON.stringify(CARD_SIZES.filter((s) => sizes.includes(s)));
+  }
+  if (input.pictureSize != null) {
+    if (type !== 'image') throw invalid('only image fields have a picture size');
+    if (!PICTURE_SIZES.includes(input.pictureSize)) throw invalid(`picture size must be one of ${PICTURE_SIZES.join(', ')}`);
+    out.picture_size = input.pictureSize;
+  } else if (!existing && type === 'image') out.picture_size = DEFAULT_PICTURE_SIZE;
   if (type === 'select' || type === 'multiselect') {
     if (!existing || input.options !== undefined) {
       const opts = names(input.options ?? [], 'Options');
@@ -78,6 +90,15 @@ export function checkFieldDef(input, existing) {
     out.field_colour = input.fieldColour;
   }
   return out;
+}
+// The card sizes a new field shows on, unless told, by the live fields already there: large shows them all, medium the
+// first few, and small the first short one (not a picture or a paragraph), which makes small cards a list.
+const isShort = (f) => f.type !== 'image' && f.type !== 'longtext';
+export function defaultShowOn(field, before) {
+  return JSON.stringify([
+    ...(isShort(field) && !before.some(isShort) ? ['small'] : []),
+    ...(before.length < MEDIUM_FIELDS ? ['medium'] : []),
+    'large']);
 }
 // A new select field's colour: the first palette colour no other live field on the board has, or round again.
 export const isSelect = (f) => f.type === 'select' || f.type === 'multiselect';

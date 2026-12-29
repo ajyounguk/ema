@@ -1,25 +1,32 @@
-// Stages and Lanes: the same list (rename, reorder, remove, add), with a colour on stages.
+// Stages and Lanes: the same list (rename, reorder, remove, add), with a card size and a colour on stages.
 import { $, api, esc, I, toast, fail, dialog } from '../util.js';
-import { panel, grip, sortable, saver, swatch, COLOURS } from './parts.js';
+import { panel, grip, sortable, saver, swatch, COLOURS, SIZE_NAMES } from './parts.js';
 
 const stageColours = (x) => `<span class="swatches" role="group" aria-label="Stage colour">${[0, ...COLOURS].map((c) => swatch({
   label: c ? `Colour ${c}` : 'Grey: no colour', on: (x.colour ?? 0) === c, attrs: `data-act="colour" data-c="${c}"`, kind: c ? '' : 'none', colour: c })).join('')}</span>`;
 
-export const renderStages = (main, ctx) => render(main, ctx, { kind: 'stages', one: 'stage', title: 'Stages', extra: stageColours,
-  hint: 'The steps a card moves through, left to right, such as To do, Doing, Done. Each stage is a column on the board. Pick a colour to make one stand out.' });
+// A stage's card size: its own, or the board's. The headings above the rows name it and the board's; on a narrow screen
+// there's no room for them, and each row says it instead.
+const sizeTitle = (b) => `Card size <small>board: ${SIZE_NAMES[b.cardSize]}</small>`;
+const stageSize = (x, b) => `<span class="stagesize"><span class="rowtitle">${sizeTitle(b)}</span><select class="select" data-act="size" aria-label="Card size in ${esc(x.name)}"><option value="">Same as board</option>${
+  Object.entries(SIZE_NAMES).map(([v, t]) => `<option value="${v}"${x.cardSize === v ? ' selected' : ''}>${t}</option>`).join('')}</select></span>`;
+const stageTitles = (b) => `<div class="titles" aria-hidden="true"><span>Name</span><span>${sizeTitle(b)}</span><span>Colour</span></div>`;
+
+export const renderStages = (main, ctx) => render(main, ctx, { kind: 'stages', one: 'stage', title: 'Stages', extra: (x, b) => stageSize(x, b) + stageColours(x), titles: stageTitles,
+  hint: 'The steps a card moves through, left to right, such as To do, Doing, Done. Each stage is a column on the board. Pick a colour to make one stand out, and a card size if its cards should show more or less than the rest of the board.' });
 export const renderLanes = (main, ctx) => render(main, ctx, { kind: 'lanes', one: 'lane', title: 'Lanes (optional)', extra: () => '',
   hint: ['Rows that group cards across the board, such as Urgent and Normal, or one per trip. A card usually stays in its lane while it moves through the stages.',
     'If you don’t need groups, keep a single lane and the board shows no rows.'] });
 
-function render(main, { b, redraw }, { kind, one, title, hint, extra }) {
+function render(main, { b, redraw }, { kind, one, title, hint, extra, titles }) {
   const items = b[kind];
   const last = items.length === 1;
-  main.innerHTML = panel(title, hint, `<ul class="items">${items.map((x, i) => `<li data-id="${x.id}">${grip(items.length)}
+  main.innerHTML = panel(title, hint, `${titles ? `<div class="titled">${titles(b)}` : ''}<ul class="items">${items.map((x, i) => `<li data-id="${x.id}">${grip(items.length)}
       <input class="input" value="${esc(x.name)}" maxlength="60" aria-label="${title.split(' ')[0].slice(0, -1)} name">
-      ${extra(x)}
+      ${extra(x, b)}
       <button class="iconbtn" data-act="up"${i === 0 ? ' disabled' : ''} aria-label="Move up">${I.up}</button>
       <button class="iconbtn" data-act="down"${i === items.length - 1 ? ' disabled' : ''} aria-label="Move down">${I.down}</button>
-      <button class="iconbtn" data-act="remove" aria-label="Remove ${one}"${last ? ` disabled title="A board needs at least one ${one}"` : ''}>${I.trash}</button></li>`).join('')}</ul>
+      <button class="iconbtn" data-act="remove" aria-label="Remove ${one}"${last ? ` disabled title="A board needs at least one ${one}"` : ''}>${I.trash}</button></li>`).join('')}</ul>${titles ? '</div>' : ''}
     <form class="addrow"><input class="input" name="name" placeholder="New ${one}" maxlength="60" required><button class="btn">${I.plus} Add ${one}</button></form>`, `data-kind="${kind}"`);
 
   const run = saver(redraw);
@@ -35,6 +42,7 @@ function render(main, { b, redraw }, { kind, one, title, hint, extra }) {
     if (!name) e.target.value = x.name;
     else if (name !== x.name) run(() => api('PATCH', url(x.id), { name }));
   });
+  list.addEventListener('change', (e) => { if (e.target.dataset.act === 'size') run(() => api('PATCH', url(item(e.target).id), { cardSize: e.target.value || null })); });
   list.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;

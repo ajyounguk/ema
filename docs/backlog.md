@@ -11,6 +11,9 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
   Live updates are built (22 Dec), and board passwords shipped early, in 0.8.0. Look at splitting `src/mcp.js` if it adds many tools.
 - **Small, over MCP (22 Dec):** no search across boards; no sort order; one card per call. Add one when an MCP client needs it.
 - **Small, from M1 (18 Dec):** no keyboard move yet. The board filter covers the loaded cards only (25 per cell until "show more").
+- **Bug, small (23 Dec):** search the archived cards, open a result and close it: the search is cleared, because closing the card draws the page again.
+- **Bug, small (29 Dec):** on a phone, scrolled right on a board with lanes, cards show beside the lane's name as they scroll under it: the
+  heading is only as wide as the stages are on a computer (`--minw` in `style.css`).
 
 - **Later (19 Dec): users and sharing** ([design.md](design.md) → Users and sharing): logins, each user owns
   boards, the owner shares and takes back, a receiver works the cards but can't change the board's settings or share it

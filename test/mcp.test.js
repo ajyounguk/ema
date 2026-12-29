@@ -58,7 +58,7 @@ test('mcp: a write token works its boards by name, signs its changes, and cannot
   const issues = core.createBoard('ui', {
     name: 'Issues', purpose: 'Bugs and features', rules: 'One card per issue key.',
     stages: ['Backlog', { name: 'Done', finished: true }],
-    fields: [{ name: 'Priority', type: 'select', options: ['P1', 'P2'], onCard: true }, { name: 'Estimate', type: 'number' }],
+    fields: [{ name: 'Priority', type: 'select', options: ['P1', 'P2'] }, { name: 'Estimate', type: 'number' }],
   });
   const secret = core.createBoard('ui', { name: 'Secret plans' });
   const t = core.createToken('ui', { name: 'ci-agent', access: 'write', boards: [issues.id] });
@@ -111,10 +111,10 @@ test('mcp: a read token has read tools only; a settings token can build a board 
   const builder = await connect(core.createToken('ui', { name: 'builder', access: 'settings', boards: [seed.id] }).secret);
   const made = await call(builder, 'create_board', {
     name: 'Findings', purpose: 'Things to look at', stages: ['New', { name: 'Resolved', finished: true }],
-    lanes: ['Warnings', 'Info'], fields: [{ name: 'Source', type: 'text', on_card: true }],
+    lanes: ['Warnings', 'Info'], fields: [{ name: 'Source', type: 'text', show_on: ['large', 'medium'] }],
   });
   assert.deepEqual(made.lanes, ['Warnings', 'Info']);
-  assert.equal(made.fields[0].onCard, true);
+  assert.deepEqual(made.fields[0].showOn, ['medium', 'large']);
   await call(builder, 'add_stage', { board: 'Findings', name: 'Waiting', position: 1 });
   await call(builder, 'update_stage', { board: 'Findings', stage: 'waiting', name: 'Parked' });
   const card = await call(builder, 'create_card', { board: 'Findings', title: 'Disk warning', lane: 'Info', stage: 'Parked' });
@@ -151,7 +151,7 @@ test('mcp: a select field\'s chip colours: colour_mode and field_colour', async 
   const fieldOf = async (name) => (await call(client, 'get_board', { board: 'Tinted' })).fields.find((f) => f.name === name);
   assert.equal((await fieldOf('Genre')).fieldColour, 1);
   await call(client, 'update_field', { board: 'Tinted', field: 'Genre', colour_mode: 'field', field_colour: 4 });
-  assert.deepEqual(await fieldOf('Genre'), { name: 'Genre', type: 'select', options: ['Drama', 'Comedy'], colourMode: 'field', fieldColour: 4 });
+  assert.deepEqual(await fieldOf('Genre'), { name: 'Genre', type: 'select', options: ['Drama', 'Comedy'], showOn: ['small', 'medium', 'large'], colourMode: 'field', fieldColour: 4 });
   await call(client, 'add_field', { board: 'Tinted', name: 'Where', type: 'multiselect', options: ['Streamio'], colour_mode: 'option' });
   assert.equal((await fieldOf('Where')).colourMode, 'option');
   assert.equal((await fieldOf('Where')).fieldColour, 1); // 1 is free again
@@ -170,6 +170,7 @@ test('mcp: a parameter a tool does not have, such as a name from before 0.14, is
   await refused('create_card', { board: 'Strict', title: 'A', external_id: 'x-1' }, 'external_id');
   await refused('update_stage', { board: 'Strict', stage: 'Done', done: true }, 'done');
   await refused('update_field', { board: 'Strict', field: 'Note', on_face: true }, 'on_face');
+  await refused('update_field', { board: 'Strict', field: 'Note', on_card: true }, 'on_card');
   await refused('create_board', { name: 'Two', stages: ['Open', { name: 'Shut', done: true }] }, 'done');
   await refused('create_board', { name: 'Two', fields: [{ name: 'N', type: 'text', on_face: true }] }, 'on_face');
   assert.equal(core.boardView('ui', b.id).cells.reduce((n, c) => n + c.total, 0), 0, 'no card was made');

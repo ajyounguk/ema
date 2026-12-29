@@ -12,8 +12,8 @@ const setup = () => {
   const b = core.createBoard('ui', {
     name: 'Trips',
     fields: [
-      { name: 'Where', type: 'multiselect', options: ['City', 'Coast'], onCard: true, colourMode: 'option' },
-      { name: 'Type', type: 'select', options: ['Stay', 'Food'], onCard: true },
+      { name: 'Where', type: 'multiselect', options: ['City', 'Coast'], colourMode: 'option' },
+      { name: 'Type', type: 'select', options: ['Stay', 'Food'] },
       { name: 'Notes', type: 'text' },
     ],
   });
@@ -58,7 +58,7 @@ test('the colour mode and field colour are part of the settings: logged and expo
   assert.deepEqual(last.change.what, ['colour']); // mode and colour changed together: one entry
   core.updateField('ui', b.id, id.Type, { colourMode: 'field' });
   const out = core.exportBoard('ui', b.id, { cards: false });
-  assert.equal(out.formatVersion, 4);
+  assert.equal(out.formatVersion, 5);
   assert.deepEqual(out.board.fields.map(({ colourMode, fieldColour }) => ({ colourMode, fieldColour })),
     [{ colourMode: 'field', fieldColour: 4 }, { colourMode: 'field', fieldColour: 2 }, { colourMode: undefined, fieldColour: undefined }]);
 });

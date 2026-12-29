@@ -50,7 +50,7 @@ test('fields: rename freely, type fixed, retire then delete with confirm', () =>
   let b = core.createBoard('ui', { name: 'Trips', fields: [{ name: 'Kind', type: 'select', options: ['Stay', 'Food'] }] });
   const kind = b.fields[0];
   const card = core.createCard('ui', b.id, { title: 'Guesthouse in Alfama', fields: { Kind: 'Stay' } });
-  b = core.updateField('ui', b.id, kind.id, { name: 'Type', onCard: true });
+  b = core.updateField('ui', b.id, kind.id, { name: 'Type', showOn: ['large'] });
   assert.equal(b.fields[0].name, 'Type');
   assert.equal(core.getCard('ui', card.id).fields[kind.id], 'Stay', 'values follow the field id');
   assert.throws(() => core.updateField('ui', b.id, kind.id, { type: 'text' }), /type can't change/);
@@ -80,11 +80,11 @@ test('every setup change is logged with its actor; the old purpose and rules are
   assert.equal(core.listSettingsChanges('ui', b.id, { limit: 1 }).length, 1);
 });
 
-test('the settings changes give a renamed field its old and new name, and show on card in the words of the app', () => {
+test('the settings changes give a renamed field its old and new name, and the card sizes that show it', () => {
   const core = createCore({ db: openDb(':memory:') });
   const b = core.createBoard('ui', { name: 'Jobs', fields: [{ name: 'Due', type: 'date' }] });
-  core.updateField('ui', b.id, 'Due', { name: 'Deadline', onCard: true });
-  assert.deepEqual(core.listSettingsChanges('ui', b.id)[0].change, { change: 'field.updated', name: 'Due', what: ['renamed Due → Deadline', 'show on card'] });
+  core.updateField('ui', b.id, 'Due', { name: 'Deadline', showOn: ['large', 'medium'] });
+  assert.deepEqual(core.listSettingsChanges('ui', b.id)[0].change, { change: 'field.updated', name: 'Due', what: ['renamed Due → Deadline', 'shows on medium, large cards'] });
 });
 
 test('stages can be marked finished, at creation or later', () => {

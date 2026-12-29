@@ -41,11 +41,9 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
   called Done is ticked as a finished stage. Fields and the rest come later, in Settings.
 - A board's **purpose** shows beside its title, as much as fits (hover for the rest). The **AI rules**
   are for MCP clients, not people, so they live in Settings rather than on the board.
-- **View controls** (in the bar at the top), per board and only for you. On a phone or in a narrow window they're behind
-  the **sliders button**, along with light / dark and the purpose:
-  - The **Lane** filter (on a board with two or more lanes) shows **All** lanes or just one; **[** and **]** step through them. It lasts until you leave the tab.
-  - **View: Cards | List** (or **L**): List shows one line per card, the title and the first field on the face; Cards
-    shows them at the board's card size (Settings). Remembered in this browser.
+- **The lane filter** (in the bar at the top, on a board with two or more lanes) shows **All** lanes or just one; **[** and **]** step
+  through them. It's only for you, and lasts until you leave the tab. On a phone or in a narrow window it's behind the **sliders button**, with
+  the text filter, light / dark and the purpose.
 - **When a lane or text filter is hiding cards**, it's lit up in the bar. On a phone the sliders button gets a dot, and a line under the
   bar says what you're seeing: tap it there to show everything again.
 - **The rest of the bar:** your login name opens **Your account** (log out, change your password); the moon switches between **light and dark** (remembered per browser); the **cog** opens the
@@ -58,7 +56,7 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
 - **Move a card** by dragging it to another stage or lane, or within a stage to reorder. On a phone, press and hold a
   card to pick it up (a quick swipe still scrolls), and hold it at the edge of the screen to bring in the next stage. Esc puts
   a card back. Or open the card and pick another stage or lane under its title.
-- **Filter** (in the top bar) narrows the cards on screen by text. A stage shows 25 cards at a time; **Show more** loads
+- **Filter** (in the top bar) narrows the cards on screen by text. It finds what small cards leave out too. A stage shows 25 cards at a time; **Show more** loads
   the next 25.
 - **Changes made elsewhere** (in another browser, on your phone, by an MCP client) show on the open board by themselves, within a second or so.
 - **Open a card** by clicking it: a panel slides in from the right, with the card laid out to read.
@@ -101,13 +99,12 @@ the board in the picker. On a phone the list is a screen of its own: tap a page,
 
 **Board settings**
 
-- **Name & appearance:** name, purpose and card size. **Card size** is the same for everyone (each browser can still switch **View** to **List**):
-  - small: compact cards;
-  - medium: a bigger picture and wider stages;
-  - large: the picture across the top of each card (a photo wall for a trip board).
+- **Name & appearance:** name, purpose and **card size** (small, medium or large): how much the cards show. You choose the fields for each
+  size in **Card fields**.
 - **Stages:** rename, reorder, add, remove. Give a stage a **colour** (grey
   for none, or one of six): its title shows in it, with a bar of it across the top and a faint wash of it behind the
-  stage. Uncoloured stages have a grey bar. Removing a
+  stage. Uncoloured stages have a grey bar. Give it a **card size** of its own if its cards should show more or less than
+  the rest of the board, such as small for a long Done stage. Removing a
   stage that holds cards asks where to move them.
 - **Card fields:** see [Fields](#fields).
 - **Lanes:** one or more. A new lane starts empty; with two or more, each lane gets its header. Removing a lane that
@@ -149,16 +146,20 @@ Fields are what a card holds besides its title and description.
 | number, date | A number, a date | The value |
 | select, multi-select | One or more options from a list | Chips |
 | link | A web address | The link |
-| image | A picture's web address (say, a photo of a place) | A thumbnail, sized by the board's card size |
+| image | A picture's web address (say, a photo of a place) | The picture, beside the title |
 | checkbox | Yes / no | A tick |
 | checklist | Items to tick | done/total |
 
-![Field settings: one line per field, with the Type field open: name, options, colour swatches, a preview of the chips, On card and Required](screenshots/fields.png)
+![Field settings: one line per field, with the Type field open: name, options, colour swatches, a preview of the chips, and Required](screenshots/fields.png)
 
 - In **Settings → Card fields** each field is one line: its chip colour, name, type and a summary. Click it to open its
   editor underneath, one field at a time. Retired fields are folded away at the bottom.
-- **Show on card** shows a field on the card face; **Required** means a new card can't be added without it.
-- **Images:** Ema stores only the address; your browser loads the picture from it. An open card shows the picture.
+- **Required** means a new card can't be added without it.
+- **What cards show**, under the fields, has a tick for each field at each card size. The title always shows, and opening a card shows
+  everything. With one short field or none, small cards are a list: one line each. A new field starts on large cards, on medium
+  if it's one of the first three, and on small if it's the first (pictures and long text don't count there).
+- **Images:** Ema stores only the address; your browser loads the picture from it. **Picture size** sets how big it is on the board: small,
+  medium, or large (up to half the card). An open card shows the whole picture.
 - **Checklists:** ticking an item on an open card saves straight away. Add, reword, reorder or remove items with Edit.
 - **Chip colours** (select and multi-select): grey, a colour per option, or every chip in the field's own colour,
   picked from the swatches. Colours make the fields easy to tell apart at a glance.

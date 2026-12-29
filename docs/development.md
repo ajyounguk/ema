@@ -85,6 +85,7 @@ erDiagram
     text name
     int position
     bool finished
+    text card_size
   }
   lane {
     text name
@@ -95,7 +96,8 @@ erDiagram
     text type
     bool required
     json options
-    bool on_card
+    json show_on
+    text picture_size
     text colour_mode
     int field_colour
     time retired_at

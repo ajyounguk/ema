@@ -13,7 +13,7 @@ export function createContext({ db, now }) {
     history: db.prepare(`INSERT INTO history (at, actor, user_id, board_id, card_id, action, detail)
       VALUES (@at, @actor, @userId, @boardId, @cardId, @action, @detail)`),
     board: db.prepare('SELECT * FROM board WHERE id = ?'),
-    stages: db.prepare('SELECT id, name, position, finished, colour FROM stage WHERE board_id = ? ORDER BY position, id'),
+    stages: db.prepare('SELECT id, name, position, finished, colour, card_size AS cardSize FROM stage WHERE board_id = ? ORDER BY position, id'),
     lanes: db.prepare('SELECT id, name, position FROM lane WHERE board_id = ? ORDER BY position, id'),
     fields: db.prepare('SELECT * FROM field WHERE board_id = ? ORDER BY position, id'),
     card: db.prepare('SELECT * FROM card WHERE id = ?'),
@@ -35,7 +35,7 @@ export function createContext({ db, now }) {
   function fieldOut(f) {
     return {
       id: f.id, name: f.name, type: f.type, required: !!f.required, options: f.options ? JSON.parse(f.options) : null,
-      onCard: !!f.on_card, colourMode: f.colour_mode, fieldColour: f.field_colour ?? null, position: f.position, retired: !!f.retired_at,
+      showOn: JSON.parse(f.show_on), pictureSize: f.picture_size ?? null, colourMode: f.colour_mode, fieldColour: f.field_colour ?? null, position: f.position, retired: !!f.retired_at,
     };
   }
 
