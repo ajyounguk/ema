@@ -139,8 +139,11 @@ flowchart LR
 - Types: text, long text (Markdown), number, date, select (fixed options), multi-select / tags, link, image, checkbox,
   checklist.
   Each field: name, type, required or not, options (selects), the card sizes that show it (none: only when the card is opened).
-- **Long text on the card face** (20 Dec 2026): a paragraph under the chips, Markdown dropped, cut to 3 lines,
+- **Long text on the card face** (20 Dec 2026): a paragraph of its own, Markdown dropped, cut to 3 lines,
   with the whole text on hover (e.g. a film's synopsis).
+- **Order on the card face** (29 Dec 2026): the fields follow the board's field order, long text included: short fields share a line until a
+  long text comes between them. The picture stays beside the title. An open card groups them instead: short fields first, then long
+  text and checklists, each group in the board's order.
 - **Image** (19 Dec 2026): a picture's web address (http/https), e.g. a film poster. On the card face
   the first image field with a value is a portrait picture beside the title. Its **picture size** is the field's own setting (29 Dec 2026), the
   same at every card size: small (40px wide), medium (72px, the default) or large (half the card, at most 160px). An open card shows the whole picture.

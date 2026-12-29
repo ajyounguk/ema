@@ -38,23 +38,21 @@ export function chip(f, v) {
   return i < 0 ? `<span class="chip">${esc(v)}</span>` : `<span class="chip tint" style="--chip:${colour(i)}">${esc(v)}</span>`;
 }
 
-function faceHtml(board, card, stripe, size) {
-  return board.fields.filter((f) => shows(f, size) && f.type !== 'image' && f.type !== 'longtext' && card.fields[f.id] != null).map((f) => {
-    const v = card.fields[f.id];
-    switch (f.type) {
-      case 'select': return stripe.field?.id === f.id ? `<span class="chip lead">${esc(v)}</span>` : chip(f, v);
-      case 'multiselect': return v.map((x) => chip(f, x)).join('');
-      case 'number': return `<span class="meta">${esc(f.name)} <b>${esc(v)}</b></span>`;
-      case 'date': return `<span class="meta">${esc(f.name)} <b>${day(v)}</b></span>`;
-      case 'checkbox': return v ? `<span class="meta">✓ ${esc(f.name)}</span>` : '';
-      case 'checklist': { const n = v.filter((x) => x.done).length; return `<span class="meta${n === v.length ? ' alldone' : ''}" title="${esc(f.name)}">☑ <b>${n}/${v.length}</b></span>`; }
-      case 'link': { let host = v; try { host = new URL(v).hostname; } catch { /* keep */ } return `<span class="meta">${I.link} ${esc(host)}</span>`; }
-      default: return `<span class="meta">${esc(String(v).length > 60 ? `${String(v).slice(0, 60)}…` : v)}</span>`;
-    }
-  }).join('');
+// A short field: a chip or a few words, in a line with the ones next to it.
+function shortHtml(f, v, stripe) {
+  switch (f.type) {
+    case 'select': return stripe.field?.id === f.id ? `<span class="chip lead">${esc(v)}</span>` : chip(f, v);
+    case 'multiselect': return v.map((x) => chip(f, x)).join('');
+    case 'number': return `<span class="meta">${esc(f.name)} <b>${esc(v)}</b></span>`;
+    case 'date': return `<span class="meta">${esc(f.name)} <b>${day(v)}</b></span>`;
+    case 'checkbox': return v ? `<span class="meta">✓ ${esc(f.name)}</span>` : '';
+    case 'checklist': { const n = v.filter((x) => x.done).length; return `<span class="meta${n === v.length ? ' alldone' : ''}" title="${esc(f.name)}">☑ <b>${n}/${v.length}</b></span>`; }
+    case 'link': { let host = v; try { host = new URL(v).hostname; } catch { /* keep */ } return `<span class="meta">${I.link} ${esc(host)}</span>`; }
+    default: return `<span class="meta">${esc(String(v).length > 60 ? `${String(v).slice(0, 60)}…` : v)}</span>`;
+  }
 }
 
-// Long text on the card face: a paragraph under the chips, Markdown dropped, cut to a few lines (CSS);
+// Long text on the card face: a paragraph of its own, Markdown dropped, cut to a few lines (CSS);
 // the whole text shows on hover.
 const plainText = (src) => String(src ?? '')
   .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -62,11 +60,24 @@ const plainText = (src) => String(src ?? '')
   .replace(/(^|\W)(\*\*|__|\*|_|~~|`)(?=\S)([^]*?\S)\2(?!\w)/g, '$1$3')
   .replace(/\s+/g, ' ')
   .trim();
-function blurbHtml(board, card, size) {
-  return board.fields.filter((f) => shows(f, size) && f.type === 'longtext' && card.fields[f.id] != null).map((f) => {
-    const t = plainText(card.fields[f.id]);
-    return t ? `<p class="blurb" title="${esc(t)}">${esc(t)}</p>` : '';
-  }).join('');
+function blurbHtml(v) {
+  const t = plainText(v);
+  return t ? `<p class="blurb" title="${esc(t)}">${esc(t)}</p>` : '';
+}
+
+// A card's fields in the board's order. Short ones share a line until a long text comes between them.
+function faceHtml(board, card, stripe, size) {
+  let html = '', line = '';
+  const endLine = () => { if (line) html += `<div class="face">${line}</div>`; line = ''; };
+  for (const f of board.fields) {
+    const v = card.fields[f.id];
+    if (!shows(f, size) || f.type === 'image' || v == null) continue;
+    if (f.type !== 'longtext') { line += shortHtml(f, v, stripe); continue; }
+    const blurb = blurbHtml(v);
+    if (blurb) { endLine(); html += blurb; }
+  }
+  endLine();
+  return html;
 }
 
 export function cardHtml(board, card, stripe, size) {
@@ -74,11 +85,12 @@ export function cardHtml(board, card, stripe, size) {
   const thumb = thumbField(board, card, size);
   return `<article class="card${oneLine(board, size) ? ' line' : ''}${thumb ? ` withthumb pic-${thumb.pictureSize}` : ''}" tabindex="0" data-id="${card.id}" data-version="${card.version}"${c ? ` style="--stripe:${c}"` : ''}>
     ${thumb ? imgHtml(card.fields[thumb.id], 'thumb') : ''}
-    <h3 class="title">${esc(card.title)}</h3>
-    ${card.clientCardId ? `<code class="xid">${esc(card.clientCardId)}</code>` : ''}
-    <div class="face">${faceHtml(board, card, stripe, size)}</div>
-    ${blurbHtml(board, card, size)}
-    ${card.comments ? `<div class="foot"><span>${I.comment} ${card.comments}</span></div>` : ''}
+    <div class="cardtext">
+      <h3 class="title">${esc(card.title)}</h3>
+      ${card.clientCardId ? `<code class="xid">${esc(card.clientCardId)}</code>` : ''}
+      ${faceHtml(board, card, stripe, size)}
+      ${card.comments ? `<div class="foot"><span>${I.comment} ${card.comments}</span></div>` : ''}
+    </div>
   </article>`;
 }
 

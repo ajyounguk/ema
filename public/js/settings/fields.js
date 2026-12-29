@@ -66,6 +66,7 @@ export function renderFields(main, { b, redraw }) {
       <ul class="items">${retired.map((f) => `<li data-id="${f.id}"><span class="rname">${esc(f.name)}</span><span class="type">${TYPES[f.type]}</span>
         <button class="btn small" data-act="unretire">Bring back</button><button class="btn small danger" data-act="delete">Delete</button></li>`).join('')}</ul></details>` : ''}`, 'data-kind="fields"')
     + (live.length ? panel('What cards show', ['Tick the fields to show on the board at each card size. The title always shows, and opening a card shows everything.',
+      'Cards show their fields in the order above, with any picture beside the title.',
       'When Small has one short field or none, small cards are a list: one line each.'], showTable(live), 'data-kind="shows"') : '');
 
   const run = saver(redraw);
