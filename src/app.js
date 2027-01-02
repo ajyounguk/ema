@@ -238,6 +238,8 @@ export function createApp({ core, guard = createGuard(), backups = null }) {
     text: opt(req.query.text), updatedSince: opt(req.query.since), limit: opt(req.query.limit), offset: opt(req.query.offset),
   })));
   api.post('/boards/:board/cards', (req, res) => res.status(201).json(core.createCard(A(req), B(req), req.body)));
+  api.post('/boards/:board/sort', (req, res) => res.json(core.sortCards(A(req), B(req), req.body)));
+  api.post('/boards/:board/order', (req, res) => res.json(core.orderCards(A(req), B(req), req.body)));
   api.get('/cards/:card', (req, res) => res.json(core.getCard(A(req), req.params.card)));
   api.patch('/cards/:card', (req, res) => res.json(core.updateCard(A(req), req.params.card, req.body)));
   api.post('/cards/:card/move', (req, res) => res.json(core.moveCard(A(req), req.params.card, req.body)));

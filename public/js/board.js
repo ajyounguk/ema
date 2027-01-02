@@ -1,10 +1,11 @@
 // The board view: stages, lanes and cards, live updates, the filters, and "show more". A card's look: face.js.
-import { $, api, esc, I, toast, fail, pointerDown } from './util.js';
+import { $, api, esc, I, toast, fail, dropAction, pointerDown } from './util.js';
 import { state } from './state.js';
 import { go } from './nav.js';
 import { topBar, switcher, wireFrame } from './frame.js';
 import { colour, stripeFor, cardHtml, cardText, sizeIn } from './face.js';
 import { wireDrag } from './drag.js';
+import { wireSort } from './sort.js';
 import { newCard, refreshCard, editingCard } from './card.js';
 import { listen } from './live.js';
 
@@ -24,7 +25,7 @@ export async function loadBoard(id = state.route.board, { live = false } = {}) {
 }
 const cellKey = (stage, lane) => `${stage}:${lane ?? ''}`;
 // A card changed in its panel (card.js): redraw the board behind it.
-addEventListener('ema:card-changed', () => { loadBoard().catch(() => {}); });
+addEventListener('ema:card-changed', () => { dropAction(); loadBoard().catch(() => {}); });
 
 // ---------- live updates ----------
 const SETTLE_MS = 150; // changes often come in bursts, and one made here reloads the board by itself
@@ -60,6 +61,7 @@ function renderBoard() {
   const byKey = new Map(cells.map((c) => [cellKey(c.stageId, c.laneId), c]));
   const stageTotal = (stageId) => cells.filter((c) => c.stageId === stageId).reduce((n, c) => n + c.total, 0);
   const head = (stage, laneId, n) => `<div class="colhead${stage.finished ? ' finished' : ''}${stage.colour ? ' tinted' : ''}"${stage.colour ? ` style="--stage:var(--c${stage.colour})"` : ''}><span class="cname" title="${esc(stage.name)}">${esc(stage.name)}</span><span class="n">${n}</span>
+    <button class="iconbtn qsort" data-stage="${stage.id}" data-lane="${laneId ?? ''}" title="Sort ${esc(stage.name)}" aria-label="Sort ${esc(stage.name)}" aria-haspopup="dialog" aria-expanded="false"${n < 2 ? ' disabled' : ''}>${I.sort}</button>
     <button class="iconbtn qadd" data-stage="${stage.id}" data-lane="${laneId ?? ''}" data-at="top" title="Add a card to ${esc(stage.name)}" aria-label="Add a card to ${esc(stage.name)}">${I.plus}</button></div>`;
 
   const lanesHtml = lanes.map((lane, li) => {
@@ -117,7 +119,7 @@ function draw(top, html) {
 function swapBoard(old, html) {
   const at = old.contains(document.activeElement) ? document.activeElement : null;
   const focused = !at ? null : at.dataset.id ? `.card[data-id="${at.dataset.id}"]`
-    : `.${at.classList.contains('more') ? 'more' : 'qadd'}[data-stage="${at.dataset.stage}"][data-lane="${at.dataset.lane}"]`;
+    : `.${['more', 'qsort', 'qadd'].find((c) => at.classList.contains(c))}[data-stage="${at.dataset.stage}"][data-lane="${at.dataset.lane}"]`;
   const cards = new Map([...old.querySelectorAll('.card')].map((c) => [c.dataset.id, c]));
   const t = document.createElement('template');
   t.innerHTML = html;
@@ -180,7 +182,8 @@ function wireBoard() {
     if (card && e.key === 'Enter') go(`#/b/${state.view.board.id}/card/${card.dataset.id}`);
   });
 
-  wireDrag(board, () => loadBoard().catch(fail));
+  wireDrag(board, () => { dropAction(); loadBoard().catch(fail); }); // once a card has moved, a sort can't be undone
+  wireSort(board, () => loadBoard().catch(fail));
 }
 
 // ---------- the controls on a narrow screen: folded behind the sliders button (style.css) ----------

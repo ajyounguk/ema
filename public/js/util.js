@@ -44,6 +44,7 @@ const st = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap=
 export const I = {
   plus: svg(`<path d="M8 3v10M3 8h10" ${st}/>`),
   caret: svg(`<path d="M4 6l4 4 4-4" ${st}/>`),
+  sort: svg(`<path d="M5 3v10M2.5 10.5 5 13l2.5-2.5M11 13V3M8.5 5.5 11 3l2.5 2.5" ${st}/>`),
   close: svg(`<path d="M4 4l8 8M12 4l-8 8" ${st}/>`, 16),
   search: svg(`<circle cx="7" cy="7" r="4.5" ${st}/><path d="M10.5 10.5 14 14" ${st}/>`),
   comment: svg(`<path d="M2 3h12v8H6l-3 3v-3H2z" ${st}/>`, 13),
@@ -69,16 +70,15 @@ let down = false;
 for (const [type, is] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) addEventListener(type, () => { down = is; }, true);
 export const pointerDown = () => down;
 
-// ---------- dates (shown dd/mm, local time) ----------
+// ---------- dates (shown dd/mm/yyyy, local time) ----------
 const pad = (n) => String(n).padStart(2, '0');
 export function when(iso) {
   const d = new Date(iso);
-  const thisYear = d.getFullYear() === new Date().getFullYear();
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}${thisYear ? '' : `/${d.getFullYear()}`} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-export function day(ymd) { // a date field value: 2026-12-18 → 18/12 (this year) or 18/12/2025
+export function day(ymd) { // a date field value: 2026-12-18 → 18/12/2026
   const [y, m, d] = ymd.split('-');
-  return Number(y) === new Date().getFullYear() ? `${d}/${m}` : `${d}/${m}/${y}`;
+  return `${d}/${m}/${y}`;
 }
 
 // ---------- Markdown: paragraphs, lists, **bold**, *italic*, `code`, [links](https://…). Escaped first. ----------
@@ -119,17 +119,25 @@ export function historyText(a, { withTitle = false } = {}) {
 }
 
 // ---------- toasts ----------
+// `action`: a button in the message, which stays longer for it; `run` is what it does.
 let toastTimer;
-export function toast(msg, { error = false } = {}) {
+export function toast(msg, { error = false, action = '', run } = {}) {
   document.querySelector('.toast')?.remove();
   const el = document.createElement('div');
   el.className = `toast${error ? ' error' : ''}`;
   el.textContent = msg;
   el.setAttribute('role', error ? 'alert' : 'status');
+  if (action) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: action });
+    b.onclick = () => { el.remove(); run(); };
+    el.append(b);
+  }
   document.body.append(el);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.remove(), error ? 6000 : 2500);
+  toastTimer = setTimeout(() => el.remove(), action ? 10000 : error ? 6000 : 2500);
 }
+// Takes away a message whose button no longer applies.
+export const dropAction = () => document.querySelector('.toast:has(button)')?.remove();
 export const fail = (e) => toast(e.message || String(e), { error: true });
 
 // ---------- dialogs ----------

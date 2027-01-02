@@ -56,6 +56,10 @@ Each lane repeats the stage titles with that lane's counts, so a tall board stay
 - **Move a card** by dragging it to another stage or lane, or within a stage to reorder. On a phone, press and hold a
   card to pick it up (a quick swipe still scrolls), and hold it at the edge of the screen to bring in the next stage. Esc puts
   a card back. Or open the card and pick another stage or lane under its title.
+- **Sort a stage** with the up and down arrows beside the **+**: pick what to sort by (the title, the date added, or a date, number, text or select
+  field) and which way round, then **Sort**. It happens once: cards added later go to the top as usual, and you can drag cards
+  wherever you like afterwards. Cards with nothing in that field go last, and a select follows the order of its options in the settings. On a board with lanes it sorts
+  that stage in that lane, with any cards behind **Show more** or hidden by a filter. **Undo** is in the message that follows, for ten seconds or until you move a card.
 - **Filter** (in the top bar) narrows the cards on screen by text. It finds what small cards leave out too. A stage shows 60 cards at a time; **Show more** loads
   the next 60.
 - **Changes made elsewhere** (in another browser, on your phone, by an MCP client) show on the open board by themselves, within a second or so.

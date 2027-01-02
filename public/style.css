@@ -140,7 +140,14 @@ label.check { display: inline-flex; align-items: center; gap: 6px; white-space: 
 .colhead.tinted .cname { color: var(--stage); }
 .cell.tinted { background: color-mix(in srgb, var(--stage) 8%, var(--panel)); }          /* a fainter wash behind its cards */
 
-.colhead .qadd { margin-left: auto; width: 26px; height: 26px; }
+.colhead .qsort, .colhead .qadd { flex: none; width: 26px; height: 26px; }
+.colhead .qsort { margin-left: auto; } .colhead .qadd { margin-left: -6px; }
+.qsort[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.sortmenu { position: fixed; z-index: 30; display: grid; gap: 10px; width: 280px; max-width: calc(100vw - 16px); padding: 10px 12px 12px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.sortmenu h4 { margin: 0; font-size: 13.5px; } .sortmenu p { margin: -10px 0 0; color: var(--muted); font-size: 12px; }
+.sortmenu label { display: grid; gap: 3px; color: var(--muted); font-size: 12px; } .sortmenu .select { font-size: 13px; }
+.sortmenu .btn { justify-self: end; }
 .lane { min-width: var(--minw); }
 .has-lanes .lane + .lane { margin-top: 10px; border-top: 1px solid var(--line); }
 .lanetop { position: sticky; top: 0; z-index: 3; background: var(--bg); }
@@ -430,6 +437,9 @@ dialog p { margin: 0 0 12px; color: var(--muted); }
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 50; background: #111; color: #eee; padding: 8px 14px; border-radius: 8px; font-size: 13px; box-shadow: 0 6px 18px rgba(0,0,0,.25); max-width: calc(100vw - 32px); }
 .toast.error { background: var(--danger); color: #fff; }
+.toast:has(button) { display: flex; align-items: center; gap: 14px; padding: 6px 6px 6px 14px; }
+.toast button { border: 0; border-radius: 5px; padding: 5px 10px; background: rgba(255,255,255,.14); color: #fff; font-weight: 600; cursor: pointer; }
+.toast button:hover { background: rgba(255,255,255,.24); }
 
 /* ---------- phone ---------- */
 @media (max-width: 760px) {
@@ -438,6 +448,8 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .board { padding: 0 12px 70px; }
   .colheads, .cells { grid-template-columns: repeat(var(--ncols), calc(100vw - 48px)); }
   .colhead, .cell { scroll-snap-align: start; }
+  .colhead .qsort, .colhead .qadd { width: 34px; height: 34px; }
+  .sortmenu .select { height: 40px; font-size: 16px; } .sortmenu .btn { height: 40px; } .toast button { padding: 9px 14px; }
   .board:not(.has-lanes) .cell { min-height: 50vh; }
   .card.ghost { scale: .8; opacity: .85; } /* a card is as wide as the screen: leave room to see where it lands */
   .dfields { grid-template-columns: 1fr; gap: 2px; }
