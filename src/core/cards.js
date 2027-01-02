@@ -3,6 +3,9 @@ import { CoreError, invalid, notFound, PAGE, BOARD_PAGE } from './rules.js';
 import { who, checkActor, text, fieldValue } from './checks.js';
 import { contains, fieldFilter } from './filter.js';
 
+const SORTABLE = ['text', 'number', 'date', 'select']; // the field types cards can be sorted by (public/js/sort.js has them too)
+const COLLATOR = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }); // a = A = á, and 9 before 10
+
 export function cardsApi({ db, now, ts, live, q, tx, log, boardRow, boardOut, item }) {
   // Values may be keyed by field id or by field name (case-insensitive). Stored by id.
   function mergeFields(boardId, current, input, { creating }) {
@@ -76,6 +79,32 @@ export function cardsApi({ db, now, ts, live, q, tx, log, boardRow, boardOut, it
     if (i === 0) return cell[0].position - 1;
     if (i === cell.length) return cell.at(-1).position + 1;
     return (cell[i - 1].position + cell[i].position) / 2;
+  }
+
+  // The cards in one stage and lane, in order; and puts them in a new one. The cards themselves don't change, so neither do
+  // their versions, and nothing goes in the history (as when a card is dragged within its stage).
+  const inCell = (stage, lane) => db.prepare(`SELECT id, title, fields, created_at FROM card WHERE stage_id = ? AND lane_id = ?
+    AND archived_at IS NULL ORDER BY position, id`).all(stage.id, lane.id);
+  function setOrder(boardId, before, after) {
+    const changed = after.some((id, i) => id !== before[i]);
+    if (changed) {
+      const set = db.prepare('UPDATE card SET position = ? WHERE id = ?');
+      after.forEach((id, i) => set.run(i, id));
+      live.changed(boardId);
+    }
+    return { changed, before };
+  }
+  // What to compare when sorting by `by`: 'title', 'added' (when the card was made) or a field. Null: the card has no value.
+  function sortKey(boardId, by) {
+    if (by === 'title') return (c) => c.title;
+    if (by === 'added') return (c) => c.created_at;
+    const f = item('field', boardId, by);
+    if (f.retired_at || !SORTABLE.includes(f.type)) throw invalid(`cards can't be sorted by ${f.name}`);
+    const options = f.type === 'select' ? JSON.parse(f.options) : null;
+    return (c) => {
+      const v = JSON.parse(c.fields)[f.id] ?? null;
+      return v !== null && options ? options.indexOf(v) : v; // a select sorts in the order of its options
+    };
   }
 
   const where = (boardId, stageId, laneId) => ({
@@ -224,6 +253,39 @@ export function cardsApi({ db, now, ts, live, q, tx, log, boardRow, boardOut, it
         } else live.changed(c.board_id); // a new order isn't worth a line in the history, but open boards show it
       })();
       return cardOut(q.card.get(c.id));
+    },
+
+    // Puts the cards of a stage, in one lane, in order once. Cards without a value go last either way, and equal ones stay as
+    // they were. `before` is the order until now, for orderCards to put back.
+    sortCards(actor, boardId, { stage, lane, by, desc = false } = {}) {
+      checkActor(actor);
+      const b = boardRow(boardId);
+      const key = sortKey(b.id, by);
+      const at = place(b.id, stage, lane);
+      return tx(() => {
+        const cards = inCell(at.stage, at.lane);
+        const keys = new Map(cards.map((c) => [c.id, key(c)]));
+        const before = cards.map((c) => c.id);
+        return setOrder(b.id, before, [...before].sort((a, z) => {
+          const x = keys.get(a), y = keys.get(z);
+          if (x === null || y === null) return (x === null) - (y === null);
+          return (desc ? -1 : 1) * (typeof x === 'string' ? COLLATOR.compare(x, y) : x - y);
+        }));
+      })();
+    },
+
+    // Puts the cards of a stage, in one lane, in the order given (ids). Cards that have left since are skipped, and ones
+    // that have come in since stay at the top, where new cards go.
+    orderCards(actor, boardId, { stage, lane, cards } = {}) {
+      checkActor(actor);
+      const b = boardRow(boardId);
+      if (!Array.isArray(cards)) throw invalid('cards must be a list of card ids');
+      const at = place(b.id, stage, lane);
+      return tx(() => {
+        const before = inCell(at.stage, at.lane).map((c) => c.id);
+        const wanted = [...new Set(cards)].filter((id) => before.includes(id));
+        return setOrder(b.id, before, [...before.filter((id) => !wanted.includes(id)), ...wanted]);
+      })();
     },
 
     archiveCard(actor, cardId, { version } = {}) {

@@ -9,7 +9,7 @@ first deploy → M2 MCP + scoped tokens → M3 automations, live updates (passwo
 
 - **Then M3:** automations (webhook, instruction, with `list_instructions` / `ack_instruction` over MCP).
   Live updates are built (22 Dec), and board passwords shipped early, in 0.8.0. Look at splitting `src/mcp.js` if it adds many tools.
-- **Small, over MCP (22 Dec):** no search across boards; no sort order; one card per call. Add one when an MCP client needs it.
+- **Small, over MCP (22 Dec):** no search across boards; `list_cards` has no sort order, and sorting a stage is in the UI only; one card per call. Add one when an MCP client needs it.
 - **Small, from M1 (18 Dec):** no keyboard move yet. The board filter covers the loaded cards only (60 per cell until "show more").
 - **Bug, small (23 Dec):** search the archived cards, open a result and close it: the search is cleared, because closing the card draws the page again.
 - **Bug, small (29 Dec):** on a phone, scrolled right on a board with lanes, cards show beside the lane's name as they scroll under it: the

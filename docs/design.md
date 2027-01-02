@@ -49,7 +49,7 @@ These are reviewed over time; until then a feature that needs Ema to make a judg
 | Deploy | Pinned tag + digest, bumped by hand. Never `:latest` | Updates are deliberate |
 | Monitoring | `/health` (Docker healthcheck, returns the version) | Plugs into any uptime monitor |
 
-Defaults: dates dd/mm, timezone Europe/London (`TZ`).
+Defaults: dates dd/mm/yyyy, always with the year (2 Jan 2027: it used to be left out for the current year), timezone Europe/London (`TZ`).
 
 ## Architecture
 
@@ -176,6 +176,12 @@ flowchart LR
 
 - Title (always), description (Markdown), the board's fields.
 - Stage, lane, position in its cell (drag to reorder; new cards go to the top).
+- **Sorting a stage** (2 Jan 2027): a tool that puts the cards of one stage, in one lane, in order **once**, by title, date added, or a text, number,
+  date or select field. The order by hand stays the only order a board has. Blanks go last either way, equal cards keep their order, selects follow their
+  option order. Only positions change: no new card versions, nothing in the history. Undo is offered in the message, until a card moves.
+  - A lasting sort order per stage was considered and left out: a card couldn't be dragged up or down in a sorted stage, and the board would
+    need to show which stages those are.
+  - UI only: an MCP client can already put cards in order with `move_card`.
 - **MCP client's id for a card** (`client_card_id`, called external id before 0.14; optional, unique per board): an MCP client's own key, one it can work out again without storing a
   mapping (an IMDb id, a finding id), so not a random GUID. Set by the MCP client; a card made in the UI has none,
   and the UI only shows it (22 Dec 2026: changing one by hand could make the client's next re-send a duplicate); a client can add
